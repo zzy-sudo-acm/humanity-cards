@@ -400,16 +400,22 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
     wakeLoop();
   }, [flipped, wakeLoop]);
 
-  // Initial sync & optional entrance glint settle
+  // Initial sync & unhurried entrance grazing glint (catches gold bezel + hidden Principia foil as card settles!)
   useEffect(() => {
     syncCssVars();
-    if (entryGlint && !reducedMotion) {
-      springRef.current.rx = 6;
-      springRef.current.ry = -15;
+    if (!entryGlint || reducedMotion) return;
+    springRef.current.rx = 7.5;
+    springRef.current.ry = -20;
+    springRef.current.tx = 4.5;
+    springRef.current.ty = -14;
+    wakeLoop();
+    const timer = window.setTimeout(() => {
+      if (springRef.current.dragging || springRef.current.hovering) return;
       springRef.current.tx = 0;
       springRef.current.ty = 0;
       wakeLoop();
-    }
+    }, 620);
+    return () => window.clearTimeout(timer);
   }, [entryGlint, reducedMotion, syncCssVars, wakeLoop]);
 
   // Pause rAF when card leaves viewport or tab is hidden (zero background CPU waste!)

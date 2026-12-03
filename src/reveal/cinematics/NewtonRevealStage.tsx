@@ -8,13 +8,14 @@ import type { RevealStageProps } from '../types';
 
 type NewtonBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
 
-// Seamless single-shot narrative timeline (wall-clock seconds, total ~7.45s to interactive appreciation)
+// Seamless single-shot narrative timeline (wall-clock seconds, total ~8.15s with unhurried Act 4 arrival)
 const T_BREACH = 0.78;
 const T_ACT1 = 1.45; // 万物沉寂：黑暗聚光灯 + 苹果坠落
 const T_ACT2 = 3.00; // 万物有律：轨迹延展为天体轨道 + 无序转有序 + 原理公式手稿
 const T_ACT3 = 4.75; // 分解光明：真实玻璃三棱镜 + 连续可见光谱 + 汇聚为闪卡全息纹饰
-const T_ACT4 = 6.25; // 于是一切遂成光明：能量收敛爆发 + 重量感电影登场
-const T_TRIUMPH = 7.45; // 背景收束，安静博物馆鉴赏环境
+const T_ACT4 = 6.35; // 于是一切遂成光明：径向破晓展开 + 诗句先现
+const T_CARD_EMERGE = 6.55; // 卡牌晚 0.20s 自光芒中庄严浮现，历时 1.85s 慢速重感定格
+const T_TRIUMPH = 8.20; // 背景彻底收束，按钮轻柔浮现，进入安静博物馆鉴赏环境
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
@@ -486,9 +487,11 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
   const [beat, setBeat] = useState<NewtonBeat>(reducedMotion ? 'act1' : 'extract');
   const [heroFlipped, setHeroFlipped] = useState(false);
   const [cardVisible, setCardVisible] = useState(false);
+  const [headerVisible, setHeaderVisible] = useState(false);
   const [controlsReady, setControlsReady] = useState(false);
   const [epigraphMode, setEpigraphMode] = useState<'none' | 'darkness' | 'light'>('none');
   const [darknessLevel, setDarknessLevel] = useState(0);
+  const [dawnRadius, setDawnRadius] = useState(0); // 0..1 radial sunlit dawn expanding outward from center
   const [climaxBloom, setClimaxBloom] = useState(0);
   const [act2ManuscriptAlpha, setAct2ManuscriptAlpha] = useState(0);
   const [cinematicRafActive, setCinematicRafActive] = useState(true);
@@ -509,10 +512,12 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
     cameraRef.current.reset();
     setBeat('triumph');
     setDarknessLevel(0);
+    setDawnRadius(1);
     setClimaxBloom(0);
     setAct2ManuscriptAlpha(0);
     setEpigraphMode('light');
     setCardVisible(true);
+    setHeaderVisible(true);
     setControlsReady(true);
     setCinematicRafActive(false);
     if (!triumphNotifiedRef.current) {
@@ -530,8 +535,10 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
     setCinematicRafActive(false);
     setBeat('act1');
     setDarknessLevel(0.95);
+    setDawnRadius(0);
     setEpigraphMode('darkness');
     setCardVisible(false);
+    setHeaderVisible(false);
     setControlsReady(false);
     soundEngine.playNewtonAct1Silence();
 
@@ -547,8 +554,10 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
       setBeat('act4');
       setAct2ManuscriptAlpha(0);
       setDarknessLevel(0);
+      setDawnRadius(1);
       setEpigraphMode('light');
       setCardVisible(true);
+      setHeaderVisible(true);
       soundEngine.playNewtonAct4Light();
     }, 1550);
 
@@ -583,9 +592,11 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
     setHeroFlipped(false);
     setBeat('extract');
     setCardVisible(false);
+    setHeaderVisible(false);
     setControlsReady(false);
     setEpigraphMode('none');
     setDarknessLevel(0);
+    setDawnRadius(0);
     setClimaxBloom(0);
     setAct2ManuscriptAlpha(0);
     setCinematicRafActive(true);
@@ -620,6 +631,8 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
       act2: false,
       act3: false,
       act4: false,
+      cardEmerge: false,
+      headerReveal: false,
       triumph: false,
     };
 
@@ -628,6 +641,7 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
     let rafId = 0;
 
     let lastDarkness = -1;
+    let lastDawn = -1;
     let lastBloom = -1;
     let lastManuscript = -1;
 
@@ -684,15 +698,24 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
         fired.act4 = true;
         setBeat('act4');
         setEpigraphMode('light');
-        setCardVisible(true);
         soundEngine.playNewtonAct4Light();
-        camera.triggerImpulse(3.8);
-        camera.setTarget(1.0, 0, 0);
+        camera.triggerImpulse(3.2);
+        camera.setTarget(1.03, 0, 0);
         engine.spawnClimaxBloom(cx, cy);
+      }
+      if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
+        fired.cardEmerge = true;
+        setCardVisible(true);
+        camera.setTarget(1.0, 0, 0);
+      }
+      if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.72) {
+        fired.headerReveal = true;
+        setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
         setBeat('triumph');
+        setHeaderVisible(true);
         setControlsReady(true);
         if (!triumphNotifiedRef.current) {
           triumphNotifiedRef.current = true;
@@ -706,21 +729,27 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
         cameraContainerRef.current.style.transform = `translate3d(${(cam.tx + cam.impulseX).toFixed(2)}px, ${(cam.ty + cam.impulseY).toFixed(2)}px, 0) scale(${cam.scale.toFixed(4)})`;
       }
 
-      // ===== 3. CONTINUOUS BACKDROP DARKNESS & BACK-STAGE CLIMAX BLOOM =====
+      // ===== 3. CONTINUOUS BACKDROP DARKNESS, RADIAL DAWN & BACK-STAGE CLIMAX BLOOM =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
-      // Fast, radiant return to sunlit ivory paper right as Act 4 unveils Newton!
-      const darkOut = 1 - smoothstep(T_ACT4 - 0.02, T_ACT4 + 0.48, elapsed);
+      // Unhurried, poetic 1.15s dawn transition back into sunlit museum paper (never an abrupt pop!)
+      const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.22, elapsed);
       const nextDark = Number((darkIn * darkOut).toFixed(2));
       if (Math.abs(nextDark - lastDarkness) >= 0.02) {
         lastDarkness = nextDark;
         setDarknessLevel(nextDark);
       }
 
+      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed).toFixed(2));
+      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
+        lastDawn = nextDawn;
+        setDawnRadius(nextDawn);
+      }
+
       let nextBloom = 0;
-      if (elapsed >= T_ACT4 - 0.08 && elapsed <= T_ACT4 + 0.72) {
-        const rise = smoothstep(T_ACT4 - 0.08, T_ACT4 + 0.12, elapsed);
-        const fall = 1 - smoothstep(T_ACT4 + 0.16, T_ACT4 + 0.72, elapsed);
-        nextBloom = Number((rise * fall * 0.85).toFixed(2));
+      if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.45) {
+        const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
+        const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.45, elapsed);
+        nextBloom = Number((rise * fall * 0.88).toFixed(2));
       }
       if (Math.abs(nextBloom - lastBloom) >= 0.02) {
         lastBloom = nextBloom;
@@ -838,13 +867,13 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
         engine.updateAndDrawOrbits(ctx, cx, cy, dt, orderFactor, compressFactor, act2Alpha);
       }
 
-      // --- ACT 3: REALISTIC GLASS PRISM, CONTINUOUS SPECTRUM & FOIL WEAVING (4.65s – 6.42s) ---
-      if (elapsed >= T_ACT3 - 0.12 && elapsed <= T_ACT4 + 0.22) {
+      // --- ACT 3: REALISTIC GLASS PRISM, CONTINUOUS SPECTRUM & FOIL WEAVING (4.65s – 6.62s) ---
+      if (elapsed >= T_ACT3 - 0.12 && elapsed <= T_CARD_EMERGE + 0.25) {
         const pIn = smoothstep(T_ACT3 - 0.1, T_ACT3 + 0.22, elapsed);
-        const pOut = 1 - smoothstep(T_ACT4 - 0.04, T_ACT4 + 0.18, elapsed);
+        const pOut = 1 - smoothstep(T_ACT4 - 0.04, T_CARD_EMERGE + 0.18, elapsed);
         const prismAlpha = pIn * pOut;
         const prismProgress = clamp01((elapsed - T_ACT3) / (T_ACT4 - T_ACT3));
-        const convergeProgress = smoothstep(T_ACT4 - 0.56, T_ACT4, elapsed);
+        const convergeProgress = smoothstep(T_ACT4 - 0.68, T_ACT4, elapsed);
 
         const { exitX, exitY, fanLength } = drawOpticalPrismScene(
           ctx,
@@ -902,8 +931,8 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
   const showSkip = beat !== 'triumph';
   const isBreached = beat !== 'extract';
   const showExtractionCard = beat === 'extract' || beat === 'breach';
-  // True full-viewport cinema overlay during dark Acts 1–3 (keeps museum header hidden so darkness is pure!)
-  const isFullCinemaDark = darknessLevel > 0.12 && beat !== 'triumph';
+  // True full-viewport cinema overlay during dark Acts 1–3 and Act 4 dawn transition (no header flash!)
+  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
 
   return (
     <div
@@ -912,17 +941,19 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
       data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
       className={
         isFullCinemaDark
-          ? 'fixed inset-0 z-50 overflow-hidden flex flex-col items-center justify-center'
+          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
           : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
       }
     >
-      {/* ================= CONTINUOUS VELVET DARKNESS CROSS-FADE LAYER ================= */}
+      {/* ================= CONTINUOUS VELVET DARKNESS -> RADIAL SUNLIT DAWN LAYER ================= */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           opacity: darknessLevel,
           background:
-            'radial-gradient(ellipse 72% 62% at 50% 46%, #121420 0%, #090a10 48%, #040508 100%)',
+            dawnRadius > 0.01
+              ? `radial-gradient(circle at 50% 48%, rgba(255, 246, 218, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(16, 17, 26, 0.88) ${(dawnRadius * 74 + 18).toFixed(1)}%, #040508 100%)`
+              : 'radial-gradient(ellipse 72% 62% at 50% 46%, #121420 0%, #090a10 48%, #040508 100%)',
         }}
       />
 
@@ -1109,8 +1140,14 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
         {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO NEWTON UR CARD ===== */}
         {cardVisible && (
           <div className="relative z-30 flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-4 py-5 sm:py-6">
-            {/* Poised Museum Header — high-contrast adaptive ink across dark->light transition */}
-            <div className="ur-banner-reveal relative z-10 text-center mb-4">
+            {/* Poised Museum Header — waits until sunlit dawn illuminates before gliding in smoothly */}
+            <div
+              className={`relative z-10 text-center mb-4 transition-all duration-700 ${
+                headerVisible
+                  ? 'opacity-100 translate-y-0'
+                  : 'opacity-0 -translate-y-2 pointer-events-none'
+              }`}
+            >
               <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#fbf7eb]/95 border border-[#cfb069] shadow-xs">
                 <span className="font-mono-archival text-[10.5px] font-extrabold tracking-[0.22em] text-[#855708]">
                   ✦ UR · 至高群星
@@ -1123,40 +1160,22 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
                 )}
               </div>
 
-              <h2
-                className={`mt-2 text-2xl sm:text-[30px] font-bold tracking-[0.06em] transition-colors duration-500 ${
-                  darknessLevel > 0.35 ? 'text-[#fff7df]' : 'text-[#1c1711]'
-                }`}
-              >
+              <h2 className="mt-2 text-2xl sm:text-[30px] font-bold tracking-[0.06em] text-[#1c1711]">
                 {character.name}
-                <span
-                  className={`font-editorial italic text-lg sm:text-xl font-normal ml-2 transition-colors duration-500 ${
-                    darknessLevel > 0.35 ? 'text-[#f0cf7b]' : 'text-[#876220]'
-                  }`}
-                >
+                <span className="font-editorial italic text-lg sm:text-xl font-normal ml-2 text-[#876220]">
                   {character.englishName}
                 </span>
-                <span
-                  className={`hidden sm:inline-block font-editorial italic text-base ml-3 pl-3 border-l transition-colors duration-500 ${
-                    darknessLevel > 0.35
-                      ? 'text-[#f5dfa4]/85 border-[#f0cf7b]/40'
-                      : 'text-[#a37b2e]/85 border-[#d4c39e]'
-                  }`}
-                >
+                <span className="hidden sm:inline-block font-editorial italic text-base ml-3 pl-3 border-l text-[#a37b2e]/85 border-[#d4c39e]">
                   {character.signature}
                 </span>
               </h2>
 
-              <p
-                className={`mt-1 font-editorial italic text-xs sm:text-[14px] tracking-[0.12em] transition-colors duration-500 ${
-                  darknessLevel > 0.35 ? 'text-[#f5dfa4]' : 'text-[#755b2c]'
-                }`}
-              >
+              <p className="mt-1 font-editorial italic text-xs sm:text-[14px] tracking-[0.12em] text-[#755b2c]">
                 “上帝说：让牛顿去吧！于是一切遂成光明。”
               </p>
             </div>
 
-            {/* Weighted Film Entrance Wrapper -> Live Interactive 3D Newton UR Card */}
+            {/* Unhurried 1.85s Weighted Film Entrance Wrapper -> Live Interactive 3D Newton UR Card */}
             <div
               key={`newton-hero-${runId}`}
               className={reducedMotion ? 'relative z-10' : 'newton-weighted-arrive relative z-10'}
@@ -1171,7 +1190,7 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
               />
             </div>
 
-            {/* Quiet Appreciation Guidance & Actions */}
+            {/* Quiet Appreciation Guidance & Actions (waits until card settles!) */}
             <div
               className={`relative z-10 mt-5 flex flex-col items-center gap-3 transition-all duration-700 ${
                 controlsReady
@@ -1217,7 +1236,7 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
         )}
       </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER (ACTS 1–2 POETIC LINE) ================= */}
+      {/* ================= EDITORIAL SUBTITLE LAYER (ACTS 1–2 DARKNESS & ACT 4 DAWN LEAD-IN) ================= */}
       {epigraphMode === 'darkness' && !cardVisible && (
         <div
           data-testid="newton-act-subtitle"
@@ -1229,6 +1248,17 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
         </div>
       )}
 
+      {epigraphMode === 'light' && !headerVisible && (
+        <div
+          data-testid="newton-dawn-epigraph"
+          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
+        >
+          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#7a5b1d] drop-shadow-[0_2px_18px_rgba(255,248,224,0.95)]">
+            “上帝说：让牛顿去吧！于是一切遂成光明。”
+          </p>
+        </div>
+      )}
+
       {/* ================= SKIP CINEMATIC BUTTON ================= */}
       {showSkip && (
         <button
@@ -1236,7 +1266,7 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
           data-testid="btn-skip-reveal"
           onClick={jumpToQuietTriumph}
           className={`absolute top-4 right-4 sm:top-6 sm:right-6 z-50 px-4 py-1.5 rounded-full backdrop-blur-md text-xs font-semibold tracking-[0.12em] transition-colors cursor-pointer ${
-            darknessLevel > 0.45
+            darknessLevel > 0.65
               ? 'bg-white/12 hover:bg-white/22 border border-white/28 text-[#fff7e2]'
               : 'bg-[#1f1a14]/82 hover:bg-[#1f1a14] border border-[#c99b3c]/45 text-[#fff7e2]'
           }`}

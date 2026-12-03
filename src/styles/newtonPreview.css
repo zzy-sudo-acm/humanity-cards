@@ -1180,23 +1180,27 @@ body,
   }
 }
 
-/* Weighted film arrival for flagship UR card: dignified cinematic push-in & oblique settle (zero mirror flip!) */
+/* Unhurried 1.85s weighted cinema arrival: light sculpts portrait out of warm gold, slow majestic deceleration */
 @keyframes newtonWeightedArrive {
   0% {
     opacity: 0;
-    transform: perspective(1500px) translateY(42px) scale(0.8) rotateY(-44deg) rotateX(12deg);
+    filter: brightness(1.42) contrast(0.92);
+    transform: perspective(1550px) translateY(38px) scale(0.74) rotateY(-52deg) rotateX(11deg);
   }
-  44% {
-    opacity: 1;
-    transform: perspective(1500px) translateY(-3px) scale(1.018) rotateY(-8deg) rotateX(-2deg);
+  26% {
+    opacity: 0.78;
+    filter: brightness(1.18) contrast(0.98);
+    transform: perspective(1550px) translateY(14px) scale(0.9) rotateY(-28deg) rotateX(5.5deg);
   }
-  78% {
+  62% {
     opacity: 1;
-    transform: perspective(1500px) translateY(0px) scale(1.003) rotateY(-1deg) rotateX(0.4deg);
+    filter: brightness(1.04) contrast(1);
+    transform: perspective(1550px) translateY(1px) scale(0.988) rotateY(-7deg) rotateX(1.2deg);
   }
   100% {
     opacity: 1;
-    transform: perspective(1500px) translateY(0px) scale(1) rotateY(0deg) rotateX(0deg);
+    filter: brightness(1) contrast(1);
+    transform: perspective(1550px) translateY(0px) scale(1) rotateY(0deg) rotateX(0deg);
   }
 }
 
@@ -1232,7 +1236,7 @@ body,
 }
 
 .newton-weighted-arrive {
-  animation: newtonWeightedArrive 1.24s cubic-bezier(0.16, 0.94, 0.24, 1) forwards;
+  animation: newtonWeightedArrive 1.85s cubic-bezier(0.12, 0.88, 0.18, 1) forwards;
 }
 
 .ur-surprise-ring {

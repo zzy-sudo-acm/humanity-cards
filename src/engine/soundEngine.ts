@@ -286,23 +286,23 @@ class SoundEngine {
     this.playTone(ctx, 220, 0.55, 1.0, 'sine', 0.14, 293.66, bus, 0.45);
   }
 
-  /** Act 4 — 于是一切遂成光明 (6.25s): Warm cathedral brass & chime resolution tapering into serene stillness */
+  /** Act 4 — 于是一切遂成光明 (6.35s): Warm cathedral brass & chime resolution blooming over 1.85s card arrival */
   public playNewtonAct4Light(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
     const bus = this.ensureCinematicBus(ctx);
     // Authoritative warm bass bloom (resonant, never clipping)
-    this.playTone(ctx, 73.42, 0, 2.35, 'sine', 0.3, 73.42, bus, 0.03);
-    this.playTone(ctx, 146.83, 0.01, 2.2, 'triangle', 0.15, 146.83, bus, 0.04);
-    this.playFilteredNoise(ctx, 0.36, 3200, 1.6, 0.18, 0, bus);
-    // Warm D-major-9 orchestral halo resolving cleanly
+    this.playTone(ctx, 73.42, 0, 2.85, 'sine', 0.3, 73.42, bus, 0.04);
+    this.playTone(ctx, 146.83, 0.02, 2.65, 'triangle', 0.15, 146.83, bus, 0.06);
+    this.playFilteredNoise(ctx, 0.44, 3100, 1.5, 0.17, 0, bus);
+    // Warm D-major-9 orchestral halo unfolding smoothly as the card emerges from dawn light
     const fanfare = [220, 293.66, 369.99, 440, 587.33, 659.25, 739.99];
     fanfare.forEach((f, idx) => {
-      this.playTone(ctx, f, 0.02 + idx * 0.035, 2.1, 'triangle', 0.095, undefined, bus, 0.05);
+      this.playTone(ctx, f, 0.04 + idx * 0.065, 2.45, 'triangle', 0.095, undefined, bus, 0.08);
     });
-    // Delicate lingering crystal star tail settling into quiet museum air
+    // Delicate lingering crystal star tail settling as card finishes its grazing light sweep
     [1174.66, 1479.98, 1760].forEach((f, idx) => {
-      this.playTone(ctx, f, 0.22 + idx * 0.14, 1.4, 'sine', 0.06, undefined, bus, 0.04);
+      this.playTone(ctx, f, 0.55 + idx * 0.22, 1.75, 'sine', 0.058, undefined, bus, 0.06);
     });
   }
 
