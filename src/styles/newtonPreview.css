@@ -974,3 +974,225 @@ body,
   mix-blend-mode: screen;
   opacity: calc(0.28 + var(--pack-hyp, 0) * 0.72);
 }
+
+
+/* =========================================================
+   NEWTON UR 4-ACT REVEAL CINEMATIC ANIMATIONS
+   ========================================================= */
+@keyframes urAstrolabeCW {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes urAstrolabeCCW {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes urSealedCardRise {
+  0% {
+    opacity: 0;
+    transform: translateY(150px) scale(0.58) rotateX(24deg) rotateY(-28deg);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-8px) scale(0.92) rotateX(-6deg) rotateY(14deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0px) scale(0.96) rotateX(0deg) rotateY(0deg);
+  }
+}
+
+@keyframes urPrismRotate {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) rotate(-18deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.06) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes urBeamSliceIn {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  28% {
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes urSpectrumUnfurl {
+  0% {
+    transform: scaleX(0) scaleY(0.25);
+    opacity: 0;
+  }
+  40% {
+    opacity: 0.98;
+  }
+  100% {
+    transform: scaleX(1) scaleY(1);
+    opacity: 0.94;
+  }
+}
+
+@keyframes urGravitySparkDrop {
+  0% {
+    transform: translateY(-220px) scale(0.5);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  88% {
+    transform: translateY(0px) scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(6px) scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes urFormulaInscribe {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.42em;
+    transform: translateY(10px) scale(0.96);
+  }
+  30% {
+    opacity: 1;
+    letter-spacing: 0.22em;
+    transform: translateY(0) scale(1);
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.92;
+    letter-spacing: 0.2em;
+  }
+}
+
+@keyframes urClimaxFlash {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.96;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes urShockwaveExpand {
+  0% {
+    transform: scale(0.18);
+    opacity: 0.95;
+    border-width: 8px;
+  }
+  100% {
+    transform: scale(2.75);
+    opacity: 0;
+    border-width: 1px;
+  }
+}
+
+@keyframes urCardTumbleIn {
+  0% {
+    opacity: 0;
+    transform: perspective(1400px) translateY(72px) scale(0.44) rotateY(-230deg) rotateX(22deg) rotateZ(-8deg);
+  }
+  58% {
+    opacity: 1;
+    transform: perspective(1400px) translateY(-10px) scale(1.06) rotateY(14deg) rotateX(-5deg) rotateZ(1.5deg);
+  }
+  82% {
+    transform: perspective(1400px) translateY(3px) scale(0.99) rotateY(-4deg) rotateX(2deg) rotateZ(-0.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) translateY(0px) scale(1) rotateY(0deg) rotateX(0deg) rotateZ(0deg);
+  }
+}
+
+@keyframes urBannerSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ur-astrolabe-cw {
+  animation: urAstrolabeCW 34s linear infinite;
+}
+
+.ur-astrolabe-ccw {
+  animation: urAstrolabeCCW 24s linear infinite;
+}
+
+.ur-sealed-rise {
+  animation: urSealedCardRise 0.82s cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
+}
+
+.ur-prism-enter {
+  animation: urPrismRotate 0.72s cubic-bezier(0.18, 0.88, 0.25, 1) forwards;
+}
+
+.ur-beam-slice {
+  transform-origin: left center;
+  animation: urBeamSliceIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ur-spectrum-fan {
+  transform-origin: left center;
+  animation: urSpectrumUnfurl 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
+}
+
+.ur-gravity-drop {
+  animation: urGravitySparkDrop 0.68s cubic-bezier(0.45, 0.05, 0.85, 0.35) 0.26s both;
+}
+
+.ur-formula-inscribe {
+  animation: urFormulaInscribe 0.9s cubic-bezier(0.2, 0.85, 0.3, 1) 0.14s both;
+}
+
+.ur-climax-flash {
+  animation: urClimaxFlash 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ur-shockwave-ring {
+  animation: urShockwaveExpand 1.05s cubic-bezier(0.14, 0.86, 0.24, 1) forwards;
+}
+
+.ur-card-tumble-in {
+  animation: urCardTumbleIn 0.96s cubic-bezier(0.16, 0.92, 0.24, 1) forwards;
+}
+
+.ur-banner-reveal {
+  animation: urBannerSlideIn 0.56s cubic-bezier(0.2, 0.88, 0.25, 1) 0.24s both;
+}

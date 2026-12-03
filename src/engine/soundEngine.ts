@@ -214,6 +214,51 @@ class SoundEngine {
       this.playTone(ctx, f, i * 0.08, 0.85, 'triangle', 0.14);
     });
   }
+
+  /** Act 1 (0.0s): Deep orbital gravity swell + rising golden glass harmonic */
+  public playUrGravityBuild(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playTone(ctx, 73.42, 0, 1.15, 'sine', 0.24, 146.83);
+    this.playTone(ctx, 146.83, 0.05, 1.05, 'triangle', 0.14, 220);
+    this.playFilteredNoise(ctx, 0.85, 680, 2.2, 0.16, 0.05);
+    [293.66, 369.99, 440, 587.33].forEach((f, i) => {
+      this.playTone(ctx, f, 0.12 + i * 0.14, 0.65, 'sine', 0.09);
+    });
+  }
+
+  /** Act 2 (0.85s): Razor sunlight beam slicing glass prism -> iridescent harmonic fan */
+  public playUrPrismRefract(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // Crystalline glass strike
+    this.playFilteredNoise(ctx, 0.22, 5400, 3.6, 0.22, 0);
+    this.playTone(ctx, 1174.66, 0, 0.9, 'sine', 0.14);
+    // Ascending 7-color spectral harp arpeggio (D Major 9th brilliance)
+    const spectrumNotes = [587.33, 739.99, 880, 1108.73, 1318.51, 1479.98, 1760, 2349.32];
+    spectrumNotes.forEach((f, i) => {
+      this.playTone(ctx, f, 0.05 + i * 0.065, 0.95, 'sine', 0.11);
+    });
+    // Rising anticipation swell into Act 3
+    this.playTone(ctx, 146.83, 0.2, 0.85, 'triangle', 0.18, 293.66);
+  }
+
+  /** Act 3 (1.85s): Supernova shockwave + majestic UR fanfare & diamond chime tail */
+  public playUrGrandReveal(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // Sub impact punch + crisp shimmer burst
+    this.playTone(ctx, 110, 0, 1.6, 'sine', 0.3, 55);
+    this.playFilteredNoise(ctx, 0.38, 3800, 1.4, 0.26, 0);
+    // Majestic brass-like warm chord (D3 - A3 - D4 - F#4 - A4 - D5)
+    [146.83, 220, 293.66, 369.99, 440, 587.33].forEach((f, i) => {
+      this.playTone(ctx, f, 0.02 + i * 0.025, 1.85, 'triangle', 0.13);
+    });
+    // Sparkling high diamond star chimes
+    [1174.66, 1479.98, 1760, 2349.32, 2959.96].forEach((f, i) => {
+      this.playTone(ctx, f, 0.16 + i * 0.09, 1.15, 'sine', 0.085);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();
