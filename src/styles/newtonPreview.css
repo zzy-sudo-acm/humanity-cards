@@ -71,10 +71,10 @@ body,
 }
 
 /* =========================================================
-   3D UR FOIL MASTERPIECE CARD ENGINE
+   3D UR FOIL MASTERPIECE CARD ENGINE (PHYSICAL SLAB & ZONAL OPTICS)
    ========================================================= */
 .ur-card-scene {
-  perspective: 1400px;
+  perspective: 1450px;
   transform-style: preserve-3d;
   user-select: none;
   -webkit-user-select: none;
@@ -88,9 +88,18 @@ body,
   transform-style: preserve-3d;
   will-change: transform;
   transform:
+    translateZ(var(--lift-z, 0px))
     rotateX(var(--rx, 0deg))
     rotateY(calc(var(--ry, 0deg) + var(--flip, 0deg)))
     scale(var(--scale, 1));
+}
+
+/* Stacked 3D rounded gilded-cardstock edge slices visible on tilt & 180° flip */
+.ur-card-edge-slice {
+  position: absolute;
+  inset: 0.5px;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px rgba(255, 240, 190, 0.28);
 }
 
 .ur-card-face {
@@ -102,14 +111,10 @@ body,
   overflow: hidden;
 }
 
-.ur-card-face-back {
-  transform: rotateY(180deg);
-}
-
-/* Dynamic 24K sculpted liquid-gold foil border chassis */
+/* Standard 24K liquid-gold border chassis */
 .ur-gold-chassis {
   background: linear-gradient(
-    calc(122deg + var(--ry, 0deg) * 3.1),
+    calc(122deg + var(--ry, 0deg) * 2.6),
     #785316 0%,
     #e5bc5b 18%,
     #fff4c8 31%,
@@ -121,164 +126,305 @@ body,
   padding: 6px;
 }
 
-/* Layer 3A: Jewel-Grade Starlight & Gold-Prism Diffraction Grating */
+/* Flagship Newton Milled 24K Antique-Gold Sculpted Chassis (Brushed + Chamfered + Debossed) */
+.ur-newton-chassis {
+  padding: 7.5px;
+  background:
+    /* Fine anisotropic brushed-gold milling lines */
+    repeating-linear-gradient(
+      94deg,
+      rgba(255, 248, 220, 0.14) 0px,
+      rgba(74, 48, 10, 0.12) 1px,
+      transparent 2.4px
+    ),
+    /* Angle-reactive molten antique-gold specular bands */
+    linear-gradient(
+      calc(118deg + var(--ry, 0deg) * 2.9 - var(--rx, 0deg) * 1.1),
+      #5e3e0c 0%,
+      #b58228 14%,
+      #f0ca6d 26%,
+      #fff8dc 34%,
+      #9d6b1a 47%,
+      #e6bc5a 63%,
+      #fff5d1 73%,
+      #8b5c15 86%,
+      #593a0b 100%
+    );
+}
+
+/* Sculpted outer bevel ridge + inner debossed groove on the metal chassis */
+.ur-metal-bevel-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  pointer-events: none;
+  z-index: 5;
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 250, 226, 0.72),
+    inset -1.5px -1.5px 0 rgba(56, 36, 7, 0.76),
+    inset 0 0 0 3px rgba(212, 162, 58, 0.26),
+    inset 0 0 8px rgba(32, 20, 4, 0.34);
+}
+
+/* Recessed portrait/dossier cavity inside sculpted metal frame */
+.ur-recessed-plate {
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.72),
+    inset 0 0 0 1px rgba(255, 232, 164, 0.34),
+    0 1px 0 rgba(255, 248, 220, 0.45);
+}
+
+.ur-recessed-plate-light {
+  box-shadow:
+    inset 0 1.5px 5px rgba(56, 40, 18, 0.22),
+    inset 0 0 0 1px rgba(168, 128, 52, 0.36),
+    0 1px 0 rgba(255, 248, 220, 0.55);
+}
+
+/* Zonal Layer 1: Warm Museum Oil-Painting Varnish Sheen over portrait (clean, color-true) */
+.ur-portrait-varnish {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 64% 52% at var(--px, 50%) var(--py, 44%),
+    rgba(255, 248, 232, 0.22) 0%,
+    rgba(255, 236, 198, 0.08) 34%,
+    transparent 70%
+  );
+  mix-blend-mode: soft-light;
+  opacity: calc((0.35 + var(--hyp, 0) * 0.65) * var(--varnish-power, 0.35));
+}
+
+/* Zonal Layer 2: Angle-Gated Latent Hot-Foil Engravings (Principia proof, fluxions, Latin script)
+   Hidden head-on; awakens in crisp gold & silver-prism gleam ONLY when tilted into grazing light! */
+.ur-latent-foil-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: calc(0.035 + var(--latent-reveal, 0) * 0.94);
+  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 4px rgba(255, 224, 134, 0.45));
+  /* Grazing specular reveal window sweeps across the latent engraving as card tilts */
+  -webkit-mask-image:
+    radial-gradient(
+      ellipse 78% 66% at var(--latent-x, 50%) var(--latent-y, 48%),
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.72) 55%,
+      rgba(0, 0, 0, 0.2) 100%
+    );
+  mask-image:
+    radial-gradient(
+      ellipse 78% 66% at var(--latent-x, 50%) var(--latent-y, 48%),
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.72) 55%,
+      rgba(0, 0, 0, 0.2) 100%
+    );
+}
+
+/* Subtle latent crest shimmer on card back */
+.ur-back-latent-crest {
+  opacity: calc(0.35 + var(--hyp, 0) * 0.55);
+}
+
+/* Zonal Layer 3A: Precision Superfractor & Thin-Film Diffraction (Strictly masked OFF Newton's face!) */
 .ur-holo-diffraction {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background-image:
-    /* Fine razor-crisp holographic micro-diffraction lines */
+    /* Razor-fine optical diffraction grating (continuous warm-gold + cool spectral shift) */
     repeating-linear-gradient(
-      126deg,
-      rgba(255, 214, 102, 0.28) 0px,
-      rgba(86, 234, 255, 0.24) 2px,
-      rgba(190, 122, 255, 0.24) 4px,
-      rgba(255, 118, 174, 0.2) 6px,
-      rgba(112, 248, 200, 0.24) 8px,
-      transparent 10.5px
+      calc(128deg + var(--ry, 0deg) * 0.85),
+      rgba(255, 214, 112, 0.2) 0px,
+      rgba(96, 224, 246, 0.16) 2px,
+      rgba(182, 134, 246, 0.15) 4px,
+      rgba(246, 134, 152, 0.13) 6px,
+      rgba(118, 236, 198, 0.16) 8px,
+      transparent 11px
     ),
-    /* Delicate gold etched diagonal sheen */
+    /* Micro-etched guilloche cross-grain catching angle light */
     repeating-linear-gradient(
-      36deg,
-      rgba(255, 240, 184, 0.12) 0px,
-      transparent 1.5px,
-      transparent 6px
+      38deg,
+      rgba(255, 242, 196, 0.11) 0px,
+      transparent 1.4px,
+      transparent 5.5px
     ),
-    /* Prismatic spotlight bloom tracking cursor */
+    /* Angle-shifted iridescent optical bloom */
     radial-gradient(
-      circle at var(--px, 50%) var(--py, 42%),
-      rgba(255, 242, 192, 0.48) 0%,
-      rgba(98, 232, 255, 0.24) 22%,
-      rgba(206, 134, 255, 0.18) 44%,
-      transparent 72%
+      ellipse 60% 56% at var(--px, 50%) var(--py, 44%),
+      rgba(255, 242, 198, 0.36) 0%,
+      rgba(108, 226, 248, 0.17) 26%,
+      rgba(196, 140, 246, 0.13) 48%,
+      transparent 74%
     );
-  background-size: 260% 260%, 100% 100%, 155% 155%;
+  background-size: 240% 240%, 100% 100%, 150% 150%;
   background-position:
-    calc(var(--px, 50%) * 2.3) calc(var(--py, 50%) * 2.3),
+    calc(var(--px, 50%) * 2.1) calc(var(--py, 44%) * 2.1),
     center,
-    var(--px, 50%) var(--py, 50%);
+    var(--px, 50%) var(--py, 44%);
   mix-blend-mode: color-dodge;
-  /* Preserve crisp oil-painting clarity on Newton's face while aura, hair rim, prism & corners blaze! */
+  /* Strict face & upper-portrait protection mask so oil painting stays gallery-pure */
   -webkit-mask-image: radial-gradient(
-    ellipse 35% 30% at 52% 33%,
-    rgba(0, 0, 0, 0.14) 0%,
-    rgba(0, 0, 0, 0.52) 56%,
+    ellipse 38% 34% at 50% 34%,
+    rgba(0, 0, 0, 0.04) 0%,
+    rgba(0, 0, 0, 0.16) 54%,
+    rgba(0, 0, 0, 0.88) 84%,
     rgba(0, 0, 0, 1) 100%
   );
   mask-image: radial-gradient(
-    ellipse 35% 30% at 52% 33%,
-    rgba(0, 0, 0, 0.14) 0%,
-    rgba(0, 0, 0, 0.52) 56%,
+    ellipse 38% 34% at 50% 34%,
+    rgba(0, 0, 0, 0.04) 0%,
+    rgba(0, 0, 0, 0.16) 54%,
+    rgba(0, 0, 0, 0.88) 84%,
     rgba(0, 0, 0, 1) 100%
   );
-  opacity: calc((0.52 + var(--hyp, 0) * 0.48) * var(--foil-power, 1));
-  filter: brightness(1.05) contrast(1.28) saturate(1.42);
+  opacity: calc((0.24 + var(--hyp, 0) * 0.68) * var(--diffraction-power, 1));
+  filter: brightness(1.03) contrast(1.22) saturate(1.24);
 }
 
-/* Layer 3B: Sweeping Iridescent Prismatic Foil Band */
+/* Zonal Layer 3B: Refined Prismatic Foil Sweep (Angle-Driven, Masked Away from Face Center) */
 .ur-holo-rainbow-sweep {
   position: absolute;
   inset: -45%;
   pointer-events: none;
   background: linear-gradient(
-    calc(116deg + var(--ry, 0deg) * 2.1),
-    transparent 30%,
-    rgba(255, 196, 78, 0.34) 39%,
-    rgba(92, 236, 255, 0.38) 45%,
-    rgba(255, 252, 236, 0.58) 50%,
-    rgba(206, 132, 255, 0.36) 55%,
-    rgba(255, 120, 170, 0.3) 61%,
-    transparent 70%
+    calc(118deg + var(--ry, 0deg) * 1.9),
+    transparent 33%,
+    rgba(248, 198, 86, 0.24) 41%,
+    rgba(96, 224, 248, 0.25) 46%,
+    rgba(255, 250, 232, 0.42) 50%,
+    rgba(196, 136, 248, 0.23) 54%,
+    rgba(242, 118, 152, 0.18) 59%,
+    transparent 67%
   );
   transform: translate(
-    calc((var(--px-num, 50) - 50) * -0.82%),
-    calc((var(--py-num, 50) - 50) * -0.45%)
+    calc((var(--px-num, 50) - 50) * -0.88%),
+    calc((var(--py-num, 44) - 44) * -0.48%)
   );
   mix-blend-mode: color-dodge;
-  opacity: calc((0.36 + var(--hyp, 0) * 0.56) * var(--foil-power, 1));
+  -webkit-mask-image: radial-gradient(
+    ellipse 34% 30% at 50% 35%,
+    rgba(0, 0, 0, 0.18) 0%,
+    rgba(0, 0, 0, 0.72) 66%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 34% 30% at 50% 35%,
+    rgba(0, 0, 0, 0.18) 0%,
+    rgba(0, 0, 0, 0.72) 66%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  opacity: calc((0.18 + var(--hyp, 0) * 0.62) * var(--diffraction-power, 1));
 }
 
-/* Layer 4: Razor-Sharp Mirror Flash Glint */
+/* Zonal Layer 4: Crisp Optical Glass/Metal Specular Glint Ribbon */
 .ur-specular-flash {
   position: absolute;
-  inset: -40%;
+  inset: -42%;
   pointer-events: none;
   background: linear-gradient(
-    calc(124deg + var(--ry, 0deg) * 1.4),
-    transparent 44%,
-    rgba(255, 252, 236, 0.14) 48%,
-    rgba(255, 255, 255, 0.48) 50%,
-    rgba(255, 240, 196, 0.14) 52%,
-    transparent 56%
+    calc(124deg + var(--ry, 0deg) * 1.35),
+    transparent 45.5%,
+    rgba(255, 248, 226, 0.12) 48.2%,
+    rgba(255, 255, 252, 0.44) 50%,
+    rgba(255, 236, 186, 0.12) 51.8%,
+    transparent 54.5%
   );
   transform: translate(
-    calc((var(--px-num, 50) - 50) * -1.05%),
-    calc((var(--py-num, 50) - 50) * -0.55%)
+    calc((var(--px-num, 50) - 50) * -1.1%),
+    calc((var(--py-num, 44) - 44) * -0.58%)
   );
   mix-blend-mode: screen;
-  opacity: calc((0.35 + var(--hyp, 0) * 0.65) * var(--foil-power, 1));
+  opacity: calc((0.16 + var(--hyp, 0) * 0.72) * var(--specular-power, 1));
 }
 
-/* Layer 5: Procedural Diamond-Dust Starlight Sparkles (tilt-shifted parallax!) */
+/* Zonal Layer 5A & 5B: Two-Plane Parallax Diamond Micro-Glints (masked off face!) */
 .ur-diamond-sparkles {
   position: absolute;
   inset: -12%;
   pointer-events: none;
   background-image:
-    radial-gradient(2px 2px at 14% 18%, rgba(255, 250, 224, 0.98), transparent 65%),
-    radial-gradient(1.6px 1.6px at 84% 15%, rgba(140, 244, 255, 0.95), transparent 65%),
-    radial-gradient(2.4px 2.4px at 78% 29%, rgba(255, 232, 152, 0.96), transparent 65%),
-    radial-gradient(1.8px 1.8px at 19% 46%, rgba(232, 174, 255, 0.92), transparent 65%),
-    radial-gradient(2.2px 2.2px at 86% 54%, rgba(255, 255, 255, 0.96), transparent 65%),
-    radial-gradient(1.7px 1.7px at 24% 70%, rgba(132, 248, 224, 0.94), transparent 65%),
-    radial-gradient(2.1px 2.1px at 72% 76%, rgba(255, 226, 140, 0.95), transparent 65%),
-    radial-gradient(1.5px 1.5px at 42% 14%, rgba(255, 255, 255, 0.9), transparent 65%),
-    radial-gradient(1.6px 1.6px at 64% 12%, rgba(255, 206, 240, 0.92), transparent 65%),
-    radial-gradient(2px 2px at 12% 62%, rgba(255, 236, 170, 0.95), transparent 65%),
-    radial-gradient(1.5px 1.5px at 90% 40%, rgba(164, 232, 255, 0.9), transparent 65%),
-    radial-gradient(2px 2px at 31% 22%, rgba(255, 246, 204, 0.88), transparent 65%);
+    radial-gradient(1.8px 1.8px at 14% 18%, rgba(255, 250, 224, 0.96), transparent 65%),
+    radial-gradient(1.5px 1.5px at 84% 15%, rgba(154, 242, 255, 0.92), transparent 65%),
+    radial-gradient(2.1px 2.1px at 78% 28%, rgba(255, 232, 152, 0.94), transparent 65%),
+    radial-gradient(1.6px 1.6px at 18% 48%, rgba(232, 182, 255, 0.88), transparent 65%),
+    radial-gradient(1.9px 1.9px at 86% 54%, rgba(255, 255, 255, 0.94), transparent 65%),
+    radial-gradient(1.5px 1.5px at 23% 69%, rgba(142, 244, 224, 0.9), transparent 65%),
+    radial-gradient(1.9px 1.9px at 74% 75%, rgba(255, 226, 140, 0.92), transparent 65%),
+    radial-gradient(1.4px 1.4px at 89% 39%, rgba(174, 232, 255, 0.88), transparent 65%);
   transform: translate(
-    calc((var(--px-num, 50) - 50) * 0.24%),
-    calc((var(--py-num, 50) - 50) * 0.24%)
+    calc((var(--px-num, 50) - 50) * 0.26%),
+    calc((var(--py-num, 44) - 44) * 0.26%)
   );
   mix-blend-mode: screen;
-  opacity: calc((0.35 + var(--hyp, 0) * 0.65) * var(--foil-power, 1));
+  -webkit-mask-image: radial-gradient(
+    ellipse 34% 32% at 50% 35%,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.4) 68%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 34% 32% at 50% 35%,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.4) 68%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  opacity: calc((0.18 + var(--hyp, 0) * 0.78) * var(--diamond-power, 1));
 }
 
-/* Warm spotlight glare across both front & linen back */
+.ur-diamond-sparkles-deep {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.6px 1.6px at 26% 15%, rgba(255, 244, 200, 0.92), transparent 65%),
+    radial-gradient(1.4px 1.4px at 73% 13%, rgba(255, 214, 238, 0.86), transparent 65%),
+    radial-gradient(1.8px 1.8px at 12% 62%, rgba(255, 236, 170, 0.9), transparent 65%),
+    radial-gradient(1.6px 1.6px at 87% 66%, rgba(164, 238, 255, 0.88), transparent 65%),
+    radial-gradient(1.7px 1.7px at 31% 78%, rgba(255, 246, 212, 0.86), transparent 65%);
+  transform: translate(
+    calc((var(--px-num, 50) - 50) * -0.18%),
+    calc((var(--py-num, 44) - 44) * -0.18%)
+  );
+  mix-blend-mode: screen;
+  opacity: calc((0.1 + var(--hyp, 0) * 0.74) * var(--diamond-power, 1));
+}
+
+/* Warm overhead museum spotlight falloff */
 .ur-studio-glare {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
-    farthest-corner circle at var(--px, 50%) var(--py, 45%),
-    rgba(255, 252, 242, 0.34) 0%,
-    rgba(255, 240, 204, 0.1) 30%,
-    rgba(18, 14, 10, 0.16) 94%
+    farthest-corner circle at var(--px, 50%) var(--py, 44%),
+    rgba(255, 252, 242, 0.24) 0%,
+    rgba(255, 240, 204, 0.08) 30%,
+    rgba(16, 12, 8, 0.14) 94%
   );
   mix-blend-mode: soft-light;
-  opacity: calc(0.42 + var(--hyp, 0) * 0.58);
+  opacity: calc(0.32 + var(--hyp, 0) * 0.56);
 }
 
-/* Back-face delicate paper pearl sheen */
+/* Back-face delicate cotton-paper satin sheen */
 .ur-back-pearl-sheen {
   position: absolute;
   inset: -35%;
   pointer-events: none;
   background: linear-gradient(
-    calc(118deg + var(--ry, 0deg) * 1.6),
-    transparent 35%,
-    rgba(232, 194, 106, 0.18) 46%,
-    rgba(255, 255, 255, 0.32) 50%,
-    rgba(130, 214, 236, 0.14) 54%,
-    transparent 65%
+    calc(118deg + var(--ry, 0deg) * 1.5),
+    transparent 36%,
+    rgba(222, 184, 98, 0.14) 46%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(130, 206, 228, 0.1) 54%,
+    transparent 64%
   );
   transform: translate(
-    calc((var(--px-num, 50) - 50) * -0.6%),
-    calc((var(--py-num, 50) - 50) * -0.3%)
+    calc((var(--px-num, 50) - 50) * -0.62%),
+    calc((var(--py-num, 44) - 44) * -0.32%)
   );
   mix-blend-mode: overlay;
-  opacity: calc(0.35 + var(--hyp, 0) * 0.55);
+  opacity: calc(0.24 + var(--hyp, 0) * 0.56);
 }
 
 /* Foil gradient text for UR title */
@@ -580,15 +726,6 @@ body,
   );
 }
 
-@keyframes floatIdle {
-  0%, 100% {
-    transform: translateY(0px) rotate(-0.45deg);
-  }
-  50% {
-    transform: translateY(-7px) rotate(0.45deg);
-  }
-}
-
 @keyframes burstExpand {
   0% {
     transform: scale(0.24);
@@ -598,10 +735,6 @@ body,
     transform: scale(2.6);
     opacity: 0;
   }
-}
-
-.animate-float-idle {
-  animation: floatIdle 5s ease-in-out infinite;
 }
 
 .animate-burst-expand {
@@ -977,7 +1110,7 @@ body,
 
 
 /* =========================================================
-   NEWTON UR 4-ACT REVEAL CINEMATIC ANIMATIONS
+   CINEMATIC REVEAL ANIMATIONS (WEIGHTED ARRIVAL & EXTRACTION)
    ========================================================= */
 @keyframes urAstrolabeCW {
   from {
@@ -997,149 +1130,10 @@ body,
   }
 }
 
-@keyframes urSealedCardRise {
-  0% {
-    opacity: 0;
-    transform: translateY(150px) scale(0.58) rotateX(24deg) rotateY(-28deg);
-  }
-  55% {
-    opacity: 1;
-    transform: translateY(-8px) scale(0.92) rotateX(-6deg) rotateY(14deg);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0px) scale(0.96) rotateX(0deg) rotateY(0deg);
-  }
-}
-
-@keyframes urPrismRotate {
-  0% {
-    opacity: 0;
-    transform: scale(0.45) rotate(-18deg);
-  }
-  35% {
-    opacity: 1;
-    transform: scale(1.06) rotate(4deg);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-}
-
-@keyframes urBeamSliceIn {
-  0% {
-    transform: scaleX(0);
-    opacity: 0;
-  }
-  28% {
-    opacity: 1;
-  }
-  100% {
-    transform: scaleX(1);
-    opacity: 1;
-  }
-}
-
-@keyframes urSpectrumUnfurl {
-  0% {
-    transform: scaleX(0) scaleY(0.25);
-    opacity: 0;
-  }
-  40% {
-    opacity: 0.98;
-  }
-  100% {
-    transform: scaleX(1) scaleY(1);
-    opacity: 0.94;
-  }
-}
-
-@keyframes urGravitySparkDrop {
-  0% {
-    transform: translateY(-220px) scale(0.5);
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  88% {
-    transform: translateY(0px) scale(1.2);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(6px) scale(2.4);
-    opacity: 0;
-  }
-}
-
-@keyframes urFormulaInscribe {
-  0% {
-    opacity: 0;
-    letter-spacing: 0.42em;
-    transform: translateY(10px) scale(0.96);
-  }
-  30% {
-    opacity: 1;
-    letter-spacing: 0.22em;
-    transform: translateY(0) scale(1);
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.92;
-    letter-spacing: 0.2em;
-  }
-}
-
-@keyframes urClimaxFlash {
-  0% {
-    opacity: 0;
-  }
-  18% {
-    opacity: 0.96;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-@keyframes urShockwaveExpand {
-  0% {
-    transform: scale(0.18);
-    opacity: 0.95;
-    border-width: 8px;
-  }
-  100% {
-    transform: scale(2.75);
-    opacity: 0;
-    border-width: 1px;
-  }
-}
-
-@keyframes urCardTumbleIn {
-  0% {
-    opacity: 0;
-    transform: perspective(1400px) translateY(72px) scale(0.44) rotateY(-230deg) rotateX(22deg) rotateZ(-8deg);
-  }
-  58% {
-    opacity: 1;
-    transform: perspective(1400px) translateY(-10px) scale(1.06) rotateY(14deg) rotateX(-5deg) rotateZ(1.5deg);
-  }
-  82% {
-    transform: perspective(1400px) translateY(3px) scale(0.99) rotateY(-4deg) rotateX(2deg) rotateZ(-0.5deg);
-  }
-  100% {
-    opacity: 1;
-    transform: perspective(1400px) translateY(0px) scale(1) rotateY(0deg) rotateX(0deg) rotateZ(0deg);
-  }
-}
-
 @keyframes urBannerSlideIn {
   0% {
     opacity: 0;
-    transform: translateY(-18px) scale(0.96);
+    transform: translateY(-14px) scale(0.97);
   }
   100% {
     opacity: 1;
@@ -1147,77 +1141,7 @@ body,
   }
 }
 
-.ur-astrolabe-cw {
-  animation: urAstrolabeCW 34s linear infinite;
-}
-
-.ur-astrolabe-ccw {
-  animation: urAstrolabeCCW 24s linear infinite;
-}
-
-.ur-sealed-rise {
-  animation: urSealedCardRise 0.82s cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
-}
-
-.ur-prism-enter {
-  animation: urPrismRotate 0.72s cubic-bezier(0.18, 0.88, 0.25, 1) forwards;
-}
-
-.ur-beam-slice {
-  transform-origin: left center;
-  animation: urBeamSliceIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.ur-spectrum-fan {
-  transform-origin: left center;
-  animation: urSpectrumUnfurl 0.62s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
-}
-
-.ur-gravity-drop {
-  animation: urGravitySparkDrop 0.68s cubic-bezier(0.45, 0.05, 0.85, 0.35) 0.26s both;
-}
-
-.ur-formula-inscribe {
-  animation: urFormulaInscribe 0.9s cubic-bezier(0.2, 0.85, 0.3, 1) 0.14s both;
-}
-
-.ur-climax-flash {
-  animation: urClimaxFlash 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.ur-shockwave-ring {
-  animation: urShockwaveExpand 1.05s cubic-bezier(0.14, 0.86, 0.24, 1) forwards;
-}
-
-.ur-card-tumble-in {
-  animation: urCardTumbleIn 0.96s cubic-bezier(0.16, 0.92, 0.24, 1) forwards;
-}
-
-.ur-banner-reveal {
-  animation: urBannerSlideIn 0.56s cubic-bezier(0.2, 0.88, 0.25, 1) 0.24s both;
-}
-
-
-/* =========================================================
-   SEAMLESS CARD-OUT-OF-PACK & EXAGGERATED UR EPIC VFX
-   ========================================================= */
-@keyframes urCameraShake {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  10% { transform: translate3d(-11px, 7px, 0) scale(1.018); }
-  22% { transform: translate3d(10px, -8px, 0) scale(1.014); }
-  36% { transform: translate3d(-8px, -5px, 0) scale(1.01); }
-  52% { transform: translate3d(6px, 5px, 0) scale(1.006); }
-  70% { transform: translate3d(-3px, 2px, 0) scale(1.002); }
-}
-
-@keyframes urMicroShake {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  20% { transform: translate3d(-5px, 3px, 0); }
-  45% { transform: translate3d(5px, -4px, 0); }
-  70% { transform: translate3d(-3px, 2px, 0); }
-}
-
-/* Pack recedes gracefully downward as card physically slides up and out of its open mouth! */
+/* Pack recedes gracefully downward as sealed card slides physically out of its open mouth */
 @keyframes urPackRecede {
   0% {
     transform: translateY(0px) scale(1);
@@ -1237,139 +1161,82 @@ body,
   }
 }
 
-/* Sealed card starts 100% tucked inside the pack body and physically slides UP & OUT of the open mouth! */
 @keyframes urCardSlideFromPack {
   0% {
-    transform: translateY(16px) scale(0.84);
+    transform: translateY(18px) scale(0.84);
     opacity: 0.96;
   }
-  42% {
-    transform: translateY(-72px) scale(0.95) rotateX(4deg);
+  44% {
+    transform: translateY(-66px) scale(0.95) rotateX(4deg);
     opacity: 1;
-  }
-  70% {
-    transform: translateY(-24px) scale(1.03) rotateX(-3deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-6px) scale(1) rotateX(0deg);
-    opacity: 1;
-  }
-}
-
-/* Dramatic suspenseful levitation & rotating energy pulse during Gravity Well */
-@keyframes urMonolithCharge {
-  0% {
-    transform: perspective(1200px) translateY(-6px) rotateY(0deg) scale(1);
-  }
-  40% {
-    transform: perspective(1200px) translateY(-14px) rotateY(165deg) scale(1.06);
-  }
-  78% {
-    transform: perspective(1200px) translateY(-10px) rotateY(350deg) scale(1.1);
-  }
-  100% {
-    transform: perspective(1200px) translateY(0px) rotateY(360deg) scale(0.72);
-    opacity: 0.85;
-  }
-}
-
-/* Slow, dramatic 1.65s golden apple / gravity spark plunge straight into prism core */
-@keyframes urAppleSlowPlunge {
-  0% {
-    transform: translateY(-230px) scale(0.45);
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  78% {
-    transform: translateY(-10px) scale(1.25);
-    opacity: 1;
-  }
-  92% {
-    transform: translateY(0px) scale(1.75);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(4px) scale(3.4);
-    opacity: 0;
-  }
-}
-
-/* Epic 720-degree weighted hero card spin-in with cinematic slow settle */
-@keyframes urHeroCardEpicArrive {
-  0% {
-    opacity: 0;
-    transform: perspective(1500px) translateY(120px) scale(0.32) rotateY(-540deg) rotateX(28deg) rotateZ(-12deg);
-  }
-  48% {
-    opacity: 1;
-    transform: perspective(1500px) translateY(-16px) scale(1.12) rotateY(18deg) rotateX(-7deg) rotateZ(2.5deg);
   }
   74% {
-    transform: perspective(1500px) translateY(5px) scale(0.98) rotateY(-6deg) rotateX(2.5deg) rotateZ(-0.8deg);
+    transform: translateY(-20px) scale(1.02) rotateX(-2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-4px) scale(1) rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+/* Weighted film arrival for flagship UR card: dignified cinematic push-in & oblique settle (zero mirror flip!) */
+@keyframes newtonWeightedArrive {
+  0% {
+    opacity: 0;
+    transform: perspective(1500px) translateY(42px) scale(0.8) rotateY(-44deg) rotateX(12deg);
+  }
+  44% {
+    opacity: 1;
+    transform: perspective(1500px) translateY(-3px) scale(1.018) rotateY(-8deg) rotateX(-2deg);
+  }
+  78% {
+    opacity: 1;
+    transform: perspective(1500px) translateY(0px) scale(1.003) rotateY(-1deg) rotateX(0.4deg);
   }
   100% {
     opacity: 1;
-    transform: perspective(1500px) translateY(0px) scale(1) rotateY(0deg) rotateX(0deg) rotateZ(0deg);
+    transform: perspective(1500px) translateY(0px) scale(1) rotateY(0deg) rotateX(0deg);
   }
 }
 
 @keyframes urSurpriseRing {
   0% {
-    transform: scale(0.25);
-    opacity: 1;
+    transform: scale(0.28);
+    opacity: 0.92;
   }
   100% {
-    transform: scale(3.1);
+    transform: scale(2.8);
     opacity: 0;
   }
 }
 
-@keyframes urGodRaySpin {
-  from {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  to {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
+.ur-astrolabe-cw {
+  animation: urAstrolabeCW 34s linear infinite;
 }
 
-.ur-camera-shake {
-  animation: urCameraShake 0.56s cubic-bezier(0.22, 1, 0.36, 1) both;
+.ur-astrolabe-ccw {
+  animation: urAstrolabeCCW 24s linear infinite;
 }
 
-.ur-micro-shake {
-  animation: urMicroShake 0.38s ease-out both;
+.ur-banner-reveal {
+  animation: urBannerSlideIn 0.65s cubic-bezier(0.2, 0.88, 0.25, 1) 0.18s both;
 }
 
 .ur-pack-recede {
-  animation: urPackRecede 1.68s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
+  animation: urPackRecede 1.48s cubic-bezier(0.32, 0.08, 0.24, 1) forwards;
 }
 
 .ur-card-slide-out {
-  animation: urCardSlideFromPack 1.62s cubic-bezier(0.18, 0.88, 0.22, 1) forwards;
+  animation: urCardSlideFromPack 1.42s cubic-bezier(0.18, 0.88, 0.22, 1) forwards;
 }
 
-.ur-monolith-charge {
-  animation: urMonolithCharge 1.68s cubic-bezier(0.38, 0.08, 0.25, 1) forwards;
-}
-
-.ur-apple-slow-plunge {
-  animation: urAppleSlowPlunge 1.52s cubic-bezier(0.45, 0.04, 0.86, 0.28) 0.18s both;
-}
-
-.ur-hero-card-epic {
-  animation: urHeroCardEpicArrive 1.22s cubic-bezier(0.14, 0.92, 0.22, 1) forwards;
+.newton-weighted-arrive {
+  animation: newtonWeightedArrive 1.24s cubic-bezier(0.16, 0.94, 0.24, 1) forwards;
 }
 
 .ur-surprise-ring {
-  animation: urSurpriseRing 0.95s cubic-bezier(0.14, 0.88, 0.22, 1) forwards;
-}
-
-.ur-god-ray-spin {
-  animation: urGodRaySpin 42s linear infinite;
+  animation: urSurpriseRing 0.9s cubic-bezier(0.16, 0.88, 0.24, 1) forwards;
 }
 
 

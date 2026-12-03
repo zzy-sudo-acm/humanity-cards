@@ -12,6 +12,7 @@ import { CharacterCard3D } from './CharacterCard3D';
 interface CollectionVaultViewProps {
   ownedCounts: Record<string, number>;
   unlockedBondIds: Set<string>;
+  reducedMotion?: boolean;
   onJumpToBondGraph: (characterId: string) => void;
   onJumpToDraw: () => void;
 }
@@ -29,6 +30,7 @@ const DOMAIN_FILTERS: ('all' | CharacterCardDefinition['domain'])[] = [
 export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
   ownedCounts,
   unlockedBondIds,
+  reducedMotion = false,
   onJumpToBondGraph,
   onJumpToDraw,
 }) => {
@@ -348,6 +350,8 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                   flipped={inspectFlipped}
                   onFlipChange={setInspectFlipped}
                   size="lg"
+                  reducedMotion={reducedMotion}
+                  entryGlint={!reducedMotion}
                 />
                 <button
                   type="button"

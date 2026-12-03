@@ -1,17 +1,26 @@
-import type { CardFinish, Rarity, SpecialEventType } from '../types/game';
+import type { CardFinish, Rarity } from '../types/game';
 
 /**
- * Procedural Web Audio synthesizer for tactile foil, cardstock, and ceremonial reveal cues.
- * Zero external MP3 dependencies; works completely offline and respects mute/volume.
+ * Procedural Web Audio synthesizer for tactile foil, cardstock, and synchronized cinematic reveals.
+ * Zero external MP3 dependencies; works offline, respects mute/volume, and supports smooth
+ * fade-out cancellation (`stopCinematicAudio`) when skipping or resetting reveals.
  */
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private cinematicBus: GainNode | null = null;
   private muted = false;
   private volume = 0.65;
 
   public configure(muted: boolean, volume: number): void {
     this.muted = muted;
     this.volume = Math.max(0, Math.min(1, volume));
+    if (this.muted && this.cinematicBus && this.ctx) {
+      try {
+        this.cinematicBus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.04);
+      } catch {
+        // ignore
+      }
+    }
   }
 
   private ensureContext(): AudioContext | null {
@@ -30,11 +39,36 @@ class SoundEngine {
     return this.ctx;
   }
 
-  private masterGain(ctx: AudioContext, mult = 1): GainNode {
-    const g = ctx.createGain();
-    g.gain.value = this.volume * mult;
-    g.connect(ctx.destination);
-    return g;
+  /** Dedicated gain bus for reveal cinematics so Skip/Reset cleanly fades out lingering notes */
+  private ensureCinematicBus(ctx: AudioContext): GainNode {
+    if (!this.cinematicBus) {
+      this.cinematicBus = ctx.createGain();
+      this.cinematicBus.gain.value = 1;
+      this.cinematicBus.connect(ctx.destination);
+    }
+    return this.cinematicBus;
+  }
+
+  /** Smoothly fade out any active cinematic audio (called on Skip / Reset / Unmount) */
+  public stopCinematicAudio(): void {
+    if (!this.ctx || !this.cinematicBus) return;
+    const oldBus = this.cinematicBus;
+    const now = this.ctx.currentTime;
+    try {
+      oldBus.gain.cancelScheduledValues(now);
+      oldBus.gain.setValueAtTime(Math.max(0.0001, oldBus.gain.value), now);
+      oldBus.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      window.setTimeout(() => {
+        try {
+          oldBus.disconnect();
+        } catch {
+          // ignore
+        }
+      }, 180);
+    } catch {
+      // ignore
+    }
+    this.cinematicBus = null;
   }
 
   private playTone(
@@ -44,7 +78,9 @@ class SoundEngine {
     duration: number,
     type: OscillatorType,
     peakGain: number,
-    endFreq?: number
+    endFreq?: number,
+    targetNode?: AudioNode,
+    attackSec?: number
   ): void {
     const now = ctx.currentTime + startOffset;
     const osc = ctx.createOscillator();
@@ -55,14 +91,15 @@ class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
     }
 
+    const attack = attackSec ?? Math.min(0.035, duration * 0.25);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peakGain * this.volume, now + Math.min(0.03, duration * 0.25));
+    gain.gain.linearRampToValueAtTime(peakGain * this.volume, now + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(targetNode ?? ctx.destination);
     osc.start(now);
-    osc.stop(now + duration + 0.02);
+    osc.stop(now + duration + 0.04);
   }
 
   private playFilteredNoise(
@@ -71,7 +108,8 @@ class SoundEngine {
     centerFreq: number,
     q: number,
     peakGain: number,
-    startOffset = 0
+    startOffset = 0,
+    targetNode?: AudioNode
   ): void {
     const now = ctx.currentTime + startOffset;
     const sampleCount = Math.max(256, Math.floor(ctx.sampleRate * duration));
@@ -96,9 +134,9 @@ class SoundEngine {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(targetNode ?? ctx.destination);
     src.start(now);
-    src.stop(now + duration + 0.02);
+    src.stop(now + duration + 0.03);
   }
 
   public playClick(): void {
@@ -117,28 +155,21 @@ class SoundEngine {
   public playPackBurst(topRarity: Rarity): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    // Metallic foil final rip
-    this.playFilteredNoise(ctx, 0.28, 3600, 1.8, 0.34, 0);
-    // Warm sub bloom
-    this.playTone(ctx, 98, 0.02, 0.55, 'sine', 0.28, 55);
+    // Metallic foil final rip + warm neutral sub bloom (never spoils pull rarity before card emerges)
+    this.playFilteredNoise(ctx, 0.26, 3500, 1.9, 0.3, 0);
+    this.playTone(ctx, 96, 0.02, 0.42, 'sine', 0.24, 56);
     if (topRarity === 'EX') {
-      this.playTone(ctx, 640, 0.05, 0.35, 'sawtooth', 0.12, 110);
-      this.playTone(ctx, 990, 0.1, 0.4, 'square', 0.07, 440);
-    } else if (topRarity === 'UR' || topRarity === 'SSR') {
-      const notes = [293.66, 440, 587.33, 880];
-      notes.forEach((n, i) => {
-        this.playTone(ctx, n, 0.06 + i * 0.045, 0.75, 'triangle', 0.14);
-      });
+      this.playTone(ctx, 520, 0.04, 0.25, 'triangle', 0.1, 220);
     } else {
-      this.playTone(ctx, 392, 0.05, 0.32, 'triangle', 0.13, 523.25);
+      this.playTone(ctx, 392, 0.05, 0.28, 'triangle', 0.11, 493.88);
     }
   }
 
   public playCardFlip(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.playFilteredNoise(ctx, 0.11, 1450, 1.5, 0.22);
-    this.playTone(ctx, 260, 0.01, 0.07, 'sine', 0.1, 420);
+    this.playFilteredNoise(ctx, 0.11, 1450, 1.5, 0.2);
+    this.playTone(ctx, 250, 0.01, 0.075, 'sine', 0.1, 390);
   }
 
   public playRarityReveal(rarity: Rarity, finish: CardFinish): void {
@@ -146,139 +177,158 @@ class SoundEngine {
     if (!ctx) return;
 
     if (rarity === 'N') {
-      this.playTone(ctx, 392, 0, 0.18, 'triangle', 0.15);
+      this.playTone(ctx, 392, 0, 0.18, 'triangle', 0.14);
     } else if (rarity === 'R') {
-      this.playTone(ctx, 440, 0, 0.24, 'triangle', 0.16);
-      this.playTone(ctx, 659.25, 0.06, 0.32, 'sine', 0.15);
+      this.playTone(ctx, 440, 0, 0.24, 'triangle', 0.15);
+      this.playTone(ctx, 659.25, 0.06, 0.32, 'sine', 0.14);
     } else if (rarity === 'SR') {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-        this.playTone(ctx, f, idx * 0.055, 0.48, 'triangle', 0.15);
+        this.playTone(ctx, f, idx * 0.055, 0.48, 'triangle', 0.14);
       });
     } else if (rarity === 'SSR') {
-      // Golden harmonic brass + celesta bloom
-      this.playTone(ctx, 146.83, 0, 1.2, 'triangle', 0.22);
+      this.playTone(ctx, 146.83, 0, 1.15, 'triangle', 0.2);
       [293.66, 440, 587.33, 739.99, 880, 1174.66].forEach((f, idx) => {
-        this.playTone(ctx, f, 0.03 + idx * 0.06, 1.05, 'sine', 0.14);
+        this.playTone(ctx, f, 0.03 + idx * 0.06, 1.0, 'sine', 0.13);
       });
     } else if (rarity === 'UR') {
-      // Majestic multi-beat ascension chord
-      this.playTone(ctx, 110, 0, 2.2, 'sine', 0.25);
-      this.playTone(ctx, 220, 0.05, 1.9, 'triangle', 0.18);
-      const arp = [329.63, 440, 554.37, 659.25, 880, 1108.73, 1318.51, 1760];
-      arp.forEach((f, idx) => {
-        this.playTone(ctx, f, 0.12 + idx * 0.075, 1.45, 'sine', 0.13);
+      this.playTone(ctx, 110, 0, 2.0, 'sine', 0.22);
+      this.playTone(ctx, 220, 0.05, 1.7, 'triangle', 0.16);
+      [329.63, 440, 554.37, 659.25, 880, 1108.73, 1318.51].forEach((f, idx) => {
+        this.playTone(ctx, f, 0.1 + idx * 0.075, 1.35, 'sine', 0.12);
       });
     } else if (rarity === 'EX') {
-      // Reality fracture glitch sweep + eerie harmonic sting
-      this.playFilteredNoise(ctx, 0.32, 4200, 0.9, 0.34, 0);
-      this.playTone(ctx, 880, 0.02, 0.22, 'sawtooth', 0.13, 95);
-      this.playTone(ctx, 92.5, 0.18, 1.5, 'sawtooth', 0.14, 65);
-      [554.37, 587.33, 1174.66, 1244.51].forEach((f, idx) => {
-        this.playTone(ctx, f, 0.25 + idx * 0.08, 1.0, 'triangle', 0.1);
-      });
+      this.playFilteredNoise(ctx, 0.3, 4200, 0.9, 0.28, 0);
+      this.playTone(ctx, 880, 0.02, 0.22, 'sawtooth', 0.11, 95);
+      this.playTone(ctx, 92.5, 0.18, 1.3, 'sawtooth', 0.12, 65);
     }
 
-    // Extra finish sparkle tail
     if (finish === 'holo') {
-      this.playTone(ctx, 1567.98, 0.18, 0.38, 'sine', 0.08, 2093);
+      this.playTone(ctx, 1567.98, 0.18, 0.38, 'sine', 0.07, 2093);
     } else if (finish === 'gilded') {
-      this.playTone(ctx, 1318.51, 0.16, 0.55, 'triangle', 0.1, 1760);
+      this.playTone(ctx, 1318.51, 0.16, 0.55, 'triangle', 0.09, 1760);
     } else if (finish === 'anomaly') {
-      this.playTone(ctx, 1480, 0.14, 0.45, 'sawtooth', 0.06, 740);
+      this.playTone(ctx, 1480, 0.14, 0.45, 'sawtooth', 0.05, 740);
     }
   }
 
-  public playSpecialEvent(event: SpecialEventType): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    if (event === 'spacetime_rift' || event === 'archive_leak') {
-      this.playFilteredNoise(ctx, 0.35, 3100, 2.2, 0.3);
-      this.playTone(ctx, 740, 0.05, 0.45, 'sawtooth', 0.12, 130);
-    } else if (event === 'god_pack') {
-      [261.63, 329.63, 392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        this.playTone(ctx, f, i * 0.05, 1.3, 'triangle', 0.14);
-      });
-    } else {
-      const m = this.masterGain(ctx, 0.8);
-      m.disconnect();
-      [440, 554.37, 659.25, 880].forEach((f, i) => {
-        this.playTone(ctx, f, i * 0.065, 0.65, 'sine', 0.13);
-      });
-    }
-  }
-
-  public playBondUnlocked(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    [392, 493.88, 587.33, 783.99, 987.77].forEach((f, i) => {
-      this.playTone(ctx, f, i * 0.08, 0.85, 'triangle', 0.14);
-    });
-  }
-
-  /** Phase 1 (0.0s): Tactile cardstock sliding smoothly out of torn foil mouth */
+  /** Phase 0 (0.0s): Neutral cardstock sliding smoothly out of torn foil mouth */
   public playCardExtractSlide(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.playFilteredNoise(ctx, 0.55, 1900, 2.4, 0.24, 0);
-    this.playTone(ctx, 220, 0.04, 0.65, 'sine', 0.12, 330);
-    this.playTone(ctx, 440, 0.14, 0.55, 'triangle', 0.08, 587.33);
+    const bus = this.ensureCinematicBus(ctx);
+    this.playFilteredNoise(ctx, 0.48, 1850, 2.5, 0.22, 0, bus);
+    this.playTone(ctx, 210, 0.03, 0.52, 'sine', 0.1, 310, bus);
   }
 
-  /** Phase 1B (0.85s): SURPRISE UR BREACH! Sudden golden-prism lightning crack & chime */
-  public playUrSurpriseBreach(): void {
+  // =========================================================================
+  // NEWTON EXCLUSIVE 4-ACT CINEMATIC AUDIO DIRECTOR CUES
+  // =========================================================================
+
+  /** Surprise UR Breach (~0.78s): Crisp gold fracture chime -> pulls room into velvety silence */
+  public playNewtonUrBreach(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.playFilteredNoise(ctx, 0.32, 4800, 1.8, 0.28, 0);
-    this.playTone(ctx, 110, 0, 0.75, 'sine', 0.28, 73.42);
-    [587.33, 880, 1174.66, 1760].forEach((f, i) => {
-      this.playTone(ctx, f, 0.03 + i * 0.04, 0.85, 'sine', 0.13);
+    const bus = this.ensureCinematicBus(ctx);
+    // Crisp crystalline hairline fracture
+    this.playFilteredNoise(ctx, 0.18, 5200, 3.6, 0.22, 0, bus);
+    this.playTone(ctx, 1174.66, 0, 0.55, 'sine', 0.12, 1174.66, bus, 0.008);
+    this.playTone(ctx, 1760, 0.025, 0.48, 'sine', 0.08, 1760, bus, 0.01);
+    // Deep downward vacuum sub-drop ushering darkness
+    this.playTone(ctx, 110, 0.02, 0.65, 'sine', 0.28, 48, bus, 0.02);
+  }
+
+  /** Act 1 — 万物沉寂 (1.45s): Intentional breath of stillness -> stem snap -> solemn D2 gravity descent */
+  public playNewtonAct1Silence(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const bus = this.ensureCinematicBus(ctx);
+    // 0.18s deliberate silence before intimate dry twig/stem release click
+    this.playFilteredNoise(ctx, 0.04, 2900, 5.5, 0.16, 0.18, bus);
+    // Solemn dark-chamber cathedral cello/organ pedal (D2 = 73.42 Hz)
+    this.playTone(ctx, 73.42, 0.24, 1.45, 'sine', 0.22, 73.42, bus, 0.35);
+    this.playTone(ctx, 146.83, 0.32, 1.35, 'triangle', 0.08, 146.83, bus, 0.42);
+    // Gentle falling gravitational resonance whistle (subtle, spacious)
+    this.playTone(ctx, 392, 0.35, 1.15, 'sine', 0.06, 220, bus, 0.25);
+  }
+
+  /** Act 2 — 万物有律 (3.00s): Chaos resolves into Keplerian harmonic order (D–A–D–F# chord swell) */
+  public playNewtonAct2Order(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const bus = this.ensureCinematicBus(ctx);
+    // Soft gravitational nadir impact (warm, heavy, non-jarring)
+    this.playTone(ctx, 73.42, 0, 1.75, 'sine', 0.26, 73.42, bus, 0.04);
+    this.playTone(ctx, 110, 0.08, 1.65, 'triangle', 0.13, 110, bus, 0.25);
+    // Suspended tension (E4 -> F#4) resolving into luminous Keplerian harmony
+    this.playTone(ctx, 329.63, 0.1, 0.65, 'sine', 0.09, 369.99, bus, 0.18);
+    const orbitalChimes = [293.66, 440, 587.33, 739.99, 880, 1174.66];
+    orbitalChimes.forEach((freq, idx) => {
+      this.playTone(ctx, freq, 0.22 + idx * 0.21, 1.1, 'sine', 0.085, undefined, bus, 0.04);
     });
   }
 
-  /** Act 2 (1.7s): Slow suspenseful orbital gravity crescendo (1.7s build) */
-  public playUrGravityBuild(): void {
+  /** Act 3 — 分解光明 (4.75s): Optical glass prism strike + continuous ascending spectral harmonics */
+  public playNewtonAct3Prism(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.playTone(ctx, 65.41, 0, 1.8, 'sine', 0.28, 146.83);
-    this.playTone(ctx, 130.81, 0.1, 1.7, 'triangle', 0.16, 293.66);
-    this.playFilteredNoise(ctx, 1.5, 760, 2.0, 0.16, 0.1);
-    const notes = [293.66, 369.99, 440, 554.37, 587.33, 739.99];
-    notes.forEach((f, i) => {
-      this.playTone(ctx, f, 0.18 + i * 0.22, 0.9, 'sine', 0.1);
+    const bus = this.ensureCinematicBus(ctx);
+    // Pure crystal leaded-glass contact ping
+    this.playFilteredNoise(ctx, 0.16, 6200, 4.5, 0.18, 0, bus);
+    this.playTone(ctx, 1479.98, 0, 1.35, 'sine', 0.12, undefined, bus, 0.008);
+    this.playTone(ctx, 2217.46, 0.03, 1.1, 'sine', 0.075, undefined, bus, 0.01);
+    // Continuous 7-band visible spectrum ascending glass-harp shimmer
+    const spectrumScale = [440, 493.88, 554.37, 587.33, 659.25, 739.99, 880, 1108.73, 1318.51];
+    spectrumScale.forEach((f, idx) => {
+      this.playTone(ctx, f, 0.08 + idx * 0.11, 1.05, 'sine', 0.09, undefined, bus, 0.04);
+    });
+    // Controlled warm orchestral crescendo rising directly into Act 4 release
+    this.playTone(ctx, 110, 0.42, 1.15, 'triangle', 0.18, 146.83, bus, 0.55);
+    this.playTone(ctx, 220, 0.55, 1.0, 'sine', 0.14, 293.66, bus, 0.45);
+  }
+
+  /** Act 4 — 于是一切遂成光明 (6.25s): Warm cathedral brass & chime resolution tapering into serene stillness */
+  public playNewtonAct4Light(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const bus = this.ensureCinematicBus(ctx);
+    // Authoritative warm bass bloom (resonant, never clipping)
+    this.playTone(ctx, 73.42, 0, 2.35, 'sine', 0.3, 73.42, bus, 0.03);
+    this.playTone(ctx, 146.83, 0.01, 2.2, 'triangle', 0.15, 146.83, bus, 0.04);
+    this.playFilteredNoise(ctx, 0.36, 3200, 1.6, 0.18, 0, bus);
+    // Warm D-major-9 orchestral halo resolving cleanly
+    const fanfare = [220, 293.66, 369.99, 440, 587.33, 659.25, 739.99];
+    fanfare.forEach((f, idx) => {
+      this.playTone(ctx, f, 0.02 + idx * 0.035, 2.1, 'triangle', 0.095, undefined, bus, 0.05);
+    });
+    // Delicate lingering crystal star tail settling into quiet museum air
+    [1174.66, 1479.98, 1760].forEach((f, idx) => {
+      this.playTone(ctx, f, 0.22 + idx * 0.14, 1.4, 'sine', 0.06, undefined, bus, 0.04);
     });
   }
 
-  /** Act 3 (3.4s): Dramatic crystal prism beam strike & 7-color celestial harp climb (1.8s) */
-  public playUrPrismRefract(): void {
+  // =========================================================================
+  // DISTINCT GENERIC UR & EX ANOMALY CUES (NON-NEWTON)
+  // =========================================================================
+
+  public playGenericUrReveal(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    // Crystalline diamond strike
-    this.playFilteredNoise(ctx, 0.32, 5600, 3.2, 0.26, 0);
-    this.playTone(ctx, 1174.66, 0, 1.4, 'sine', 0.15);
-    // Slow ascending 9-note spectral harp cascade
-    const spectrumNotes = [440, 554.37, 587.33, 739.99, 880, 1108.73, 1318.51, 1760, 2349.32];
-    spectrumNotes.forEach((f, i) => {
-      this.playTone(ctx, f, 0.08 + i * 0.12, 1.2, 'sine', 0.12);
+    const bus = this.ensureCinematicBus(ctx);
+    this.playTone(ctx, 98, 0, 2.1, 'sine', 0.26, 73.42, bus, 0.06);
+    [293.66, 369.99, 440, 587.33, 739.99, 880, 1174.66].forEach((f, i) => {
+      this.playTone(ctx, f, 0.1 + i * 0.09, 1.4, 'triangle', 0.1, undefined, bus, 0.04);
     });
-    // Rising sub tension right into the apple impact
-    this.playTone(ctx, 110, 0.45, 1.3, 'triangle', 0.22, 293.66);
   }
 
-  /** Act 4 (5.2s): MASSIVE Supernova Impact + Grand Orchestral Brass & Bell Fanfare */
-  public playUrGrandReveal(): void {
+  public playAnomalyExBreach(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    // Deep cinematic bass boom + explosive metallic shimmer
-    this.playTone(ctx, 98, 0, 2.1, 'sine', 0.36, 42);
-    this.playTone(ctx, 146.83, 0, 1.9, 'sawtooth', 0.11, 73.42);
-    this.playFilteredNoise(ctx, 0.52, 3400, 1.1, 0.32, 0);
-    // Majestic full D-major9 brass fanfare
-    [146.83, 220, 293.66, 369.99, 440, 587.33, 739.99, 880].forEach((f, i) => {
-      this.playTone(ctx, f, 0.02 + i * 0.03, 2.3, 'triangle', 0.13);
-    });
-    // Sparkling high diamond star chimes cascading outward
-    [1174.66, 1479.98, 1760, 2217.46, 2349.32, 2959.96, 3520].forEach((f, i) => {
-      this.playTone(ctx, f, 0.2 + i * 0.11, 1.45, 'sine', 0.09);
+    const bus = this.ensureCinematicBus(ctx);
+    this.playFilteredNoise(ctx, 0.35, 3800, 1.2, 0.26, 0, bus);
+    this.playTone(ctx, 780, 0.02, 0.22, 'sawtooth', 0.09, 110, bus, 0.01);
+    this.playTone(ctx, 92.5, 0.18, 1.4, 'sawtooth', 0.1, 61.74, bus, 0.04);
+    [554.37, 587.33, 1174.66, 1244.51].forEach((f, i) => {
+      this.playTone(ctx, f, 0.28 + i * 0.09, 0.9, 'triangle', 0.08, undefined, bus, 0.02);
     });
   }
 }

@@ -52,6 +52,10 @@ export interface CharacterCardDefinition {
   talents: CharacterTalent[];
   /** Visual flavor accent for etched front filigree */
   filigreeStyle: 'prism-orbit' | 'celestial' | 'laurel' | 'quill' | 'compass' | 'quantum';
+  /** Optional dedicated master craft profile ID (extensible for future flagship UR cards) */
+  cardCraftId?: string;
+  /** Optional dedicated cinematic reveal director ID (extensible for future flagship UR cards) */
+  revealCinematicId?: string;
   /** Domain / region / era tags used by config-driven pack pools */
   domain: 'math' | 'science' | 'arts' | 'history' | 'anomaly';
   region: string;
@@ -97,6 +101,8 @@ export const NEWTON_CHARACTER: CharacterCardDefinition = {
     { tier: 'SR', name: '铸币厂铁腕', theme: 'emerald' },
   ],
   filigreeStyle: 'prism-orbit',
+  cardCraftId: 'newton-principia-ur',
+  revealCinematicId: 'newton-ur-cinematic',
   domain: 'science',
   region: '英格兰',
   tags: ['数学', '物理学', '科学革命', '欧洲'],

@@ -8,20 +8,5 @@ export default defineConfig({
   build: {
     target: 'es2020',
     sourcemap: false,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          'cards-data': [
-            './src/data/cardsMath.ts',
-            './src/data/cardsScience.ts',
-            './src/data/cardsArts.ts',
-            './src/data/cardsHistory.ts',
-            './src/data/cardsRelics.ts',
-            './src/data/cardsMoments.ts',
-            './src/data/cardsAnomaly.ts',
-          ],
-        },
-      },
-    },
   },
 });

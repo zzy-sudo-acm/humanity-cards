@@ -1,46 +1,10 @@
-import type { PackDefinition, PackId, PackShelfCategory, PackTier } from '../types/game';
+import type { PackDefinition, PackId, PackTier } from '../types/game';
 
 /**
  * Config-Driven Pack Registry — 25 Distinct Character Packs
  * 人物卡专属卡包配置表（固定唯一稀有度体系）：
  * 新增卡包、调整掉率、修改卡池规则、增加限定规格仅需在此数组追加配置，无需修改核心引擎代码。
  */
-
-export const PACK_SHELF_CATEGORY_META: Record<
-  PackShelfCategory,
-  { name: string; englishName: string; color: string; description: string }
-> = {
-  permanent: {
-    name: '常驻货架',
-    englishName: 'PERMANENT VAULT',
-    color: '#9c7224',
-    description: '档案馆长期供应的基础规格、大匣装与经典主题双卷人物卡包。',
-  },
-  rotating: {
-    name: '随机货架',
-    englishName: 'CURATED MARKET',
-    color: '#1b7a8f',
-    description: '按文明地域、历史纪元、材质主题与高阶规格动态轮换的甄选人物卡包。',
-  },
-  level: {
-    name: '等级奖励',
-    englishName: 'LEVEL MILESTONE',
-    color: '#b87616',
-    description: '提升馆藏收藏等级免费获赠的晋升礼匣，存入卡包库随时启封。',
-  },
-  achievement: {
-    name: '成就限定',
-    englishName: 'HIDDEN ACHIEVEMENT',
-    color: '#7a44ad',
-    description: '达成隐藏收集成就或人物历史羁绊方可获赠的纪念限定卡包。',
-  },
-  mystery: {
-    name: '极稀神秘',
-    englishName: 'MYTHIC MYSTERY',
-    color: '#0e7d6e',
-    description: '极低概率在随机货架现身或开包后意外掉落的传奇黑盒与奇点匣。',
-  },
-};
 
 export const PACK_TIER_META: Record<PackTier, { label: string; color: string }> = {
   compact: { label: '轻享装', color: '#7a6f5f' },
@@ -927,18 +891,3 @@ export const PACK_MAP: Record<PackId, PackDefinition> = PACKS.reduce(
   },
   {} as Record<PackId, PackDefinition>
 );
-
-export const DEFAULT_PACK_ID: PackId = 'omni-standard';
-
-export function getPackOrFallback(packId: PackId): PackDefinition {
-  const legacyAlias: Record<string, PackId> = {
-    omni: 'omni-standard',
-    math: 'domain-math-science',
-    science: 'domain-math-science',
-    arts: 'domain-arts-thought',
-    relics: 'domain-relics-moments',
-    anomaly: 'spec-anomaly-404',
-    mystery: 'mystery-uncatalogued',
-  };
-  return PACK_MAP[packId] || PACK_MAP[legacyAlias[packId]] || PACK_MAP[DEFAULT_PACK_ID];
-}

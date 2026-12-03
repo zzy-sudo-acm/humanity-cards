@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { resolveCharacterCardCraft } from '../cards/cardCraftRegistry';
 import type {
   CharacterCardDefinition,
   CharacterRarity,
@@ -10,6 +11,9 @@ export interface CharacterCard3DProps {
   flipped: boolean;
   onFlipChange: (flipped: boolean) => void;
   size?: 'md' | 'lg';
+  reducedMotion?: boolean;
+  /** Initial subtle museum tilt settle when freshly revealed (e.g. after UR cinematic) */
+  entryGlint?: boolean;
 }
 
 function getStatTierStyle(value: number): {
@@ -69,45 +73,55 @@ const RARITY_CARD_LABEL: Record<
     footerTag: string;
     chassisBg?: string;
     shadowGlow: string;
+    thicknessPx: number;
+    edgePalette: { base: string; highlight: string; shadow: string };
   }
 > = {
   UR: {
     badgeTitle: '群星典藏',
     stars: 5,
-    foilPower: 1.05,
+    foilPower: 1.0,
     footerTag: 'MYTHIC FOIL',
     shadowGlow:
-      '0 24px 52px rgba(42, 32, 18, 0.28), 0 0 0 1px rgba(154, 110, 32, 0.55), 0 0 38px rgba(226, 178, 72, 0.32)',
+      '0 24px 52px rgba(42, 32, 18, 0.28), 0 0 0 1px rgba(154, 110, 32, 0.58), 0 0 34px rgba(226, 178, 72, 0.26)',
+    thicknessPx: 5,
+    edgePalette: { base: '#a57622', highlight: '#f5dc92', shadow: '#5c3f0e' },
   },
   EX: {
     badgeTitle: '异常收容',
     stars: 5,
-    foilPower: 1.08,
+    foilPower: 1.04,
     footerTag: 'ANOMALY 404',
     chassisBg:
       'linear-gradient(128deg, #0f685c 0%, #5df5d8 24%, #ffffff 40%, #ff4f8b 62%, #9a6bff 82%, #194d57 100%)',
     shadowGlow:
-      '0 24px 52px rgba(18, 22, 36, 0.34), 0 0 0 1px rgba(93, 245, 216, 0.6), 0 0 36px rgba(93, 245, 216, 0.34)',
+      '0 24px 52px rgba(18, 22, 36, 0.34), 0 0 0 1px rgba(93, 245, 216, 0.6), 0 0 34px rgba(93, 245, 216, 0.3)',
+    thicknessPx: 5,
+    edgePalette: { base: '#1a8b7d', highlight: '#7ffce8', shadow: '#112a36' },
   },
   SSR: {
     badgeTitle: '殿堂巨匠',
     stars: 4,
-    foilPower: 0.82,
+    foilPower: 0.78,
     footerTag: 'GILDED FOIL',
     chassisBg:
       'linear-gradient(124deg, #87601c 0%, #e8c36c 24%, #fff6d4 44%, #bf892a 66%, #f0cf7b 85%, #7c5617 100%)',
     shadowGlow:
-      '0 22px 46px rgba(44, 34, 18, 0.26), 0 0 0 1px rgba(176, 128, 42, 0.5), 0 0 26px rgba(226, 178, 72, 0.24)',
+      '0 22px 46px rgba(44, 34, 18, 0.26), 0 0 0 1px rgba(176, 128, 42, 0.5), 0 0 24px rgba(226, 178, 72, 0.22)',
+    thicknessPx: 4,
+    edgePalette: { base: '#9e7224', highlight: '#f2d07e', shadow: '#5c4110' },
   },
   SR: {
     badgeTitle: '传奇先驱',
     stars: 3,
-    foilPower: 0.56,
+    foilPower: 0.54,
     footerTag: 'HOLO FOIL',
     chassisBg:
       'linear-gradient(124deg, #4b3275 0%, #a98be0 26%, #f0e6ff 46%, #7452b0 68%, #bfa5f0 86%, #3f2863 100%)',
     shadowGlow:
       '0 20px 42px rgba(38, 28, 56, 0.25), 0 0 0 1px rgba(132, 96, 196, 0.45)',
+    thicknessPx: 3.5,
+    edgePalette: { base: '#6b4ba3', highlight: '#cdb8f5', shadow: '#352254' },
   },
   R: {
     badgeTitle: '文明灯塔',
@@ -118,6 +132,8 @@ const RARITY_CARD_LABEL: Record<
       'linear-gradient(124deg, #274f6e 0%, #7cb3d9 28%, #e4f3ff 48%, #3c7299 70%, #8ec2e6 88%, #21445e 100%)',
     shadowGlow:
       '0 18px 36px rgba(28, 42, 56, 0.22), 0 0 0 1px rgba(84, 138, 178, 0.42)',
+    thicknessPx: 3,
+    edgePalette: { base: '#3d6f94', highlight: '#b8dcf5', shadow: '#1d394f' },
   },
   N: {
     badgeTitle: '星火先贤',
@@ -128,6 +144,8 @@ const RARITY_CARD_LABEL: Record<
       'linear-gradient(124deg, #73695a 0%, #cfc5b4 30%, #f5f0e6 50%, #9c917f 74%, #d6cbb8 90%, #635a4c 100%)',
     shadowGlow:
       '0 16px 32px rgba(44, 36, 24, 0.18), 0 0 0 1px rgba(138, 126, 106, 0.38)',
+    thicknessPx: 2.5,
+    edgePalette: { base: '#8d8270', highlight: '#dfd6c6', shadow: '#4f483d' },
   },
 };
 
@@ -139,108 +157,292 @@ function polarPoint(cx: number, cy: number, radius: number, index: number, total
   };
 }
 
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 /**
- * Reusable Character Card 3D Renderer — Locked-in HUMANITY Character Aesthetic.
- * Renders any CharacterCardDefinition with its fixed rarity, portrait front,
- * optical foil stack, and 100bcards-inspired warm linen back with 5-axis limit-break radar.
+ * Reusable Physical 3D Character Card Renderer.
+ * - True deltaTime 2nd-order weighted spring physics (refresh-rate independent, heavy luxury feel)
+ * - Stacked 3D gilded cardstock edge thickness visible on tilt & 180° flip
+ * - Tilt-angle-driven zonal optics (portrait oil varnish, masked diffraction, specular glaze,
+ *   parallax diamond glints, and angle-gated latent hot-foil via CharacterCardCraftSpec)
+ * - Smart rAF lifecycle: automatically sleeps when card settles, scrolls offscreen, or tab hides
  */
 export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   character,
   flipped,
   onFlipChange,
   size = 'lg',
+  reducedMotion = false,
+  entryGlint = false,
 }) => {
   const sceneRef = useRef<HTMLDivElement>(null);
   const rotatorRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
-  const [isHovering, setIsHovering] = useState(false);
+  const [rafRunning, setRafRunning] = useState(false);
 
+  const craft = useMemo(() => resolveCharacterCardCraft(character), [character]);
   const rSpec = RARITY_CARD_LABEL[character.rarity];
+  const thicknessPx = craft?.optical.thicknessPx ?? rSpec.thicknessPx;
+  const edgePalette = craft?.optical.edgePalette ?? rSpec.edgePalette;
+  const halfDepth = thicknessPx / 2;
+
+  const opticalConfig = useMemo(
+    () => ({
+      foilPower: rSpec.foilPower,
+      diffraction: craft ? craft.optical.diffractionStrength : rSpec.foilPower,
+      specular: craft ? craft.optical.specularStrength : rSpec.foilPower,
+      diamond: craft ? craft.optical.diamondSparkleStrength : rSpec.foilPower,
+      varnish: craft ? craft.optical.portraitVarnishStrength : 0.25,
+      hasLatent: craft?.optical.hasLatentFoil ?? false,
+    }),
+    [craft, rSpec.foilPower]
+  );
 
   const springRef = useRef({
-    rx: 0,
-    ry: 0,
+    rx: entryGlint && !reducedMotion ? 5.5 : 0,
+    ry: entryGlint && !reducedMotion ? -13.5 : 0,
     vx: 0,
     vy: 0,
     tx: 0,
     ty: 0,
-    px: 50,
-    py: 46,
     scale: 1,
+    vScale: 0,
     tScale: 1,
     flipAngle: flipped ? 180 : 0,
+    vFlip: 0,
     tFlipAngle: flipped ? 180 : 0,
+    hovering: false,
     dragging: false,
     dragStartX: 0,
     dragStartY: 0,
+    dragStartTime: 0,
     dragMoved: false,
+    inViewport: true,
+    tabVisible: true,
     rafId: 0,
+    lastTs: 0,
+    settleTimer: 0,
   });
-
-  useEffect(() => {
-    springRef.current.tFlipAngle = flipped ? 180 : 0;
-  }, [flipped]);
 
   const syncCssVars = useCallback(() => {
     const el = rotatorRef.current;
     if (!el) return;
     const s = springRef.current;
-    const hyp = Math.min(1, Math.hypot((s.px - 50) / 50, (s.py - 50) / 50));
+
+    // Derive physical reflected light position directly from actual spring tilt angles (NOT raw cursor!)
+    // so optical shimmer carries authentic weight & inertial momentum.
+    const lightX = clamp(50 - s.ry * 2.15, 2, 98);
+    const lightY = clamp(44 + s.rx * 2.05, 4, 96);
+    const tiltMag = Math.hypot(s.rx, s.ry);
+    const tiltNorm = clamp(tiltMag / 26, 0, 1);
+
+    // Subtle lift during mid-flip (peaks around 90 deg so the slab clears the table physically)
+    const flipRad = (s.flipAngle * Math.PI) / 180;
+    const flipLift = Math.sin(flipRad); // 0 at 0/180, 1 at 90
+    const effectiveScale = s.scale + Math.abs(flipLift) * 0.045;
+    const liftZ = Math.abs(flipLift) * 26;
+
+    // Angle-gated latent hot-foil visibility:
+    // Virtually invisible flat (<6 deg), catches grazing gallery light smoothly between 8 and 24 deg!
+    const latentReveal = opticalConfig.hasLatent
+      ? smoothstep(6.5, 19.5, tiltMag) * 0.92
+      : 0;
+    // Narrow grazing spotlight position that sweeps across the latent engraving with tilt angle
+    const latentBandX = clamp(50 + s.ry * 2.4, 5, 95);
+    const latentBandY = clamp(48 - s.rx * 2.1, 5, 95);
+
+    // Dynamic metallic edge catch-light angle
+    const edgeSheenAngle = 115 + s.ry * 2.8 - s.rx * 1.4;
 
     el.style.setProperty('--rx', `${s.rx.toFixed(2)}deg`);
     el.style.setProperty('--ry', `${s.ry.toFixed(2)}deg`);
     el.style.setProperty('--flip', `${s.flipAngle.toFixed(2)}deg`);
-    el.style.setProperty('--scale', `${s.scale.toFixed(3)}`);
-    el.style.setProperty('--px', `${s.px.toFixed(1)}%`);
-    el.style.setProperty('--py', `${s.py.toFixed(1)}%`);
-    el.style.setProperty('--px-num', `${s.px.toFixed(1)}`);
-    el.style.setProperty('--py-num', `${s.py.toFixed(1)}`);
-    el.style.setProperty('--hyp', `${hyp.toFixed(3)}`);
-    el.style.setProperty('--foil-power', rSpec.foilPower.toFixed(2));
+    el.style.setProperty('--scale', `${effectiveScale.toFixed(4)}`);
+    el.style.setProperty('--lift-z', `${liftZ.toFixed(1)}px`);
+    el.style.setProperty('--px', `${lightX.toFixed(1)}%`);
+    el.style.setProperty('--py', `${lightY.toFixed(1)}%`);
+    el.style.setProperty('--px-num', `${lightX.toFixed(1)}`);
+    el.style.setProperty('--py-num', `${lightY.toFixed(1)}`);
+    el.style.setProperty('--hyp', `${tiltNorm.toFixed(3)}`);
+    el.style.setProperty('--foil-power', opticalConfig.foilPower.toFixed(2));
+    el.style.setProperty('--diffraction-power', opticalConfig.diffraction.toFixed(2));
+    el.style.setProperty('--specular-power', opticalConfig.specular.toFixed(2));
+    el.style.setProperty('--diamond-power', opticalConfig.diamond.toFixed(2));
+    el.style.setProperty('--varnish-power', opticalConfig.varnish.toFixed(2));
+    el.style.setProperty('--latent-reveal', latentReveal.toFixed(3));
+    el.style.setProperty('--latent-x', `${latentBandX.toFixed(1)}%`);
+    el.style.setProperty('--latent-y', `${latentBandY.toFixed(1)}%`);
+    el.style.setProperty('--edge-angle', `${edgeSheenAngle.toFixed(1)}deg`);
 
     if (shadowRef.current) {
-      const sx = (-s.ry * 0.9).toFixed(1);
-      const sy = (22 + s.rx * 0.7).toFixed(1);
-      shadowRef.current.style.transform = `translate3d(${sx}px, ${sy}px, 0) scale(${(0.95 + hyp * 0.06).toFixed(3)})`;
+      const sx = (-s.ry * 1.05).toFixed(1);
+      const sy = (24 + s.rx * 0.8 + Math.abs(flipLift) * 14).toFixed(1);
+      const sScale = (0.94 + tiltNorm * 0.05 + Math.abs(flipLift) * 0.04).toFixed(3);
+      const sOpacity = (0.88 - Math.abs(flipLift) * 0.24).toFixed(2);
+      shadowRef.current.style.transform = `translate3d(${sx}px, ${sy}px, 0) scale(${sScale})`;
+      shadowRef.current.style.opacity = sOpacity;
     }
-  }, [rSpec.foilPower]);
+  }, [opticalConfig]);
 
-  useEffect(() => {
-    let active = true;
-    const stiffness = 0.13;
-    const damping = 0.75;
+  const stopLoop = useCallback(() => {
+    const s = springRef.current;
+    if (s.rafId) {
+      cancelAnimationFrame(s.rafId);
+      s.rafId = 0;
+      s.lastTs = 0;
+      setRafRunning(false);
+    }
+  }, []);
 
-    const tick = (t: number) => {
-      if (!active) return;
-      const s = springRef.current;
+  const wakeLoop = useCallback(() => {
+    const s = springRef.current;
+    if (!s.inViewport || !s.tabVisible) return;
+    if (reducedMotion) {
+      s.rx = s.tx;
+      s.ry = s.ty;
+      s.vx = 0;
+      s.vy = 0;
+      s.scale = s.tScale;
+      s.vScale = 0;
+      s.flipAngle = s.tFlipAngle;
+      s.vFlip = 0;
+      syncCssVars();
+      return;
+    }
+    if (s.rafId) return;
 
-      if (!s.dragging && !isHovering) {
-        s.tx = Math.sin(t * 0.00135) * 11;
-        s.ty = Math.cos(t * 0.00175) * 16;
-        s.px = 50 + Math.cos(t * 0.00175) * 38;
-        s.py = 50 + Math.sin(t * 0.00135) * 32;
+    setRafRunning(true);
+    s.lastTs = performance.now();
+
+    const step = (now: number) => {
+      const cur = springRef.current;
+      if (!cur.inViewport || !cur.tabVisible) {
+        cur.rafId = 0;
+        cur.lastTs = 0;
+        setRafRunning(false);
+        return;
       }
 
-      const ax = (s.tx - s.rx) * stiffness;
-      const ay = (s.ty - s.ry) * stiffness;
-      s.vx = (s.vx + ax) * damping;
-      s.vy = (s.vy + ay) * damping;
-      s.rx += s.vx;
-      s.ry += s.vy;
+      // Frame-rate independent deltaTime (capped at 50ms for tab-resume stability)
+      const dt = Math.min(0.05, Math.max(0.001, (now - cur.lastTs) / 1000));
+      cur.lastTs = now;
 
-      s.scale += (s.tScale - s.scale) * 0.16;
-      s.flipAngle += (s.tFlipAngle - s.flipAngle) * 0.14;
+      // Weighted 130pt luxury card spring parameters (critically-damped mass, authoritative settle)
+      const tiltStiffness = cur.dragging ? 185 : 148;
+      const tiltDamping = cur.dragging ? 23 : 21.8;
+      const ax = (cur.tx - cur.rx) * tiltStiffness - cur.vx * tiltDamping;
+      const ay = (cur.ty - cur.ry) * tiltStiffness - cur.vy * tiltDamping;
+      cur.vx += ax * dt;
+      cur.vy += ay * dt;
+      cur.rx += cur.vx * dt;
+      cur.ry += cur.vy * dt;
+
+      // Weighted flip spring (authoritative, heavy turn with clean deceleration)
+      const flipStiffness = 104;
+      const flipDamping = 17.8;
+      const aFlip = (cur.tFlipAngle - cur.flipAngle) * flipStiffness - cur.vFlip * flipDamping;
+      cur.vFlip += aFlip * dt;
+      cur.flipAngle += cur.vFlip * dt;
+
+      // Smooth damped scale response
+      const scaleStiffness = 155;
+      const scaleDamping = 22;
+      const aScale = (cur.tScale - cur.scale) * scaleStiffness - cur.vScale * scaleDamping;
+      cur.vScale += aScale * dt;
+      cur.scale += cur.vScale * dt;
 
       syncCssVars();
-      s.rafId = requestAnimationFrame(tick);
+
+      const settled =
+        !cur.dragging &&
+        !cur.hovering &&
+        Math.abs(cur.tx - cur.rx) < 0.045 &&
+        Math.abs(cur.ty - cur.ry) < 0.045 &&
+        Math.abs(cur.vx) < 0.16 &&
+        Math.abs(cur.vy) < 0.16 &&
+        Math.abs(cur.tFlipAngle - cur.flipAngle) < 0.08 &&
+        Math.abs(cur.vFlip) < 0.2 &&
+        Math.abs(cur.tScale - cur.scale) < 0.0015 &&
+        Math.abs(cur.vScale) < 0.008;
+
+      if (settled) {
+        cur.rx = cur.tx;
+        cur.ry = cur.ty;
+        cur.vx = 0;
+        cur.vy = 0;
+        cur.flipAngle = cur.tFlipAngle;
+        cur.vFlip = 0;
+        cur.scale = cur.tScale;
+        cur.vScale = 0;
+        syncCssVars();
+        cur.rafId = 0;
+        cur.lastTs = 0;
+        setRafRunning(false);
+        return;
+      }
+
+      cur.rafId = requestAnimationFrame(step);
     };
 
-    springRef.current.rafId = requestAnimationFrame(tick);
-    return () => {
-      active = false;
-      cancelAnimationFrame(springRef.current.rafId);
+    s.rafId = requestAnimationFrame(step);
+  }, [reducedMotion, syncCssVars]);
+
+  // Sync flip target and wake spring loop
+  useEffect(() => {
+    springRef.current.tFlipAngle = flipped ? 180 : 0;
+    wakeLoop();
+  }, [flipped, wakeLoop]);
+
+  // Initial sync & optional entrance glint settle
+  useEffect(() => {
+    syncCssVars();
+    if (entryGlint && !reducedMotion) {
+      springRef.current.rx = 6;
+      springRef.current.ry = -15;
+      springRef.current.tx = 0;
+      springRef.current.ty = 0;
+      wakeLoop();
+    }
+  }, [entryGlint, reducedMotion, syncCssVars, wakeLoop]);
+
+  // Pause rAF when card leaves viewport or tab is hidden (zero background CPU waste!)
+  useEffect(() => {
+    const el = sceneRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (el && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.some((entry) => entry.isIntersecting);
+          springRef.current.inViewport = visible;
+          if (!visible) stopLoop();
+          else wakeLoop();
+        },
+        { threshold: 0.02 }
+      );
+      observer.observe(el);
+    }
+
+    const onVisChange = () => {
+      const visible = document.visibilityState === 'visible';
+      springRef.current.tabVisible = visible;
+      if (!visible) stopLoop();
+      else wakeLoop();
     };
-  }, [isHovering, syncCssVars]);
+    document.addEventListener('visibilitychange', onVisChange);
+
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', onVisChange);
+      stopLoop();
+    };
+  }, [stopLoop, wakeLoop]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = sceneRef.current?.getBoundingClientRect();
@@ -251,20 +453,21 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
       const dx = e.clientX - s.dragStartX;
       const dy = e.clientY - s.dragStartY;
       if (Math.hypot(dx, dy) > 8) s.dragMoved = true;
-      s.ty = Math.max(-40, Math.min(40, dx * 0.36));
-      s.tx = Math.max(-30, Math.min(30, -dy * 0.32));
-      s.px = Math.max(4, Math.min(96, 50 + dx * 0.34));
-      s.py = Math.max(4, Math.min(96, 50 + dy * 0.34));
+      // Softened weighted drag response (tactile resistance near outer limits)
+      s.ty = Math.tanh(dx / 125) * 34;
+      s.tx = Math.tanh(-dy / 125) * 26;
+      wakeLoop();
       return;
     }
 
-    const nx = (e.clientX - rect.left) / rect.width;
-    const ny = (e.clientY - rect.top) / rect.height;
-    s.ty = (nx - 0.5) * 36;
-    s.tx = (0.5 - ny) * 32;
-    s.px = nx * 100;
-    s.py = ny * 100;
-    s.tScale = 1.028;
+    if (e.pointerType === 'touch') return;
+
+    const nx = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+    const ny = clamp((e.clientY - rect.top) / rect.height, 0, 1);
+    s.ty = (nx - 0.5) * 38;
+    s.tx = (0.5 - ny) * 30;
+    s.tScale = 1.022;
+    wakeLoop();
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -272,52 +475,80 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
     s.dragging = true;
     s.dragStartX = e.clientX;
     s.dragStartY = e.clientY;
+    s.dragStartTime = performance.now();
     s.dragMoved = false;
-    s.tScale = 1.045;
+    s.tScale = 1.036;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       // ignore
     }
+    wakeLoop();
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const s = springRef.current;
     const dx = e.clientX - s.dragStartX;
+    const dy = e.clientY - s.dragStartY;
+    const elapsed = performance.now() - s.dragStartTime;
     const wasDragging = s.dragging;
     const moved = s.dragMoved;
+
     s.dragging = false;
     s.tx = 0;
     s.ty = 0;
-    s.tScale = 1;
+    s.tScale = s.hovering ? 1.015 : 1;
+
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
       // ignore
     }
 
-    if (wasDragging && Math.abs(dx) > 95) {
+    // Crisp horizontal swipe (fast flick or deliberate wide horizontal drag) flips card;
+    // Slow multi-angle tilt inspection returns gently to center without unintended flip.
+    const isHorizontalSwipe =
+      wasDragging &&
+      Math.abs(dx) > 76 &&
+      Math.abs(dx) > Math.abs(dy) * 1.45 &&
+      (elapsed < 420 || Math.abs(dx) > 125);
+
+    if (isHorizontalSwipe) {
       onFlipChange(!flipped);
-      return;
-    }
-    if (!moved) {
+    } else if (!moved) {
       onFlipChange(!flipped);
     }
+
+    wakeLoop();
   };
 
-  const handlePointerEnter = () => setIsHovering(true);
-  const handlePointerLeave = () => {
-    setIsHovering(false);
+  const handlePointerCancel = () => {
     const s = springRef.current;
+    s.dragging = false;
+    s.hovering = false;
+    s.tx = 0;
+    s.ty = 0;
+    s.tScale = 1;
+    wakeLoop();
+  };
+
+  const handlePointerEnter = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') return;
+    springRef.current.hovering = true;
+    wakeLoop();
+  };
+
+  const handlePointerLeave = () => {
+    const s = springRef.current;
+    s.hovering = false;
     if (s.dragging) return;
     s.tx = 0;
     s.ty = 0;
-    s.px = 50;
-    s.py = 46;
     s.tScale = 1;
+    wakeLoop();
   };
 
-  // 5-Dimension Pentagon Limit-Break Radar Geometry
+  // 5-Dimension Pentagon Limit-Break Radar Geometry (preserved identically)
   const rCx = 122;
   const rCy = 84;
   const rBase = 29;
@@ -330,37 +561,60 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   const dimsClass =
     size === 'md'
       ? 'w-[286px] h-[420px]'
-      : 'w-[318px] sm:w-[356px] h-[466px] sm:h-[518px]';
+      : 'w-[306px] sm:w-[356px] h-[448px] sm:h-[518px]';
   const shadowClass =
     size === 'md'
       ? 'w-[274px] h-[406px]'
-      : 'w-[312px] sm:w-[346px] h-[454px] sm:h-[500px]';
+      : 'w-[298px] sm:w-[346px] h-[438px] sm:h-[500px]';
 
   const idSuffix = character.id.replace(/[^a-zA-Z0-9]/g, '');
 
+  // Rounded physical 3D gilded edge core slices between front (+halfDepth) and back (-halfDepth)
+  const edgeSliceOffsets = useMemo(() => {
+    const count = 3;
+    const offsets: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const ratio = (i + 1) / (count + 1);
+      offsets.push(-halfDepth + ratio * thicknessPx);
+    }
+    return offsets;
+  }, [halfDepth, thicknessPx]);
+
+  const frontChassisClass = craft ? craft.chassisClassName : 'ur-gold-chassis';
+  const frontChassisShadow = craft ? craft.chassisShadow : rSpec.shadowGlow;
+  const backChassisShadow =
+    craft?.backChassisShadow ??
+    '0 24px 52px rgba(42, 32, 18, 0.24), 0 0 0 1px rgba(154, 110, 32, 0.5)';
+
   return (
     <div className="relative flex items-center justify-center">
+      {/* Grounded museum table cast shadow */}
       <div
         ref={shadowRef}
-        className={`absolute ${shadowClass} rounded-[24px] pointer-events-none transition-opacity duration-300`}
+        className={`absolute ${shadowClass} rounded-[24px] pointer-events-none transition-opacity duration-200`}
         style={{
           background:
-            'radial-gradient(ellipse at 50% 50%, rgba(44, 34, 20, 0.34) 0%, rgba(44, 34, 20, 0.16) 55%, transparent 78%)',
+            'radial-gradient(ellipse at 50% 50%, rgba(36, 26, 12, 0.36) 0%, rgba(36, 26, 12, 0.16) 56%, transparent 78%)',
           filter: 'blur(22px)',
         }}
       />
 
       <div
         ref={sceneRef}
+        data-testid={`character-card-${character.id}`}
+        data-card-craft={craft?.id ?? 'standard'}
+        data-raf-active={rafRunning ? 'true' : 'false'}
+        data-flipped={flipped ? 'true' : 'false'}
         className={`ur-card-scene relative ${dimsClass} cursor-grab active:cursor-grabbing`}
         onPointerEnter={handlePointerEnter}
         onPointerMove={handlePointerMove}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
         onPointerLeave={handlePointerLeave}
         role="button"
         tabIndex={0}
-        aria-label={`${character.name} ${character.rarity} 人物闪卡（拖动体验3D闪光，点击翻转查看背面属性）`}
+        aria-label={`${character.name} ${character.rarity} 人物闪卡（拖动体验3D闪光与隐藏烫金，点击或横滑翻转查看背面属性）`}
         onKeyDown={(e) => {
           if (e.key === ' ' || e.key === 'Enter') {
             e.preventDefault();
@@ -369,15 +623,33 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
         }}
       >
         <div ref={rotatorRef} className="ur-card-rotator rounded-[18px]">
+          {/* ================= PHYSICAL 3D GILDED CARDSTOCK THICKNESS LAYERS ================= */}
+          {edgeSliceOffsets.map((z, idx) => (
+            <div
+              key={idx}
+              aria-hidden="true"
+              className="ur-card-edge-slice pointer-events-none"
+              style={{
+                transform: `translateZ(${z.toFixed(2)}px)`,
+                background: `linear-gradient(var(--edge-angle, 118deg), ${edgePalette.shadow} 0%, ${edgePalette.base} 28%, ${edgePalette.highlight} 50%, ${edgePalette.base} 74%, ${edgePalette.shadow} 100%)`,
+              }}
+            />
+          ))}
+
           {/* ================= FRONT FACE ================= */}
           <div
-            className="ur-card-face ur-gold-chassis"
+            className={`ur-card-face ${frontChassisClass}`}
             style={{
-              background: rSpec.chassisBg,
-              boxShadow: rSpec.shadowGlow,
+              transform: `translateZ(${halfDepth.toFixed(2)}px)`,
+              background: craft ? undefined : rSpec.chassisBg,
+              boxShadow: frontChassisShadow,
             }}
           >
-            <div className="relative w-full h-full rounded-[13px] overflow-hidden bg-[#181410]">
+            {/* Sculpted brushed-gold outer bezel bevel & chamfer reflection (metal zone) */}
+            <div className="ur-metal-bevel-overlay" aria-hidden="true" />
+
+            <div className="relative w-full h-full rounded-[12.5px] overflow-hidden bg-[#16120e] ur-recessed-plate">
+              {/* Portrait Zone: crisp museum oil painting */}
               <img
                 src={character.portraitUrl}
                 alt={`${character.name} (${character.englishName})`}
@@ -385,114 +657,89 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                 className="absolute inset-0 w-full h-full object-cover scale-[1.03]"
                 style={{
                   objectPosition: character.portraitPosition || '50% 20%',
-                  filter: 'contrast(1.13) saturate(1.14) brightness(1.01)',
+                  filter: 'contrast(1.11) saturate(1.1) brightness(1.0)',
                 }}
               />
 
+              {/* Gallery vignette framing portrait & legibility backing for nameplate */}
               <div
                 className="absolute inset-0 pointer-events-none"
                 style={{
                   background: `
-                    radial-gradient(ellipse 88% 68% at 50% 34%, transparent 48%, rgba(12, 9, 6, 0.52) 100%),
-                    linear-gradient(180deg, rgba(12, 9, 6, 0.42) 0%, transparent 20%, transparent 56%, rgba(12, 9, 6, 0.85) 82%, rgba(8, 6, 4, 0.96) 100%)
+                    radial-gradient(ellipse 86% 66% at 50% 34%, transparent 48%, rgba(11, 8, 5, 0.56) 100%),
+                    linear-gradient(180deg, rgba(11, 8, 5, 0.42) 0%, transparent 19%, transparent 56%, rgba(11, 8, 5, 0.84) 82%, rgba(7, 5, 3, 0.96) 100%)
                   `,
                 }}
               />
 
-              {/* Engraved Scientific / Classical Filigree Plate */}
-              <svg
-                viewBox="0 0 344 506"
-                className="absolute inset-0 w-full h-full pointer-events-none z-10"
-                fill="none"
-                aria-hidden="true"
-              >
-                <defs>
-                  <linearGradient id={`goldLine-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#fff4ca" stopOpacity="0.85" />
-                    <stop offset="50%" stopColor="#e3b652" stopOpacity="0.55" />
-                    <stop offset="100%" stopColor="#8ce8ff" stopOpacity="0.72" />
-                  </linearGradient>
-                  <linearGradient id={`prismR-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#ff7a7a" stopOpacity="0.92" />
-                    <stop offset="100%" stopColor="#ff7a7a" stopOpacity="0" />
-                  </linearGradient>
-                  <linearGradient id={`prismG-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#ffe06b" stopOpacity="0.95" />
-                    <stop offset="100%" stopColor="#6cf5cb" stopOpacity="0" />
-                  </linearGradient>
-                  <linearGradient id={`prismB-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#6edcff" stopOpacity="0.95" />
-                    <stop offset="100%" stopColor="#c48cff" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
+              {/* Zonal Portrait Oil-Varnish Sheen (warm, color-true, zero rainbow distortion) */}
+              <div className="ur-portrait-varnish z-10" aria-hidden="true" />
 
-                <rect x="8" y="8" width="328" height="490" rx="9" stroke={`url(#goldLine-${idSuffix})`} strokeWidth="1.2" strokeOpacity="0.75" />
-                <rect x="13" y="13" width="318" height="480" rx="6" stroke="#f5d584" strokeWidth="0.6" strokeOpacity="0.32" />
-
-                <g stroke="#ffe8a6" strokeWidth="1.2" opacity="0.88">
-                  <path d="M 10 34 L 10 10 L 34 10" />
-                  <path d="M 310 10 L 334 10 L 334 34" />
-                  <path d="M 10 472 L 10 496 L 34 496" />
-                  <path d="M 310 496 L 334 496 L 334 472" />
-                </g>
-
-                <circle cx="176" cy="176" r="146" stroke="#f2cf7c" strokeWidth="0.75" strokeDasharray="4 6" opacity="0.45" />
-                <ellipse cx="172" cy="186" rx="164" ry="62" transform="rotate(-21 172 186)" stroke={`url(#goldLine-${idSuffix})`} strokeWidth="0.9" opacity="0.48" />
-                <ellipse cx="172" cy="186" rx="158" ry="54" transform="rotate(17 172 186)" stroke="#f5d484" strokeWidth="0.65" strokeDasharray="2 5" opacity="0.38" />
-
-                {character.filigreeStyle === 'prism-orbit' && (
-                  <g transform="translate(18, 294)">
-                    <line x1="-14" y1="42" x2="34" y2="28" stroke="#fffef6" strokeWidth="2.1" opacity="0.92" />
-                    <line x1="56" y1="22" x2="296" y2="-8" stroke={`url(#prismR-${idSuffix})`} strokeWidth="2.2" opacity="0.82" />
-                    <line x1="57" y1="27" x2="306" y2="12" stroke={`url(#prismG-${idSuffix})`} strokeWidth="2.4" opacity="0.88" />
-                    <line x1="56" y1="32" x2="298" y2="34" stroke={`url(#prismB-${idSuffix})`} strokeWidth="2.2" opacity="0.84" />
-                    <polygon points="44,4 66,46 22,46" fill="rgba(255, 248, 224, 0.14)" stroke="#ffebb0" strokeWidth="1.4" />
-                    <polygon points="44,12 58,41 30,41" stroke="#9cf0ff" strokeWidth="0.65" opacity="0.65" />
+              {/* Bespoke Master Craft Plate (Newton's etched gold + prism + angle-gated latent Principia foil)
+                  OR Standard Character Filigree for non-bespoke cards */}
+              {craft ? (
+                craft.renderFrontPlate({ character, idSuffix })
+              ) : (
+                <svg
+                  viewBox="0 0 344 506"
+                  className="absolute inset-0 w-full h-full pointer-events-none z-10"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <linearGradient id={`goldLine-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#fff4ca" stopOpacity="0.85" />
+                      <stop offset="50%" stopColor="#e3b652" stopOpacity="0.55" />
+                      <stop offset="100%" stopColor="#8ce8ff" stopOpacity="0.72" />
+                    </linearGradient>
+                  </defs>
+                  <rect x="8" y="8" width="328" height="490" rx="9" stroke={`url(#goldLine-${idSuffix})`} strokeWidth="1.2" strokeOpacity="0.75" />
+                  <rect x="13" y="13" width="318" height="480" rx="6" stroke="#f5d584" strokeWidth="0.6" strokeOpacity="0.32" />
+                  <g stroke="#ffe8a6" strokeWidth="1.2" opacity="0.88">
+                    <path d="M 10 34 L 10 10 L 34 10" />
+                    <path d="M 310 10 L 334 10 L 334 34" />
+                    <path d="M 10 472 L 10 496 L 34 496" />
+                    <path d="M 310 496 L 334 496 L 334 472" />
                   </g>
-                )}
+                  <circle cx="176" cy="176" r="146" stroke="#f2cf7c" strokeWidth="0.75" strokeDasharray="4 6" opacity="0.42" />
+                  <ellipse cx="172" cy="186" rx="164" ry="62" transform="rotate(-21 172 186)" stroke={`url(#goldLine-${idSuffix})`} strokeWidth="0.9" opacity="0.46" />
+                  {character.formulaWatermark && (
+                    <text
+                      x="320"
+                      y="328"
+                      fill="#f7df9d"
+                      fillOpacity="0.62"
+                      fontSize="8.5"
+                      fontFamily="JetBrains Mono, monospace"
+                      textAnchor="end"
+                      letterSpacing="1.2"
+                    >
+                      {character.formulaWatermark}
+                    </text>
+                  )}
+                </svg>
+              )}
 
-                <g className="animate-sparkle-slow" style={{ transformOrigin: '296px 86px' }} fill="#fff4cf">
-                  <path d="M 296 74 L 298.4 83.6 L 308 86 L 298.4 88.4 L 296 98 L 293.6 88.4 L 284 86 L 293.6 83.6 Z" />
-                </g>
-                <g className="animate-sparkle-fast" style={{ transformOrigin: '48px 124px' }} fill="#a6f4ff">
-                  <path d="M 48 115 L 49.8 122.2 L 57 124 L 49.8 125.8 L 48 133 L 46.2 125.8 L 39 124 L 46.2 122.2 Z" />
-                </g>
-                <g className="animate-sparkle-slow" style={{ transformOrigin: '306px 266px' }} fill="#ffe394">
-                  <path d="M 306 258 L 307.6 264.4 L 314 266 L 307.6 267.6 L 306 274 L 304.4 267.6 L 298 266 L 304.4 264.4 Z" />
-                </g>
+              {/* Layered Angle-Driven Optical Foil Stack (face strictly protected!) */}
+              <div className="ur-holo-diffraction z-20" aria-hidden="true" />
+              <div className="ur-holo-rainbow-sweep z-20" aria-hidden="true" />
+              <div className="ur-diamond-sparkles z-20" aria-hidden="true" />
+              <div className="ur-diamond-sparkles-deep z-20" aria-hidden="true" />
+              <div className="ur-specular-flash z-30" aria-hidden="true" />
+              <div className="ur-studio-glare z-30" aria-hidden="true" />
 
-                {character.formulaWatermark && (
-                  <text
-                    x="320"
-                    y="328"
-                    fill="#f7df9d"
-                    fillOpacity="0.62"
-                    fontSize="8.5"
-                    fontFamily="JetBrains Mono, monospace"
-                    textAnchor="end"
-                    letterSpacing="1.2"
-                  >
-                    {character.formulaWatermark}
-                  </text>
-                )}
-              </svg>
-
-              {/* Multi-Layer Optical Foil Shaders */}
-              <div className="ur-holo-diffraction z-20" />
-              <div className="ur-holo-rainbow-sweep z-20" />
-              <div className="ur-diamond-sparkles z-20" />
-              <div className="ur-specular-flash z-30" />
-              <div className="ur-studio-glare z-30" />
-
-              {/* Floating Top Crest & Bottom Luxury Nameplate */}
+              {/* Floating Top Crest & Bottom Luxury Nameplate (z-40 — crisp readability at all angles) */}
               <div className="relative z-40 flex flex-col justify-between h-full p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-col gap-1">
                     <div
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border shadow-[0_6px_18px_rgba(0,0,0,0.48)]"
                       style={{
-                        background: 'linear-gradient(135deg, rgba(32, 23, 9, 0.88), rgba(74, 52, 16, 0.82))',
-                        borderColor: 'rgba(255, 224, 134, 0.88)',
+                        background:
+                          'linear-gradient(135deg, rgba(28, 19, 7, 0.9), rgba(66, 46, 14, 0.85))',
+                        borderColor: 'rgba(248, 214, 122, 0.86)',
+                        boxShadow:
+                          '0 6px 18px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255, 246, 210, 0.42)',
                       }}
                     >
                       <span className="font-display font-extrabold text-base leading-none tracking-wider text-gold-foil">
@@ -503,34 +750,34 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                         {rSpec.badgeTitle}
                       </span>
                     </div>
-                    <div className="flex items-center gap-0.5 pl-1 text-[11px] text-[#ffe18c] drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]">
+                    <div className="flex items-center gap-0.5 pl-1 text-[11px] text-[#ffe18c] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
                       {Array.from({ length: rSpec.stars }).map((_, i) => (
                         <span key={i}>★</span>
                       ))}
                     </div>
                   </div>
 
-                  <div className="text-right px-2.5 py-1 rounded-md bg-black/52 backdrop-blur-[4px] border border-[#f5d584]/40">
+                  <div className="text-right px-2.5 py-1 rounded-md bg-black/58 backdrop-blur-[4px] border border-[#f5d584]/42 shadow-[inset_0_1px_0_rgba(255,244,204,0.18)]">
                     <div className="font-mono-archival text-[10px] font-semibold tracking-[0.16em] text-[#f7e2aa]">
                       NO. {String(character.number).padStart(3, '0')}
                     </div>
-                    <div className="font-mono-archival text-[9px] tracking-[0.1em] text-[#d6cbb6]">
+                    <div className="font-mono-archival text-[9px] tracking-[0.1em] text-[#dfd5c2]">
                       {character.era}
                     </div>
                   </div>
                 </div>
 
                 <div className="mt-auto">
-                  <div className="rounded-xl px-3.5 py-3 bg-[#100d09]/76 backdrop-blur-[6px] border border-[#f0ca72]/50 shadow-[0_12px_28px_rgba(0,0,0,0.65)]">
+                  <div className="rounded-xl px-3.5 py-3 bg-[#0f0c08]/80 backdrop-blur-[7px] border border-[#f0ca72]/52 shadow-[0_14px_30px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,244,204,0.22)]">
                     <div className="flex items-end justify-between gap-2">
                       <div>
                         <div className="font-mono-archival text-[8.5px] tracking-[0.2em] text-[#e8c673] uppercase whitespace-nowrap">
                           {character.mottoBanner}
                         </div>
-                        <h2 className="text-[26px] sm:text-[28px] font-bold leading-tight tracking-[0.06em] text-gold-foil mt-0.5">
+                        <h2 className="text-[25px] sm:text-[28px] font-bold leading-tight tracking-[0.06em] text-gold-foil mt-0.5">
                           {character.name}
                         </h2>
-                        <div className="font-editorial italic text-xs sm:text-[13px] text-[#efe0bc]/90 tracking-[0.06em]">
+                        <div className="font-editorial italic text-xs sm:text-[13px] text-[#efe0bc]/92 tracking-[0.06em]">
                           {character.englishName}
                         </div>
                       </div>
@@ -539,13 +786,13 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                         <div className="font-editorial italic font-semibold text-base sm:text-lg text-[#ffebb2] leading-none drop-shadow">
                           {character.signature}
                         </div>
-                        <div className="text-[8px] font-mono-archival tracking-wider text-[#d4bc84]/80 mt-1">
+                        <div className="text-[8px] font-mono-archival tracking-wider text-[#d4bc84]/82 mt-1">
                           {rSpec.footerTag}
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-2 pt-2 border-t border-[#f0ca72]/25 flex items-center justify-between gap-2 text-[11px] text-[#e9dec8]">
+                    <div className="mt-2 pt-2 border-t border-[#f0ca72]/25 flex items-center justify-between gap-2 text-[11px] text-[#ede3cf]">
                       <span className="truncate">{character.epithet}</span>
                       <span className="shrink-0 font-mono-archival text-[10px] text-[#f3d182]">
                         评分 {character.score}
@@ -557,16 +804,21 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
             </div>
           </div>
 
-          {/* ================= BACK FACE (WARM LINEN DOSSIER) ================= */}
+          {/* ================= BACK FACE (WARM LINEN DOSSIER — LAYOUT PRESERVED) ================= */}
           <div
-            className="ur-card-face ur-card-face-back ur-gold-chassis"
+            className={`ur-card-face ur-card-face-back ${frontChassisClass}`}
             style={{
-              boxShadow: '0 24px 52px rgba(42, 32, 18, 0.24), 0 0 0 1px rgba(154, 110, 32, 0.5)',
+              transform: `rotateY(180deg) translateZ(${halfDepth.toFixed(2)}px)`,
+              background: craft ? undefined : rSpec.chassisBg,
+              boxShadow: backChassisShadow,
             }}
           >
-            <div className="relative w-full h-full rounded-[13px] overflow-hidden bg-[#f6f1e4] linen-paper-grain text-[#221d17] p-4 flex flex-col justify-between">
+            <div className="ur-metal-bevel-overlay" aria-hidden="true" />
+            <div className="relative w-full h-full rounded-[12.5px] overflow-hidden bg-[#f6f1e4] linen-paper-grain text-[#221d17] p-4 flex flex-col justify-between ur-recessed-plate-light">
               <div className="absolute inset-[7px] rounded-[9px] border border-[#2d261e]/25 pointer-events-none" />
-              <div className="absolute inset-[10px] rounded-[7px] border border-[#b98b34]/35 pointer-events-none" />
+              <div className="absolute inset-[10px] rounded-[7px] border border-[#b98b34]/38 pointer-events-none" />
+
+              {craft?.renderBackWatermark?.({ character, idSuffix })}
 
               {/* Top Header */}
               <div className="relative z-10 px-1.5 pt-1">
@@ -582,7 +834,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                       {character.rarity}
                     </span>
                     <div className="min-w-0">
-                      <div className="text-[20px] font-bold leading-none text-[#1c1813] tracking-wide truncate">
+                      <div className="text-[19px] sm:text-[20px] font-bold leading-none text-[#1c1813] tracking-wide truncate">
                         {character.name}
                       </div>
                       <div className="font-editorial italic text-[11px] text-[#7a6b54] mt-0.5 truncate">
@@ -592,7 +844,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                   </div>
 
                   <div className="text-right shrink-0">
-                    <div className="font-display text-[26px] font-extrabold leading-none text-[#1f1a14] border-b border-dashed border-[#8a7554] pb-0.5">
+                    <div className="font-display text-[25px] sm:text-[26px] font-extrabold leading-none text-[#1f1a14] border-b border-dashed border-[#8a7554] pb-0.5">
                       {character.score}
                     </div>
                     <div className="font-mono-archival text-[8.5px] tracking-wider text-[#9c7021] mt-0.5">
@@ -632,7 +884,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
 
               {/* 5-Axis Limit-Break Color-Tiered Pentagon Radar */}
               <div className="relative z-10 flex items-center justify-center">
-                <svg viewBox="0 0 244 164" className="w-[244px] sm:w-[264px] h-[152px] overflow-visible">
+                <svg viewBox="0 0 244 164" className="w-[238px] sm:w-[264px] h-[146px] sm:h-[152px] overflow-visible">
                   <defs>
                     <radialGradient id={`radarFill-${idSuffix}`} cx="50%" cy="50%" r="65%">
                       <stop offset="0%" stopColor="#f2c45a" stopOpacity="0.24" />
@@ -710,7 +962,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                             r="6.5"
                             fill={tier.color}
                             fillOpacity="0.22"
-                            className="animate-limit-pulse"
+                            className={reducedMotion ? undefined : 'animate-limit-pulse'}
                             style={{ transformOrigin: `${p.x}px ${p.y}px` }}
                           />
                         )}
@@ -757,7 +1009,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
 
               {/* Bio, Quote & Shimmering Signature Talent Pills */}
               <div className="relative z-10 px-1.5 pb-1 space-y-2">
-                <p className="text-[10.5px] leading-relaxed text-[#3d352a] bg-[#ece4d3]/75 rounded-lg px-2.5 py-1.5 border border-[#c6b596]/55">
+                <p className="text-[10.5px] leading-relaxed text-[#3d352a] bg-[#ece4d3]/78 rounded-lg px-2.5 py-1.5 border border-[#c6b596]/55">
                   {character.bio}
                   <span className="block italic text-[#7a5b24] mt-0.5">“{character.quote}”</span>
                 </p>
@@ -769,8 +1021,9 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                   <div className="grid grid-cols-2 gap-1.5">
                     {character.talents.map((t) => {
                       const theme = TALENT_THEME_MAP[t.theme || 'gold'];
-                      const shimmerClass =
-                        t.tier === 'UR' || t.tier === 'EX'
+                      const shimmerClass = reducedMotion
+                        ? 'shadow-xs'
+                        : t.tier === 'UR' || t.tier === 'EX'
                           ? 'talent-pill-ur'
                           : t.tier === 'SSR'
                             ? 'talent-pill-ssr'
@@ -789,7 +1042,9 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                             {t.tier}
                           </span>
                           <span className="truncate">{t.name}</span>
-                          {(t.tier === 'UR' || t.tier === 'EX') && <span className="text-[10px] leading-none opacity-95">✦</span>}
+                          {(t.tier === 'UR' || t.tier === 'EX') && (
+                            <span className="text-[10px] leading-none opacity-95">✦</span>
+                          )}
                         </div>
                       );
                     })}
@@ -797,8 +1052,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                 </div>
               </div>
 
-              <div className="ur-back-pearl-sheen z-20" />
-              <div className="ur-studio-glare z-20" />
+              <div className="ur-back-pearl-sheen z-20" aria-hidden="true" />
             </div>
           </div>
         </div>

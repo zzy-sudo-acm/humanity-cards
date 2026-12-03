@@ -20,6 +20,10 @@ type PrimaryTab = 'draw' | 'vault' | 'honors';
 export const HumanityApp: React.FC = () => {
   const [activeTab, setActiveTab] = useState<PrimaryTab>('draw');
   const [muted, setMuted] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  });
   const [focusedBondCharId, setFocusedBondCharId] = useState<string | null>(null);
   const [globalInspectChar, setGlobalInspectChar] = useState<CharacterCardDefinition | null>(null);
   const [globalInspectFlipped, setGlobalInspectFlipped] = useState(false);
@@ -29,6 +33,14 @@ export const HumanityApp: React.FC = () => {
   useEffect(() => {
     soundEngine.configure(muted, 0.72);
   }, [muted]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
 
   const handleJumpToBondGraph = (characterId: string) => {
     setFocusedBondCharId(characterId);
@@ -52,11 +64,11 @@ export const HumanityApp: React.FC = () => {
             : 'bg-[#f6f2e9]/92 backdrop-blur-md border-b border-[#dfd6c4]'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Quiet Brand Mark */}
           <div
             onClick={() => setActiveTab('draw')}
-            className="flex items-center gap-2 min-w-0 cursor-pointer opacity-85 hover:opacity-100 transition-opacity"
+            className="flex items-center gap-2 shrink-0 cursor-pointer opacity-85 hover:opacity-100 transition-opacity"
           >
             <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#e7c368] to-[#9c6e1b] flex items-center justify-center text-[#fff9e8] font-display text-xs font-bold shadow-xs shrink-0">
               H
@@ -66,13 +78,13 @@ export const HumanityApp: React.FC = () => {
             </span>
           </div>
 
-          {/* EXACTLY 3 MINIMAL NAVIGATION PILLS */}
-          <nav className="flex items-center gap-1 bg-[#fbf9f4]/82 backdrop-blur-md p-1 rounded-full border border-[#dfd5c1] shadow-[0_4px_16px_rgba(48,38,22,0.06)]">
+          {/* EXACTLY 3 MINIMAL NAVIGATION PILLS (single-line safe down to 360px mobile) */}
+          <nav className="flex items-center gap-0.5 sm:gap-1 bg-[#fbf9f4]/82 backdrop-blur-md p-1 rounded-full border border-[#dfd5c1] shadow-[0_4px_16px_rgba(48,38,22,0.06)] shrink-0">
             <button
               type="button"
               data-testid="nav-draw"
               onClick={() => setActiveTab('draw')}
-              className={`px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer ${
+              className={`px-2.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'draw'
                   ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
                   : 'text-[#665b4c] hover:text-[#1f1912]'
@@ -84,7 +96,7 @@ export const HumanityApp: React.FC = () => {
               type="button"
               data-testid="nav-vault"
               onClick={() => setActiveTab('vault')}
-              className={`px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-2.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
                 activeTab === 'vault'
                   ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
                   : 'text-[#665b4c] hover:text-[#1f1912]'
@@ -92,7 +104,7 @@ export const HumanityApp: React.FC = () => {
             >
               <span>藏馆</span>
               <span
-                className={`font-mono-archival text-[10px] ${
+                className={`hidden xs:inline sm:inline font-mono-archival text-[10px] ${
                   activeTab === 'vault' ? 'text-[#ffebb3]' : 'text-[#8c7f6c]'
                 }`}
               >
@@ -103,7 +115,7 @@ export const HumanityApp: React.FC = () => {
               type="button"
               data-testid="nav-honors"
               onClick={() => setActiveTab('honors')}
-              className={`relative px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`relative px-2.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
                 activeTab === 'honors'
                   ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
                   : 'text-[#665b4c] hover:text-[#1f1912]'
@@ -119,7 +131,7 @@ export const HumanityApp: React.FC = () => {
           </nav>
 
           {/* Compact Quiet HUD */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('honors')}
@@ -129,14 +141,29 @@ export const HumanityApp: React.FC = () => {
               Lv.{game.levelInfo.current.level}
             </button>
 
-            <div className="px-2.5 py-1 rounded-full bg-[#fbf9f4]/80 border border-[#dfd5c1] font-mono-archival text-[11px] font-extrabold text-[#7d540d]">
+            <div className="px-2 sm:px-2.5 py-1 rounded-full bg-[#fbf9f4]/80 border border-[#dfd5c1] font-mono-archival text-[10.5px] sm:text-[11px] font-extrabold text-[#7d540d] whitespace-nowrap">
               🪙 {game.save.coins}
             </div>
 
             <button
               type="button"
+              data-testid="btn-toggle-reduced-motion"
+              onClick={() => setReducedMotion((r) => !r)}
+              className={`hidden sm:flex w-7 h-7 rounded-full border text-xs items-center justify-center cursor-pointer transition-colors ${
+                reducedMotion
+                  ? 'bg-[#1f1a14] border-[#1f1a14] text-[#faf5ea]'
+                  : 'bg-[#fbf9f4]/80 hover:bg-[#fbf9f4] border-[#dfd5c1] text-[#6d614f]'
+              }`}
+              title={reducedMotion ? '已开启减少动态效果（点击恢复完整演出）' : '切换减少动态效果'}
+              aria-label="切换减少动态效果"
+            >
+              {reducedMotion ? '◎' : '✦'}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMuted((m) => !m)}
-              className="w-7 h-7 rounded-full bg-[#fbf9f4]/80 hover:bg-[#fbf9f4] border border-[#dfd5c1] text-xs flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 rounded-full bg-[#fbf9f4]/80 hover:bg-[#fbf9f4] border border-[#dfd5c1] text-xs flex items-center justify-center cursor-pointer shrink-0"
               title={muted ? '开启音效' : '静音'}
             >
               {muted ? '🔇' : '🔊'}
@@ -151,6 +178,7 @@ export const HumanityApp: React.FC = () => {
           coins={game.save.coins}
           rotatingShelfIds={game.save.rotatingShelfIds}
           packInventory={game.save.packInventory}
+          reducedMotion={reducedMotion}
           canOpenPack={game.canOpenPack}
           onOpenPack={game.openPack}
           onRefreshRotating={game.refreshRotatingShelf}
@@ -164,6 +192,7 @@ export const HumanityApp: React.FC = () => {
         <CollectionVaultView
           ownedCounts={game.save.ownedCounts}
           unlockedBondIds={game.unlockedBondIds}
+          reducedMotion={reducedMotion}
           onJumpToBondGraph={handleJumpToBondGraph}
           onJumpToDraw={() => setActiveTab('draw')}
         />
@@ -203,6 +232,8 @@ export const HumanityApp: React.FC = () => {
               flipped={globalInspectFlipped}
               onFlipChange={setGlobalInspectFlipped}
               size="lg"
+              reducedMotion={reducedMotion}
+              entryGlint={!reducedMotion}
             />
             <div className="mt-6 flex items-center gap-3">
               <button
