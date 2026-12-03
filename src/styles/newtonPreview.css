@@ -406,3 +406,220 @@ body,
   );
   animation: talentFoilSweep 3.8s ease-in-out 0.9s infinite;
 }
+
+
+/* =========================================================
+   TACTILE 3D BOOSTER PACKS — LIGHT MUSEUM TABLETOP SHADERS
+   ========================================================= */
+.pack-foil-sheen {
+  background: linear-gradient(
+    calc(112deg + var(--pack-ry, 0deg) * 1.9),
+    transparent 10%,
+    rgba(255, 255, 255, 0.08) 26%,
+    rgba(255, 252, 240, 0.34) 44%,
+    rgba(255, 255, 255, 0.06) 56%,
+    rgba(255, 244, 214, 0.2) 76%,
+    transparent 90%
+  );
+  mix-blend-mode: screen;
+}
+
+.pack-foil-sheen-light {
+  background: linear-gradient(
+    calc(112deg + var(--pack-ry, 0deg) * 1.9),
+    transparent 12%,
+    rgba(255, 255, 255, 0.22) 32%,
+    rgba(255, 255, 255, 0.62) 46%,
+    rgba(255, 255, 255, 0.14) 58%,
+    rgba(255, 246, 224, 0.32) 78%,
+    transparent 92%
+  );
+  mix-blend-mode: soft-light;
+}
+
+.pack-pillow-highlight {
+  background:
+    radial-gradient(ellipse 88% 12% at 50% 9%, rgba(255, 255, 255, 0.32), transparent 72%),
+    radial-gradient(ellipse 88% 12% at 50% 91%, rgba(255, 255, 255, 0.22), transparent 72%),
+    linear-gradient(90deg, rgba(22, 16, 10, 0.26) 0%, transparent 13%, transparent 87%, rgba(22, 16, 10, 0.26) 100%),
+    linear-gradient(90deg, transparent 48%, rgba(255, 255, 255, 0.08) 50%, transparent 52%);
+}
+
+.pack-pillow-highlight-light {
+  background:
+    radial-gradient(ellipse 88% 13% at 50% 9%, rgba(255, 255, 255, 0.65), transparent 72%),
+    radial-gradient(ellipse 88% 12% at 50% 91%, rgba(255, 255, 255, 0.4), transparent 72%),
+    linear-gradient(90deg, rgba(64, 48, 28, 0.18) 0%, transparent 12%, transparent 88%, rgba(64, 48, 28, 0.18) 100%),
+    linear-gradient(90deg, transparent 48%, rgba(255, 255, 255, 0.22) 50%, transparent 52%);
+}
+
+/* 8 Distinct Physical Material Shaders */
+.pack-mat-prismatic {
+  background-image:
+    repeating-linear-gradient(
+      118deg,
+      rgba(68, 214, 242, 0.22) 0px,
+      rgba(130, 168, 255, 0.16) 2px,
+      rgba(218, 136, 255, 0.2) 4px,
+      rgba(255, 214, 118, 0.2) 6px,
+      transparent 9px
+    ),
+    linear-gradient(
+      calc(118deg + var(--pack-ry, 0deg) * 2.5),
+      transparent 14%,
+      rgba(116, 242, 255, 0.38) 38%,
+      rgba(255, 250, 224, 0.5) 48%,
+      rgba(212, 146, 255, 0.36) 58%,
+      transparent 80%
+    );
+  mix-blend-mode: overlay;
+}
+
+.pack-mat-brushed-gold {
+  background-image:
+    repeating-linear-gradient(
+      92deg,
+      rgba(255, 248, 214, 0.24) 0px,
+      rgba(128, 84, 14, 0.1) 1px,
+      transparent 2.5px
+    ),
+    linear-gradient(
+      calc(124deg + var(--pack-ry, 0deg) * 2.4),
+      rgba(154, 104, 18, 0.18) 0%,
+      rgba(255, 248, 208, 0.56) 35%,
+      rgba(182, 130, 28, 0.12) 54%,
+      rgba(255, 250, 222, 0.62) 73%,
+      rgba(122, 80, 12, 0.22) 100%
+    );
+  mix-blend-mode: soft-light;
+}
+
+.pack-mat-hazard-404 {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(242, 87, 123, 0.55) 0px,
+    rgba(242, 87, 123, 0.55) 8px,
+    rgba(16, 13, 26, 0.92) 8px,
+    rgba(16, 13, 26, 0.92) 16px
+  );
+}
+
+.pack-mat-singularity {
+  background-image:
+    conic-gradient(
+      from calc(var(--pack-ry, 0deg) * 5 + 30deg) at 50% 45%,
+      rgba(93, 245, 216, 0.36),
+      rgba(116, 98, 255, 0.3),
+      rgba(242, 87, 123, 0.32),
+      rgba(255, 216, 114, 0.36),
+      rgba(93, 245, 216, 0.36)
+    );
+  mix-blend-mode: color-dodge;
+}
+
+.pack-mat-vellum {
+  background-image:
+    radial-gradient(circle at 22% 18%, rgba(255, 244, 218, 0.22), transparent 55%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(96, 72, 42, 0.045) 0px,
+      transparent 1px,
+      transparent 3px
+    );
+}
+
+.pack-mat-marble {
+  background-image:
+    linear-gradient(125deg, transparent 20%, rgba(255, 250, 238, 0.24) 24%, transparent 29%),
+    linear-gradient(142deg, transparent 56%, rgba(168, 146, 110, 0.16) 60%, transparent 65%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.08) 0px,
+      rgba(48, 38, 26, 0.06) 10px,
+      rgba(255, 255, 255, 0.08) 20px
+    );
+}
+
+/* Crimped serrated metallic foil edge */
+.foil-crimp-top {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.24) 0px,
+      rgba(255, 255, 255, 0.24) 2px,
+      rgba(0, 0, 0, 0.28) 2px,
+      rgba(0, 0, 0, 0.28) 4px
+    );
+  clip-path: polygon(
+    0% 100%, 0% 24%,
+    2.5% 0%, 5% 24%, 7.5% 0%, 10% 24%, 12.5% 0%, 15% 24%, 17.5% 0%, 20% 24%,
+    22.5% 0%, 25% 24%, 27.5% 0%, 30% 24%, 32.5% 0%, 35% 24%, 37.5% 0%, 40% 24%,
+    42.5% 0%, 45% 24%, 47.5% 0%, 50% 24%, 52.5% 0%, 55% 24%, 57.5% 0%, 60% 24%,
+    62.5% 0%, 65% 24%, 67.5% 0%, 70% 24%, 72.5% 0%, 75% 24%, 77.5% 0%, 80% 24%,
+    82.5% 0%, 85% 24%, 87.5% 0%, 90% 24%, 92.5% 0%, 95% 24%, 97.5% 0%, 100% 24%,
+    100% 100%
+  );
+}
+
+.foil-crimp-bottom {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.22) 0px,
+      rgba(255, 255, 255, 0.22) 2px,
+      rgba(0, 0, 0, 0.3) 2px,
+      rgba(0, 0, 0, 0.3) 4px
+    );
+  clip-path: polygon(
+    0% 0%, 100% 0%, 100% 76%,
+    97.5% 100%, 95% 76%, 92.5% 100%, 90% 76%, 87.5% 100%, 85% 76%, 82.5% 100%, 80% 76%,
+    77.5% 100%, 75% 76%, 72.5% 100%, 70% 76%, 67.5% 100%, 65% 76%, 62.5% 100%, 60% 76%,
+    57.5% 100%, 55% 76%, 52.5% 100%, 50% 76%, 47.5% 100%, 45% 76%, 42.5% 100%, 40% 76%,
+    37.5% 100%, 35% 76%, 32.5% 100%, 30% 76%, 27.5% 100%, 25% 76%, 22.5% 100%, 20% 76%,
+    17.5% 100%, 15% 76%, 12.5% 100%, 10% 76%, 7.5% 100%, 5% 76%, 2.5% 100%, 0% 76%
+  );
+}
+
+@keyframes floatIdle {
+  0%, 100% {
+    transform: translateY(0px) rotate(-0.45deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(0.45deg);
+  }
+}
+
+@keyframes burstExpand {
+  0% {
+    transform: scale(0.24);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.animate-float-idle {
+  animation: floatIdle 5s ease-in-out infinite;
+}
+
+.animate-burst-expand {
+  animation: burstExpand 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Warm museum light scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #ece6d8;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(152, 120, 62, 0.36);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(152, 120, 62, 0.58);
+}
