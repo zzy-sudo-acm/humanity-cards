@@ -36,10 +36,10 @@ function shadeHex(hex: string, factor: number): string {
 }
 
 /**
- * High-relief sculpted 3D pack emblem engine.
- * Renders all 14 pack emblem archetypes using multi-faceted directional metallic shading,
- * extruded bevel thickness, over/under 3D occlusion, embossed medallion pedestals,
- * and live tilt-reactive cast-shadow parallax.
+ * Exaggerated Multi-Slice 3D Sculpted Relief Emblem Engine.
+ * Uses TRUE CSS preserve-3d stacked Z-extrusion slices (Z = 0 -> 48px) + displaced cast shadow
+ * projected onto the pack surface + directional high-contrast metallic bevels + floating apex glint.
+ * Note: Parent MUST have `transform-style: preserve-3d` and NO `overflow: hidden`!
  */
 export const PackEmblem3D: React.FC<PackEmblem3DProps> = ({
   packId,
@@ -53,46 +53,122 @@ export const PackEmblem3D: React.FC<PackEmblem3DProps> = ({
   tiltRx = 0,
   tiltRy = 0,
 }) => {
-  const uid = `emb-${packId.replace(/[^a-zA-Z0-9_-]/g, '')}-${compact ? 's' : 'm'}`;
+  const uid = `emb3d-${packId.replace(/[^a-zA-Z0-9_-]/g, '')}-${compact ? 's' : 'm'}`;
 
-  // Build 5-stop sculptural lighting ramp tailored to light vs dark packs
+  // High-contrast 5-stop sculptural lighting ramp
   const baseMetal = locked ? '#6e6659' : foilHighlight;
-  const spec = mixHex(baseMetal, '#ffffff', isLightPack ? 0.82 : 0.76);
-  const light = mixHex(baseMetal, '#ffffff', isLightPack ? 0.38 : 0.32);
+  const spec = '#ffffff';
+  const bright = mixHex(baseMetal, '#ffffff', isLightPack ? 0.56 : 0.48);
   const mid = baseMetal;
-  const shadow = shadeHex(baseMetal, isLightPack ? 0.56 : 0.48);
-  const deep = shadeHex(baseMetal, isLightPack ? 0.32 : 0.24);
+  const shadow = shadeHex(baseMetal, isLightPack ? 0.48 : 0.42);
+  const deep = shadeHex(baseMetal, isLightPack ? 0.24 : 0.18);
 
-  const accLight = mixHex(accentColor, '#ffffff', 0.42);
-  const accShadow = shadeHex(accentColor, 0.46);
-  const accDeep = shadeHex(accentColor, 0.26);
+  const accBright = mixHex(accentColor, '#ffffff', 0.52);
+  const accShadow = shadeHex(accentColor, 0.42);
+  const accDeep = shadeHex(accentColor, 0.2);
 
   const plateLight = isLightPack
-    ? mixHex(foilPrimary, '#ffffff', 0.48)
-    : mixHex(foilPrimary, '#ffffff', 0.16);
-  const plateDark = shadeHex(foilPrimary, isLightPack ? 0.72 : 0.48);
+    ? mixHex(foilPrimary, '#ffffff', 0.58)
+    : mixHex(foilPrimary, '#ffffff', 0.2);
+  const plateDark = shadeHex(foilPrimary, isLightPack ? 0.64 : 0.36);
 
-  // Subtle 3D tilt parallax: raised emblem floats toward viewer while shadow shifts opposite
-  const fgShiftX = tiltRy * (compact ? 0.18 : 0.34);
-  const fgShiftY = -tiltRx * (compact ? 0.18 : 0.34);
-  const shShiftX = -tiltRy * (compact ? 0.16 : 0.3);
-  const shShiftY = tiltRx * (compact ? 0.16 : 0.3);
+  // Monumental hero emblem sizing
+  const sizeClass = compact ? 'w-[92px] h-[92px]' : 'w-[168px] h-[168px]';
 
-  const sizeClass = compact ? 'w-[76px] h-[76px]' : 'w-[144px] h-[144px]';
+  // Cast shadow shifts dramatically OPPOSITE to tilt on Z=1px pack surface
+  const shadowX = (compact ? 4.5 : 8) - tiltRy * (compact ? 0.28 : 0.55);
+  const shadowY = (compact ? 8 : 15) + tiltRx * (compact ? 0.28 : 0.55);
 
-  const renderSculptedBody = () => {
+  /** Shared silhouette shape used for both the projected cast shadow & 3D thickness extrusion walls! */
+  const renderExtrusionSilhouette = (fillColor: string, strokeColor?: string) => {
+    const strokeProps = strokeColor ? { stroke: strokeColor, strokeWidth: 1.5 } : {};
+    if (locked) {
+      return <circle cx="64" cy="64" r="46" fill={fillColor} {...strokeProps} />;
+    }
+    switch (emblem) {
+      case 'compass':
+        return (
+          <g fill={fillColor} {...strokeProps}>
+            <circle cx="64" cy="64" r="49" />
+            <polygon points="64,10 76,52 118,64 76,76 64,118 52,76 10,64 52,52" />
+          </g>
+        );
+      case 'scroll-seal':
+        return (
+          <path
+            d="M 64 17 C 85 15, 102 28, 106 47 C 110 66, 104 86, 88 99 C 72 111, 48 111, 32 98 C 17 85, 14 63, 21 44 C 27 26, 45 18, 64 17 Z"
+            fill={fillColor}
+            {...strokeProps}
+          />
+        );
+      case 'crown':
+        return (
+          <g fill={fillColor} {...strokeProps}>
+            <circle cx="64" cy="64" r="48" />
+            <path d="M 26 88 L 32 38 L 49 60 L 64 26 L 79 60 L 96 38 L 102 88 Q 64 98 26 88 Z" />
+          </g>
+        );
+      case 'polyhedron':
+        return <polygon points="64,13 106,39 106,87 64,113 22,87 22,39" fill={fillColor} {...strokeProps} />;
+      case 'quill':
+        return (
+          <g fill={fillColor} {...strokeProps}>
+            <circle cx="64" cy="64" r="47" />
+            <path d="M 24 104 C 38 68, 62 36, 102 18 C 94 52, 74 78, 42 94 Z" />
+          </g>
+        );
+      case 'stele':
+        return (
+          <g fill={fillColor} {...strokeProps}>
+            <path d="M 35 101 L 34 40 C 34 24, 49 18, 64 18 C 79 18, 92 24, 92 40 L 90 101 Z" />
+            <rect x="25" y="96" width="76" height="10" rx="2" />
+          </g>
+        );
+      case 'globe-east':
+        return <rect x="22" y="22" width="84" height="84" rx="6" fill={fillColor} {...strokeProps} />;
+      case 'laurel':
+        return <circle cx="64" cy="64" r="49" fill={fillColor} {...strokeProps} />;
+      case 'prism':
+        return <polygon points="62,19 100,91 27,91" fill={fillColor} {...strokeProps} />;
+      case 'rocket':
+        return (
+          <g fill={fillColor} {...strokeProps}>
+            <circle cx="56" cy="68" r="28" />
+            <ellipse cx="64" cy="62" rx="50" ry="17" transform="rotate(-22 64 62)" />
+            <circle cx="96" cy="34" r="10" />
+          </g>
+        );
+      case 'gold-bar':
+        return <polygon points="27,37 101,37 112,92 16,92" fill={fillColor} {...strokeProps} />;
+      case 'glitch':
+        return <polygon points="64,18 102,40 102,84 64,106 26,84 26,40" fill={fillColor} {...strokeProps} />;
+      case 'mystery':
+        return <circle cx="64" cy="64" r="44" fill={fillColor} {...strokeProps} />;
+      case 'singularity':
+      default:
+        return (
+          <g fill={fillColor} {...strokeProps}>
+            <circle cx="64" cy="64" r="24" />
+            <ellipse cx="64" cy="64" rx="54" ry="17" transform="rotate(-16 64 64)" />
+          </g>
+        );
+    }
+  };
+
+  /** Full high-contrast sculpted hero top face */
+  const renderHeroSculptedFace = () => {
     if (locked) {
       return (
         <g>
-          <circle cx="64" cy="64" r="44" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="2.5" />
+          <circle cx="64" cy="64" r="46" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="3.5" />
           <text
             x="64"
-            y="77"
-            fill={light}
-            fontSize="38"
+            y="78"
+            fill={bright}
+            fontSize="42"
             fontFamily="Cinzel, serif"
             textAnchor="middle"
-            fontWeight="700"
+            fontWeight="800"
           >
             ?
           </text>
@@ -101,484 +177,421 @@ export const PackEmblem3D: React.FC<PackEmblem3DProps> = ({
     }
 
     switch (emblem) {
-      /* 1. 3D FACETED MARINER COMPASS / ASTROLABE ROSE */
+      /* 1. MONUMENTAL 3D FACETED COMPASS ROSE */
       case 'compass':
         return (
           <g>
-            {/* Recessed calibrated astrolabe ring */}
-            <circle cx="64" cy="64" r="49" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="2.6" />
-            <circle cx="64" cy="64" r="43" fill="none" stroke={deep} strokeWidth="1.4" strokeOpacity="0.6" />
-            <circle cx="64" cy="64" r="41.5" fill="none" stroke={spec} strokeWidth="0.9" strokeOpacity="0.55" strokeDasharray="3 3" />
+            {/* Heavy embossed double coin bezel */}
+            <circle cx="64" cy="64" r="49" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="4" />
+            <circle cx="64" cy="64" r="43" fill="none" stroke={deep} strokeWidth="2" />
+            <circle cx="64" cy="64" r="41" fill="none" stroke={spec} strokeWidth="1" strokeOpacity="0.65" strokeDasharray="3 3" />
 
-            {/* Diagonal minor 4 faceted spikes (light half + shadow half) */}
+            {/* Diagonal faceted blades */}
             {[45, 135, 225, 315].map((rot) => (
               <g key={rot} transform={`rotate(${rot} 64 64)`}>
-                <polygon points="64,25 64,64 56,56" fill={light} />
-                <polygon points="64,25 72,56 64,64" fill={shadow} />
+                <polygon points="64,22 64,64 55,55" fill={bright} stroke={spec} strokeWidth="0.4" />
+                <polygon points="64,22 73,55 64,64" fill={deep} />
               </g>
             ))}
 
-            {/* Major cardinal 4 high-relief compass spikes (classic 3D beveled rose!) */}
+            {/* Oversized cardinal spikes protruding past the coin rim! */}
             {[0, 90, 180, 270].map((rot) => (
               <g key={rot} transform={`rotate(${rot} 64 64)`}>
-                <polygon points="64,13 64,64 54,54" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="0.5" />
-                <polygon points="64,13 74,54 64,64" fill={`url(#${uid}-facet-dark)`} stroke={deep} strokeWidth="0.5" />
+                <polygon points="64,10 64,64 52,52" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="0.8" />
+                <polygon points="64,10 76,52 64,64" fill={`url(#${uid}-facet-dark)`} stroke={deep} strokeWidth="0.8" />
               </g>
             ))}
 
-            {/* Central raised 3D domed medallion boss */}
-            <circle cx="64" cy="66" r="11" fill="rgba(0,0,0,0.42)" />
-            <circle cx="64" cy="64" r="10.5" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1" />
-            <circle cx="64" cy="64" r="6.8" fill={`url(#${uid}-gem)`} />
-            <ellipse cx="61.5" cy="61.5" rx="2.8" ry="1.8" transform="rotate(-30 61.5 61.5)" fill="#ffffff" fillOpacity="0.82" />
+            {/* Thick raised central dome jewel */}
+            <circle cx="66" cy="67" r="12.5" fill="rgba(0,0,0,0.52)" />
+            <circle cx="64" cy="64" r="12" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1.2" />
+            <circle cx="64" cy="64" r="8" fill={`url(#${uid}-gem)`} />
+            <ellipse cx="61" cy="60.5" rx="3.4" ry="2.1" transform="rotate(-32 61 60.5)" fill="#ffffff" fillOpacity="0.92" />
           </g>
         );
 
-      /* 2. 3D MOLDED GLOSSY WAX SEAL STAMP */
+      /* 2. CHUNKY GLOSSY 3D WAX SEAL STAMP */
       case 'scroll-seal':
         return (
           <g>
-            {/* Outer embossed parchment ring */}
-            <circle cx="64" cy="64" r="49" fill="none" stroke={`url(#${uid}-bevel)`} strokeWidth="1.8" strokeDasharray="5 3" strokeOpacity="0.72" />
-            {/* Cast shadow under thick wax blob */}
+            <circle cx="64" cy="64" r="52" fill="none" stroke={`url(#${uid}-bevel)`} strokeWidth="2" strokeDasharray="5 3" strokeOpacity="0.72" />
+            {/* Organic melted 3D wax puddle with thick domed lip */}
             <path
-              d="M 66 21 C 85 19, 102 31, 106 49 C 110 66, 104 86, 89 98 C 74 109, 51 110, 36 98 C 21 86, 18 65, 24 47 C 30 30, 47 22, 66 21 Z"
-              fill="rgba(26, 14, 6, 0.38)"
-              transform="translate(2.5 4.5)"
-            />
-            {/* Organic melted 3D wax puddle body */}
-            <path
-              d="M 64 19 C 83 17, 100 29, 104 47 C 108 64, 102 84, 87 96 C 72 107, 49 108, 34 96 C 19 84, 16 63, 22 45 C 28 28, 45 20, 64 19 Z"
+              d="M 64 17 C 85 15, 102 28, 106 47 C 110 66, 104 86, 88 99 C 72 111, 48 111, 32 98 C 17 85, 14 63, 21 44 C 27 26, 45 18, 64 17 Z"
               fill={`url(#${uid}-wax)`}
               stroke={accDeep}
-              strokeWidth="1.2"
+              strokeWidth="1.8"
             />
-            {/* Raised thick outer wax lip highlight */}
+            {/* Thick glossy wet-wax top-left specular crescent */}
             <path
-              d="M 30 46 C 36 28, 56 21, 78 26"
+              d="M 27 47 C 34 25, 57 18, 82 24"
               fill="none"
               stroke="#ffffff"
-              strokeOpacity="0.52"
+              strokeOpacity="0.72"
+              strokeWidth="4.2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 96 76 C 91 90, 76 101, 56 103"
+              fill="none"
+              stroke={accDeep}
+              strokeOpacity="0.75"
               strokeWidth="3.2"
               strokeLinecap="round"
             />
-            {/* Stamped recessed inner wax dish */}
-            <circle cx="64" cy="64" r="29" fill={`url(#${uid}-wax-inner)`} stroke={accDeep} strokeWidth="1.6" />
-            <circle cx="64" cy="64" r="27.5" fill="none" stroke={accLight} strokeWidth="1" strokeOpacity="0.5" />
-            {/* Embossed 3D 8-point star stamped inside wax */}
+            {/* Deep stamped circular wax cavity */}
+            <circle cx="64" cy="64" r="30.5" fill={`url(#${uid}-wax-inner)`} stroke={accDeep} strokeWidth="2.2" />
+            <circle cx="64" cy="64" r="28.5" fill="none" stroke={accBright} strokeWidth="1.3" strokeOpacity="0.6" />
+            {/* High-relief 3D faceted 8-point wax emblem */}
             <polygon
-              points="64,41 69.5,58.5 87,64 69.5,69.5 64,87 58.5,69.5 41,64 58.5,58.5"
+              points="64,39 70,58 89,64 70,70 64,89 58,70 39,64 58,58"
               fill={accDeep}
-              transform="translate(1.5 2)"
-              fillOpacity="0.6"
+              transform="translate(2.5 3.5)"
+              fillOpacity="0.72"
             />
-            <polygon
-              points="64,41 69.5,58.5 87,64 69.5,69.5 64,87 58.5,69.5 41,64 58.5,58.5"
-              fill={`url(#${uid}-facet-lit)`}
-              stroke="#fff7e2"
-              strokeWidth="0.7"
-            />
-            <circle cx="64" cy="64" r="5" fill={spec} />
+            {[0, 90, 180, 270].map((rot) => (
+              <g key={rot} transform={`rotate(${rot} 64 64)`}>
+                <polygon points="64,39 64,64 57,57" fill="#fff9e8" />
+                <polygon points="64,39 71,57 64,64" fill={bright} />
+              </g>
+            ))}
+            <circle cx="64" cy="64" r="5.5" fill="#ffffff" stroke={accShadow} strokeWidth="0.9" />
           </g>
         );
 
-      /* 3. 3D SCULPTED IMPERIAL SOVEREIGN CROWN */
+      /* 3. MONUMENTAL 3D IMPERIAL SOVEREIGN CROWN */
       case 'crown':
         return (
           <g>
-            {/* Embossed royal crest halo */}
-            <circle cx="64" cy="64" r="49" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="2.4" />
-            <circle cx="64" cy="64" r="43" fill="none" stroke={spec} strokeOpacity="0.32" strokeWidth="1" />
+            <circle cx="64" cy="64" r="48" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="3.5" />
+            <circle cx="64" cy="64" r="42" fill="none" stroke={spec} strokeOpacity="0.4" strokeWidth="1.1" />
 
-            {/* Recessed back interior arches (gives genuine hollow 3D crown volume!) */}
-            <path d="M 33 79 L 44 48 L 64 58 L 84 48 L 95 79 Z" fill={deep} fillOpacity="0.88" />
-            <ellipse cx="64" cy="79" rx="31" ry="6" fill={deep} />
+            {/* Deep hollow interior cavity */}
+            <path d="M 31 82 L 42 46 L 64 58 L 86 46 L 97 82 Z" fill={deep} />
+            <ellipse cx="64" cy="82" rx="33" ry="7" fill="#090604" fillOpacity="0.7" />
 
-            {/* Front 3D faceted crown spires (left lit bevel + right shaded bevel!) */}
-            {/* Left spire */}
-            <polygon points="30,80 35,42 46,64" fill={`url(#${uid}-facet-lit)`} />
-            <polygon points="35,42 52,64 46,64 30,80" fill={`url(#${uid}-facet-dark)`} />
-            {/* Right spire */}
-            <polygon points="98,80 93,42 82,64" fill={`url(#${uid}-facet-dark)`} />
-            <polygon points="93,42 76,64 82,64 98,80" fill={`url(#${uid}-facet-lit)`} />
-            {/* Center tallest imperial spire */}
-            <polygon points="46,79 64,31 64,79" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="0.6" />
-            <polygon points="64,31 82,79 64,79" fill={`url(#${uid}-facet-dark)`} stroke={deep} strokeWidth="0.6" />
+            {/* Front 3D sharp-faceted spires */}
+            <polygon points="27,82 33,39 46,64" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="0.7" />
+            <polygon points="33,39 52,64 46,64 27,82" fill={`url(#${uid}-facet-dark)`} />
 
-            {/* Thick sculpted 3D crown band with metallic curve */}
+            <polygon points="101,82 95,39 82,64" fill={`url(#${uid}-facet-dark)`} />
+            <polygon points="95,39 76,64 82,64 101,82" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="0.7" />
+
+            {/* Center grand spire */}
+            <polygon points="44,82 64,27 64,82" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="1" />
+            <polygon points="64,27 84,82 64,82" fill={`url(#${uid}-facet-dark)`} stroke={deep} strokeWidth="0.9" />
+
+            {/* Thick sculptural curved diadem band */}
             <path
-              d="M 28 76 Q 64 85 100 76 L 98 90 Q 64 98 30 90 Z"
+              d="M 26 77 Q 64 88 102 77 L 99 93 Q 64 103 29 93 Z"
               fill={`url(#${uid}-bevel)`}
               stroke={deep}
-              strokeWidth="1.2"
+              strokeWidth="1.5"
             />
-            <path d="M 30 78 Q 64 86 98 78" fill="none" stroke={spec} strokeWidth="1.4" strokeOpacity="0.85" />
+            <path d="M 28 79 Q 64 89 100 79" fill="none" stroke="#ffffff" strokeWidth="2" strokeOpacity="0.88" />
 
-            {/* 3D Jewels & Apex Orb */}
-            <circle cx="35" cy="40" r="3.8" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="0.8" />
-            <circle cx="93" cy="40" r="3.8" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="0.8" />
-            <circle cx="64" cy="28" r="5" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="0.9" />
-            <circle cx="62.5" cy="26.5" r="1.6" fill="#ffffff" />
+            {/* Raised 3D Pearls & Crown Jewels */}
+            <circle cx="33" cy="37" r="4.5" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1" />
+            <circle cx="95" cy="37" r="4.5" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1" />
+            <circle cx="64" cy="24" r="6" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1.1" />
+            <circle cx="62" cy="22" r="2.2" fill="#ffffff" />
 
-            {/* Band faceted cabochon gems */}
-            <polygon points="64,79 69,85 64,91 59,85" fill={`url(#${uid}-gem)`} stroke={spec} strokeWidth="0.7" />
-            <circle cx="46" cy="84" r="3.2" fill={`url(#${uid}-gem)`} stroke={spec} strokeWidth="0.5" />
-            <circle cx="82" cy="84" r="3.2" fill={`url(#${uid}-gem)`} stroke={spec} strokeWidth="0.5" />
+            {/* Faceted ruby/sapphire band gems */}
+            <polygon points="64,81 70,88 64,95 58,88" fill={`url(#${uid}-gem)`} stroke="#ffffff" strokeWidth="0.9" />
+            <circle cx="44" cy="86" r="3.8" fill={`url(#${uid}-gem)`} stroke="#ffffff" strokeWidth="0.7" />
+            <circle cx="84" cy="86" r="3.8" fill={`url(#${uid}-gem)`} stroke="#ffffff" strokeWidth="0.7" />
           </g>
         );
 
-      /* 4. 3D FACETED CRYSTAL ICOSAHEDRON POLYHEDRON */
+      /* 4. DRAMATIC 3D FACETED CRYSTAL ICOSAHEDRON */
       case 'polyhedron':
         return (
           <g>
-            <circle cx="64" cy="64" r="49" fill="none" stroke={`url(#${uid}-bevel)`} strokeWidth="1.4" strokeDasharray="3 4" strokeOpacity="0.55" />
-            {/* Extruded shadow */}
-            <polygon points="64,17 104,41 104,87 64,111 24,87 24,41" fill="rgba(0,0,0,0.34)" transform="translate(3 5)" />
+            {/* High-contrast multi-angle crystal polygons */}
+            <polygon points="64,13 22,39 45,56" fill="#ffffff" fillOpacity="0.95" stroke={spec} strokeWidth="0.8" />
+            <polygon points="64,13 45,56 83,56" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="1" />
+            <polygon points="64,13 83,56 106,39" fill={mid} stroke={bright} strokeWidth="0.8" />
+            <polygon points="22,39 22,87 45,56" fill={bright} stroke={spec} strokeWidth="0.7" />
+            <polygon points="22,87 64,113 45,56" fill={`url(#${uid}-facet-mid)`} stroke={bright} strokeWidth="0.7" />
+            {/* Front hero faceted jewel triangle */}
+            <polygon points="45,56 83,56 64,92" fill={`url(#${uid}-gem)`} stroke="#ffffff" strokeWidth="1.5" />
+            <polygon points="45,56 64,92 54,56" fill="#ffffff" fillOpacity="0.32" />
+            <polygon points="106,39 83,56 106,87" fill={shadow} stroke={mid} strokeWidth="0.7" />
+            <polygon points="106,87 64,113 83,56" fill={deep} stroke={shadow} strokeWidth="0.7" />
+            <polygon points="45,56 64,92 64,113" fill={shadow} />
+            <polygon points="83,56 64,113 64,92" fill={deep} />
 
-            {/* 9 individual shaded 3D triangular crystal facets! */}
-            {/* Top-left bright facet */}
-            <polygon points="64,15 24,40 46,56" fill={spec} fillOpacity="0.92" stroke={spec} strokeWidth="0.6" />
-            {/* Top-center lit facet */}
-            <polygon points="64,15 46,56 82,56" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="0.7" />
-            {/* Top-right mid facet */}
-            <polygon points="64,15 82,56 104,40" fill={mid} stroke={light} strokeWidth="0.6" />
-            {/* Left flank facet */}
-            <polygon points="24,40 24,86 46,56" fill={light} stroke={spec} strokeWidth="0.5" />
-            {/* Lower-left facet */}
-            <polygon points="24,86 64,111 46,56" fill={`url(#${uid}-facet-mid)`} stroke={light} strokeWidth="0.5" />
-            {/* Center front hero triangular face */}
-            <polygon points="46,56 82,56 64,90" fill={`url(#${uid}-gem)`} fillOpacity="0.88" stroke={spec} strokeWidth="1.1" />
-            {/* Right flank shaded facet */}
-            <polygon points="104,40 82,56 104,86" fill={shadow} stroke={mid} strokeWidth="0.5" />
-            {/* Lower-right deep shadow facet */}
-            <polygon points="104,86 64,111 82,56" fill={deep} stroke={shadow} strokeWidth="0.5" />
-            {/* Bottom front facet */}
-            <polygon points="46,56 64,90 64,111" fill={shadow} fillOpacity="0.72" />
-            <polygon points="82,56 64,111 64,90" fill={deep} fillOpacity="0.86" />
-
-            {/* Glowing floating vertex beads */}
+            {/* Bright protruding vertex spheres */}
             {[
-              [64, 15],
-              [24, 40],
-              [104, 40],
-              [46, 56],
-              [82, 56],
-              [64, 90],
-              [64, 111],
+              [64, 13],
+              [22, 39],
+              [106, 39],
+              [45, 56],
+              [83, 56],
+              [64, 92],
+              [64, 113],
             ].map(([x, y], idx) => (
-              <circle key={idx} cx={x} cy={y} r={idx === 0 || idx === 3 || idx === 4 ? 3 : 2.2} fill="#ffffff" stroke={mid} strokeWidth="0.8" />
+              <circle key={idx} cx={x} cy={y} r={idx === 0 || idx === 3 || idx === 4 ? 3.8 : 2.8} fill="#ffffff" stroke={deep} strokeWidth="0.9" />
             ))}
           </g>
         );
 
-      /* 5. 3D EMBOSSED GILDED FEATHER QUILL & MEDALLION */
+      /* 5. SCULPTED 3D GILDED QUILL OVER EMBOSSED MEDALLION */
       case 'quill':
         return (
           <g>
-            {/* Embossed circular medallion behind quill */}
-            <circle cx="64" cy="64" r="47" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="2.5" />
-            <circle cx="64" cy="64" r="40" fill="none" stroke={spec} strokeOpacity="0.45" strokeWidth="1" strokeDasharray="2 3" />
+            <circle cx="64" cy="64" r="47" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="3.5" />
+            <circle cx="64" cy="64" r="40" fill="none" stroke={spec} strokeOpacity="0.5" strokeWidth="1.2" strokeDasharray="2 3" />
 
-            {/* Cast drop shadow of floating quill */}
+            {/* Cast drop shadow of raised quill onto medallion */}
             <path
-              d="M 32 98 C 44 68, 66 40, 100 22 C 92 52, 74 76, 44 92 Z"
-              fill="rgba(0,0,0,0.42)"
-              transform="translate(3 5)"
+              d="M 28 101 C 42 68, 66 38, 102 18 C 94 50, 74 76, 42 94 Z"
+              fill="rgba(0,0,0,0.52)"
+              transform="translate(4 6)"
             />
 
-            {/* Upper-left sunlit feather vane */}
+            {/* Lit upper-left feather bevel */}
             <path
-              d="M 38 89 C 43 66, 62 39, 99 21 C 80 42, 60 66, 38 89 Z"
+              d="M 35 91 C 41 64, 62 36, 102 18 C 82 40, 60 66, 35 91 Z"
               fill={`url(#${uid}-facet-lit)`}
-              stroke={spec}
-              strokeWidth="0.8"
+              stroke="#ffffff"
+              strokeWidth="1.1"
             />
-            {/* Lower-right shaded feather vane (gives crisp 3D central crease!) */}
+            {/* Shaded lower-right feather bevel */}
             <path
-              d="M 99 21 C 92 50, 72 75, 43 90 L 38 89 C 60 66, 80 42, 99 21 Z"
+              d="M 102 18 C 95 49, 73 76, 41 92 L 35 91 C 60 66, 82 40, 102 18 Z"
               fill={`url(#${uid}-facet-dark)`}
               stroke={deep}
-              strokeWidth="0.7"
+              strokeWidth="1"
             />
 
-            {/* Engraved feather barb notches */}
-            <g stroke={deep} strokeWidth="1" strokeOpacity="0.55">
-              <line x1="76" y1="36" x2="88" y2="33" />
-              <line x1="65" y1="49" x2="81" y2="48" />
-              <line x1="54" y1="63" x2="72" y2="64" />
-              <line x1="47" y1="74" x2="62" y2="76" />
+            {/* Sculpted barbs */}
+            <g stroke={deep} strokeWidth="1.4" strokeOpacity="0.65">
+              <line x1="76" y1="35" x2="91" y2="31" />
+              <line x1="64" y1="49" x2="83" y2="48" />
+              <line x1="53" y1="64" x2="73" y2="65" />
+              <line x1="45" y1="75" x2="62" y2="77" />
             </g>
 
-            {/* Dimensional curved golden quill spine & sculpted calligraphy nib */}
-            <path d="M 28 101 Q 56 68 98 22" fill="none" stroke={deep} strokeWidth="3.4" strokeLinecap="round" />
-            <path d="M 28 101 Q 56 68 98 22" fill="none" stroke={spec} strokeWidth="1.6" strokeLinecap="round" />
+            {/* Dimensional golden spine */}
+            <path d="M 24 104 Q 56 68 101 19" fill="none" stroke={deep} strokeWidth="4.2" strokeLinecap="round" />
+            <path d="M 24 104 Q 56 68 101 19" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
 
-            {/* Golden pen nib tip */}
-            <polygon points="24,104 35,96 31,91" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="0.8" />
-            {/* Embossed ink drop accent */}
-            <path d="M 39 102 C 39 98, 43 96, 43 96 C 43 96, 47 98, 47 102 A 4 4 0 1 1 39 102 Z" fill={`url(#${uid}-gem)`} />
+            {/* Sculpted nib + ink drop */}
+            <polygon points="21,107 34,97 29,91" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1" />
+            <path d="M 39 103 C 39 98, 44 95, 44 95 C 44 95, 49 98, 49 103 A 5 5 0 1 1 39 103 Z" fill={`url(#${uid}-gem)`} stroke="#ffffff" strokeWidth="0.6" />
           </g>
         );
 
-      /* 6. 3D CARVED MONOLITHIC STONE/BRONZE STELE */
+      /* 6. MASSIVE 3D CARVED STONE/BRONZE MONOLITH STELE */
       case 'stele':
         return (
           <g>
-            <circle cx="64" cy="64" r="49" fill="none" stroke={`url(#${uid}-bevel)`} strokeWidth="1.5" strokeOpacity="0.45" />
-            {/* Ground shadow */}
-            <ellipse cx="66" cy="106" rx="34" ry="6" fill="rgba(0,0,0,0.42)" />
-
-            {/* 3D Side Thickness Extrusion (Right bevel wall of the slab!) */}
+            {/* Chunky 3D right side wall of monolith! */}
             <path
-              d="M 86 38 C 86 26, 76 21, 64 21 L 72 24 C 84 26, 94 31, 94 42 L 92 100 L 84 100 Z"
+              d="M 85 37 C 85 24, 75 18, 63 18 L 74 22 C 86 25, 96 31, 96 42 L 94 101 L 84 101 Z"
               fill={deep}
               stroke={deep}
-              strokeWidth="0.8"
+              strokeWidth="1"
             />
-            {/* Stepped stone plinth base */}
-            <polygon points="28,103 96,103 101,97 33,97" fill={shadow} />
-            <rect x="28" y="99" width="68" height="6" rx="1" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="0.9" />
+            {/* Stepped 3D plinth */}
+            <polygon points="24,104 98,104 104,96 30,96" fill={shadow} />
+            <rect x="24" y="99" width="74" height="8" rx="1.5" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1.2" />
+            <line x1="25" y1="100" x2="97" y2="100" stroke="#ffffff" strokeWidth="1.2" strokeOpacity="0.8" />
 
-            {/* Main carved front slab face */}
+            {/* Main carved stone tablet front */}
             <path
-              d="M 38 99 L 36 42 C 36 27, 50 21, 64 21 C 78 21, 88 27, 88 42 L 86 99 Z"
+              d="M 36 99 L 34 40 C 34 25, 49 18, 63 18 C 77 18, 88 25, 88 40 L 86 99 Z"
               fill={`url(#${uid}-slab)`}
-              stroke={spec}
-              strokeWidth="1.1"
+              stroke="#ffffff"
+              strokeWidth="1.4"
             />
-            {/* Sunlit top-left chamfer rim */}
-            <path d="M 37 42 C 37 29, 49 23, 64 23" fill="none" stroke={spec} strokeWidth="2.2" strokeLinecap="round" strokeOpacity="0.8" />
+            <path d="M 35 40 C 35 27, 48 20, 63 20" fill="none" stroke="#ffffff" strokeWidth="2.8" strokeLinecap="round" strokeOpacity="0.9" />
 
-            {/* Recessed carved celestial disc on upper stele */}
-            <circle cx="62" cy="40" r="8.5" fill={deep} fillOpacity="0.55" />
-            <circle cx="62" cy="40" r="7" fill={`url(#${uid}-gem)`} stroke={spec} strokeWidth="0.7" />
+            {/* Recessed carved sun medallion */}
+            <circle cx="61" cy="39" r="10" fill={deep} />
+            <circle cx="61" cy="39" r="8" fill={`url(#${uid}-gem)`} stroke="#ffffff" strokeWidth="0.9" />
 
-            {/* Deep intaglio carved inscription lines (dark top groove + bright lower edge = true chiseled depth!) */}
+            {/* Deep high-contrast intaglio carved grooves */}
             {[56, 66, 76, 86].map((y, i) => (
               <g key={y}>
-                <line x1="45" y1={y} x2={i === 3 ? 72 : 79} y2={y} stroke={deep} strokeWidth="2.4" strokeLinecap="round" />
-                <line x1="45" y1={y + 1.6} x2={i === 3 ? 72 : 79} y2={y + 1.6} stroke={spec} strokeWidth="1" strokeOpacity="0.75" strokeLinecap="round" />
+                <line x1="43" y1={y} x2={i === 3 ? 72 : 79} y2={y} stroke={deep} strokeWidth="3.2" strokeLinecap="round" />
+                <line x1="43" y1={y + 2.1} x2={i === 3 ? 72 : 79} y2={y + 2.1} stroke="#ffffff" strokeWidth="1.3" strokeOpacity="0.88" strokeLinecap="round" />
               </g>
             ))}
           </g>
         );
 
-      /* 7. 3D IMPERIAL SQUARE SEAL (玉玺 / 金印) */
+      /* 7. CHUNKY 3D IMPERIAL JADE/GOLD SQUARE SEAL (玉玺) */
       case 'globe-east':
         return (
           <g>
-            {/* Deep shadow behind square seal */}
-            <rect x="26" y="28" width="76" height="76" rx="7" fill="rgba(0,0,0,0.42)" transform="translate(3 4)" />
+            {/* Wide 4-sided 3D chamfered bevel walls */}
+            <polygon points="22,22 106,22 95,33 33,33" fill="#ffffff" fillOpacity="0.92" />
+            <polygon points="22,22 33,33 33,95 22,106" fill={bright} />
+            <polygon points="106,22 106,106 95,95 95,33" fill={shadow} />
+            <polygon points="22,106 33,95 95,95 106,106" fill={deep} />
 
-            {/* 4-sided 3D beveled outer rim (top bright, left lit, right shaded, bottom deep!) */}
-            <polygon points="24,24 104,24 96,32 32,32" fill={spec} />
-            <polygon points="24,24 32,32 32,96 24,104" fill={light} />
-            <polygon points="104,24 104,104 96,96 96,32" fill={shadow} />
-            <polygon points="24,104 32,96 96,96 104,104" fill={deep} />
+            {/* Recessed deep cinnabar/imperial dish */}
+            <rect x="33" y="33" width="62" height="62" fill={`url(#${uid}-plate)`} stroke={deep} strokeWidth="1.8" />
+            <path d="M 38 49 L 38 38 L 49 38 M 79 38 L 90 38 L 90 49 M 90 79 L 90 90 L 79 90 M 49 90 L 38 90 L 38 79" fill="none" stroke="#fff4cc" strokeWidth="2.4" />
 
-            {/* Recessed inner imperial lacquer dish */}
-            <rect x="32" y="32" width="64" height="64" fill={`url(#${uid}-plate)`} stroke={deep} strokeWidth="1.2" />
+            <line x1="64" y1="35" x2="64" y2="93" stroke={mid} strokeWidth="1.8" strokeOpacity="0.7" />
+            <line x1="35" y1="64" x2="93" y2="64" stroke={mid} strokeWidth="1.8" strokeOpacity="0.7" />
 
-            {/* Corner fretwork embossed brackets */}
-            <path d="M 38 48 L 38 38 L 48 38 M 80 38 L 90 38 L 90 48 M 90 80 L 90 90 L 80 90 M 48 90 L 38 90 L 38 80" fill="none" stroke={light} strokeWidth="2" />
-
-            {/* Sculpted 天圆地方 central raised ring & cross-meridians */}
-            <line x1="64" y1="35" x2="64" y2="93" stroke={mid} strokeWidth="1.4" strokeOpacity="0.65" />
-            <line x1="35" y1="64" x2="93" y2="64" stroke={mid} strokeWidth="1.4" strokeOpacity="0.65" />
-
-            <circle cx="65" cy="66" r="20" fill="rgba(0,0,0,0.38)" />
-            <circle cx="64" cy="64" r="20" fill="none" stroke={`url(#${uid}-bevel)`} strokeWidth="4.2" />
-            <circle cx="64" cy="64" r="14" fill={`url(#${uid}-gem)`} stroke={spec} strokeWidth="1" />
-            <circle cx="64" cy="64" r="5" fill={spec} />
+            {/* High-relief domed heavenly ring & jewel */}
+            <circle cx="66" cy="67" r="21" fill="rgba(0,0,0,0.48)" />
+            <circle cx="64" cy="64" r="21" fill="none" stroke={`url(#${uid}-bevel)`} strokeWidth="5.2" />
+            <circle cx="64" cy="64" r="14.5" fill={`url(#${uid}-gem)`} stroke="#ffffff" strokeWidth="1.2" />
+            <ellipse cx="60" cy="60" rx="4.2" ry="2.6" transform="rotate(-30 60 60)" fill="#ffffff" fillOpacity="0.88" />
           </g>
         );
 
-      /* 8. 3D GRECO-ROMAN LAUREL WREATH & MARBLE STAR MEDALLION */
+      /* 8. SCULPTED 3D MARBLE & GOLD LAUREL WREATH MEDALLION */
       case 'laurel':
         return (
           <g>
-            {/* Fluted marble coin disc */}
-            <circle cx="64" cy="64" r="48" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="2.6" />
-            <circle cx="64" cy="64" r="42" fill="none" stroke={deep} strokeOpacity="0.25" strokeWidth="1" />
+            <circle cx="64" cy="64" r="49" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="4" />
+            <circle cx="64" cy="64" r="42" fill="none" stroke={deep} strokeOpacity="0.35" strokeWidth="1.6" />
 
-            {/* Left & right sculpted 3D laurel branches with dimensional overlapping leaves */}
+            {/* Dimensional paired golden laurel leaves */}
             {[-1, 1].map((side) => (
               <g key={side} transform={side === 1 ? 'translate(128 0) scale(-1 1)' : undefined}>
-                {/* Curved golden stem */}
-                <path d="M 54 98 C 28 84, 24 46, 52 24" fill="none" stroke={shadow} strokeWidth="2.4" strokeLinecap="round" />
-                {/* 5 layered 3D sculpted leaves */}
+                <path d="M 54 99 C 26 84, 22 44, 52 22" fill="none" stroke={deep} strokeWidth="3.2" strokeLinecap="round" />
                 {[
-                  { x: 46, y: 88, r: -48 },
-                  { x: 35, y: 74, r: -25 },
-                  { x: 32, y: 58, r: -4 },
-                  { x: 36, y: 42, r: 20 },
-                  { x: 47, y: 29, r: 44 },
+                  { x: 46, y: 89, r: -48 },
+                  { x: 34, y: 74, r: -25 },
+                  { x: 31, y: 58, r: -4 },
+                  { x: 35, y: 41, r: 20 },
+                  { x: 47, y: 27, r: 44 },
                 ].map((leaf, i) => (
                   <g key={i} transform={`translate(${leaf.x} ${leaf.y}) rotate(${leaf.r})`}>
-                    <path d="M 0,0 C -8,-5 -9,-15 0,-20 C 3,-12 3,-6 0,0 Z" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="0.4" />
-                    <path d="M 0,0 C 8,-5 9,-15 0,-20 C -2,-12 -2,-6 0,0 Z" fill={`url(#${uid}-facet-dark)`} />
+                    <path d="M 0,0 C -9,-6 -10,-16 0,-22 C 3,-13 3,-6 0,0 Z" fill={`url(#${uid}-facet-lit)`} stroke="#ffffff" strokeWidth="0.6" />
+                    <path d="M 0,0 C 9,-6 10,-16 0,-22 C -2,-13 -2,-6 0,0 Z" fill={`url(#${uid}-facet-dark)`} stroke={deep} strokeWidth="0.4" />
                   </g>
                 ))}
               </g>
             ))}
 
-            {/* 3D Draped Ribbon Tie at Bottom */}
-            <polygon points="52,96 64,92 76,96 72,104 64,99 56,104" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="0.9" />
+            {/* 3D Ribbon Bow */}
+            <polygon points="50,96 64,91 78,96 73,106 64,100 55,106" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1.2" />
 
-            {/* Faceted 3D Classical 5-Point Star inside wreath */}
+            {/* Raised 3D faceted central 5-point star */}
             {[0, 72, 144, 216, 288].map((ang) => (
               <g key={ang} transform={`rotate(${ang} 64 62)`}>
-                <polygon points="64,37 64,62 56,53" fill={`url(#${uid}-facet-lit)`} />
-                <polygon points="64,37 72,53 64,62" fill={`url(#${uid}-facet-dark)`} />
+                <polygon points="64,34 64,62 55,52" fill={`url(#${uid}-facet-lit)`} stroke="#ffffff" strokeWidth="0.6" />
+                <polygon points="64,34 73,52 64,62" fill={`url(#${uid}-facet-dark)`} stroke={deep} strokeWidth="0.6" />
               </g>
             ))}
-            <circle cx="64" cy="62" r="4" fill={spec} />
+            <circle cx="64" cy="62" r="5" fill="#ffffff" stroke={shadow} strokeWidth="0.9" />
           </g>
         );
 
-      /* 9. 3D SOLID GLASS OPTICAL PRISM WITH DISPERSED SPECTRUM */
+      /* 9. SOLID 3D GLASS CRYSTAL OPTICAL PRISM */
       case 'prism':
         return (
           <g>
-            {/* Subtle orbital rings */}
-            <ellipse cx="64" cy="64" rx="49" ry="18" fill="none" stroke={mid} strokeWidth="1" strokeOpacity="0.45" transform="rotate(-18 64 64)" />
-            <ellipse cx="64" cy="64" rx="49" ry="18" fill="none" stroke={mid} strokeWidth="1" strokeOpacity="0.45" transform="rotate(24 64 64)" />
+            <ellipse cx="64" cy="64" rx="51" ry="19" fill="none" stroke={mid} strokeWidth="1.2" strokeOpacity="0.52" transform="rotate(-18 64 64)" />
+            <ellipse cx="64" cy="64" rx="51" ry="19" fill="none" stroke={mid} strokeWidth="1.2" strokeOpacity="0.52" transform="rotate(24 64 64)" />
 
-            {/* Incoming razor-bright white light beam */}
-            <line x1="10" y1="74" x2="49" y2="57" stroke="#ffffff" strokeWidth="4.2" strokeOpacity="0.35" strokeLinecap="round" />
-            <line x1="10" y1="74" x2="49" y2="57" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
+            {/* Razor incoming light beam */}
+            <line x1="8" y1="75" x2="48" y2="57" stroke="#ffffff" strokeWidth="5.2" strokeOpacity="0.42" strokeLinecap="round" />
+            <line x1="8" y1="75" x2="48" y2="57" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" />
 
-            {/* Outgoing 3D dispersed rainbow spectrum fan */}
-            <polygon points="75,55 119,44 119,51 77,58" fill="#ff5e7e" fillOpacity="0.75" />
-            <polygon points="77,58 119,51 119,58 79,61" fill="#ffb84d" fillOpacity="0.75" />
-            <polygon points="79,61 119,58 119,65 81,64" fill="#ffe866" fillOpacity="0.75" />
-            <polygon points="81,64 119,65 119,73 83,68" fill="#4ce8b2" fillOpacity="0.78" />
-            <polygon points="83,68 119,73 119,82 85,72" fill="#4cc4ff" fillOpacity="0.78" />
-            <polygon points="85,72 119,82 119,91 86,76" fill="#a870ff" fillOpacity="0.75" />
+            {/* Vivid 3D dispersed rainbow fan */}
+            <polygon points="75,55 121,42 121,50 77,58" fill="#ff4d79" fillOpacity="0.88" />
+            <polygon points="77,58 121,50 121,58 79,61" fill="#ffae38" fillOpacity="0.88" />
+            <polygon points="79,61 121,58 121,66 81,64" fill="#ffe64d" fillOpacity="0.88" />
+            <polygon points="81,64 121,66 121,75 83,68" fill="#32e6a8" fillOpacity="0.9" />
+            <polygon points="83,68 121,75 121,84 85,72" fill="#38beff" fillOpacity="0.9" />
+            <polygon points="85,72 121,84 121,94 86,76" fill="#9c5eff" fillOpacity="0.88" />
 
-            {/* Ground caustic shadow beneath glass prism */}
-            <ellipse cx="64" cy="96" rx="34" ry="5.5" fill="rgba(0,0,0,0.34)" />
-
-            {/* 3D Solid Glass Prism: Left lit bevel face + Front crystal face + Right angled 3D side facet! */}
-            <polygon points="62,21 98,90 88,93 56,28" fill={`url(#${uid}-facet-dark)`} fillOpacity="0.92" stroke={isLightPack ? deep : spec} strokeWidth="0.9" />
-            <polygon points="62,21 29,90 88,93" fill={`url(#${uid}-glass)`} stroke={isLightPack ? mid : spec} strokeWidth="1.6" />
-            {/* Internal crystal refraction facet & specular gleam */}
-            <polygon points="62,21 52,91 29,90" fill={isLightPack ? '#ffffff' : '#ffffff'} fillOpacity={isLightPack ? '0.45' : '0.24'} />
-            <line x1="62" y1="24" x2="34" y2="85" stroke="#ffffff" strokeWidth="2.1" strokeOpacity="0.82" strokeLinecap="round" />
-            {/* Internal light refraction bar */}
-            <line x1="49" y1="57" x2="79" y2="62" stroke="#ffffff" strokeWidth="2.8" strokeOpacity="0.92" />
+            {/* Thick 3D Crystal Right Side Facet + Front Refractive Glass Face */}
+            <polygon points="62,19 102,90 89,94 55,26" fill={`url(#${uid}-facet-dark)`} stroke={isLightPack ? deep : '#ffffff'} strokeWidth="1.1" />
+            <polygon points="62,19 27,91 89,94" fill={`url(#${uid}-glass)`} stroke={isLightPack ? deep : '#ffffff'} strokeWidth="2" />
+            <polygon points="62,19 52,92 27,91" fill="#ffffff" fillOpacity={isLightPack ? '0.52' : '0.3'} />
+            <line x1="62" y1="22" x2="32" y2="87" stroke="#ffffff" strokeWidth="2.6" strokeLinecap="round" />
+            <line x1="48" y1="57" x2="80" y2="62" stroke="#ffffff" strokeWidth="3.2" />
           </g>
         );
 
-      /* 10. 3D CELESTIAL PLANET, TRUE OVER/UNDER ORBIT RING & SPACECRAFT */
+      /* 10. 3D CELESTIAL PLANET + OVER/UNDER RING + ROCKET */
       case 'rocket':
         return (
           <g>
-            {/* Outer deep-space calibration circle */}
-            <circle cx="64" cy="64" r="49" fill="none" stroke={mid} strokeWidth="1" strokeDasharray="3 5" strokeOpacity="0.45" />
+            <circle cx="64" cy="64" r="50" fill="none" stroke={mid} strokeWidth="1.2" strokeDasharray="3 5" strokeOpacity="0.5" />
 
-            {/* BACK HALF of tilted 3D planetary ring (drawn BEFORE sphere for true 3D occlusion!) */}
-            <path
-              d="M 18 76 A 48 16 -22 0 1 110 48"
-              fill="none"
-              stroke={shadow}
-              strokeWidth="4.5"
-              strokeOpacity="0.78"
-            />
+            {/* Back half of 3D ring */}
+            <path d="M 14 78 A 52 17 -22 0 1 114 46" fill="none" stroke={deep} strokeWidth="6" strokeOpacity="0.88" />
 
-            {/* 3D Shaded Planet Sphere with specular dome & dark crescent terminator */}
-            <circle cx="56" cy="68" r="27" fill="rgba(0,0,0,0.4)" transform="translate(3 4)" />
-            <circle cx="56" cy="68" r="27" fill={`url(#${uid}-sphere)`} stroke={spec} strokeWidth="0.9" />
-            {/* Specular atmosphere crescent */}
-            <path d="M 35 55 A 24 24 0 0 1 65 44" fill="none" stroke="#ffffff" strokeWidth="2" strokeOpacity="0.62" strokeLinecap="round" />
+            {/* Shaded 3D Planet Sphere */}
+            <circle cx="56" cy="68" r="28" fill={`url(#${uid}-sphere)`} stroke="#ffffff" strokeWidth="1.2" />
+            <path d="M 34 54 A 25 25 0 0 1 67 43" fill="none" stroke="#ffffff" strokeWidth="2.6" strokeOpacity="0.78" strokeLinecap="round" />
 
-            {/* FRONT HALF of tilted 3D planetary ring (drawn AFTER sphere!) */}
-            <path
-              d="M 110 48 A 48 16 -22 0 1 18 76"
-              fill="none"
-              stroke={`url(#${uid}-bevel)`}
-              strokeWidth="4.8"
-              strokeLinecap="round"
-            />
-            <path
-              d="M 108 49 A 48 16 -22 0 1 20 75"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="1.2"
-              strokeOpacity="0.72"
-            />
+            {/* Front half of thick metallic 3D ring */}
+            <path d="M 114 46 A 52 17 -22 0 1 14 78" fill="none" stroke={`url(#${uid}-bevel)`} strokeWidth="6.5" strokeLinecap="round" />
+            <path d="M 112 47 A 52 17 -22 0 1 16 77" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeOpacity="0.88" />
 
-            {/* 3D Distant Moon */}
-            <circle cx="96" cy="34" r="9.5" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="0.8" />
-            <circle cx="93" cy="31" r="2.6" fill="#ffffff" fillOpacity="0.65" />
+            {/* 3D Moon */}
+            <circle cx="96" cy="33" r="10.5" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1.1" />
+            <circle cx="93" cy="29.5" r="3.2" fill="#ffffff" fillOpacity="0.82" />
 
-            {/* 3D Metallic Rocket / Probe & Glowing Trajectory */}
-            <path d="M 62 56 Q 74 39 87 35" fill="none" stroke={spec} strokeWidth="1.8" strokeDasharray="3 3" />
-            <g transform="translate(83 37) rotate(36)">
-              <polygon points="0,-10 5,4 0,1 -5,4" fill={spec} stroke={deep} strokeWidth="0.7" />
-              <polygon points="0,-10 5,4 0,1" fill={shadow} />
-              <circle cx="0" cy="-2" r="1.4" fill={accentColor} />
+            {/* 3D Rocket + glowing trajectory */}
+            <path d="M 61 55 Q 74 37 88 33" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeDasharray="3 3" />
+            <g transform="translate(83 36) rotate(36)">
+              <polygon points="0,-12 6,5 0,1.5 -6,5" fill="#ffffff" stroke={deep} strokeWidth="0.9" />
+              <polygon points="0,-12 6,5 0,1.5" fill={shadow} />
+              <circle cx="0" cy="-2" r="1.8" fill={accentColor} />
             </g>
           </g>
         );
 
-      /* 11. 3D SWISS-MINTED 24K GOLD BULLION INGOT */
+      /* 11. HEAVY 3D SWISS-MINTED 24K GOLD BULLION INGOT */
       case 'gold-bar':
         return (
           <g>
-            {/* Subtle meridian medallion behind ingot */}
-            <circle cx="64" cy="64" r="49" fill="none" stroke={`url(#${uid}-bevel)`} strokeWidth="1.5" strokeOpacity="0.55" />
-            {/* Cast shadow under heavy bullion bar */}
-            <polygon points="22,88 108,88 100,44 30,44" fill="rgba(40, 24, 4, 0.36)" transform="translate(3 6)" />
+            {/* Chunky 4-sided sloped trapezoidal bullion walls */}
+            <polygon points="27,37 101,37 92,48 36,48" fill="#ffffff" stroke={mid} strokeWidth="0.8" />
+            <polygon points="27,37 36,48 28,83 16,92" fill={`url(#${uid}-facet-lit)`} stroke="#fffbe0" strokeWidth="0.9" />
+            <polygon points="101,37 112,92 100,83 92,48" fill={shadow} stroke={deep} strokeWidth="0.9" />
+            <polygon points="16,92 28,83 100,83 112,92" fill={deep} />
 
-            {/* 4 Sloped 3D Trapezoidal Chamfer Sides of the Gold Ingot */}
-            {/* Top bright sunlit bevel */}
-            <polygon points="28,39 100,39 92,48 36,48" fill="#fff8d6" stroke={mid} strokeWidth="0.6" />
-            {/* Left sunlit sloped wall */}
-            <polygon points="28,39 36,48 29,82 18,90" fill={`url(#${uid}-facet-lit)`} stroke={spec} strokeWidth="0.6" />
-            {/* Right shaded sloped wall */}
-            <polygon points="100,39 110,90 99,82 92,48" fill={shadow} stroke={deep} strokeWidth="0.6" />
-            {/* Bottom deep shaded bevel */}
-            <polygon points="18,90 29,82 99,82 110,90" fill={deep} />
+            {/* Brushed mirror top gold plateau */}
+            <polygon points="36,48 92,48 100,83 28,83" fill={`url(#${uid}-bevel)`} stroke="#fff9d6" strokeWidth="1.3" />
+            <polygon points="41,53 87,53 93,78 35,78" fill="none" stroke={deep} strokeWidth="1.6" strokeOpacity="0.72" />
+            <polygon points="42,54 88,54 94,79 36,79" fill="none" stroke="#ffffff" strokeWidth="1" strokeOpacity="0.85" />
 
-            {/* Flat brushed-gold top plateau of the ingot */}
-            <polygon points="36,48 92,48 99,82 29,82" fill={`url(#${uid}-bevel)`} stroke="#fff3be" strokeWidth="0.9" />
-            {/* Recessed inner hallmark stamp frame */}
-            <polygon points="41,53 87,53 92,77 36,77" fill="none" stroke={deep} strokeWidth="1.2" strokeOpacity="0.65" />
-            <polygon points="42,54 88,54 93,78 37,78" fill="none" stroke="#fff9de" strokeWidth="0.8" strokeOpacity="0.7" />
-
-            {/* Embossed 24K Hallmark */}
             <text
               x="64"
               y="69"
               fill={deep}
-              fontSize="16"
+              fontSize="17"
               fontFamily="Cinzel, serif"
               textAnchor="middle"
-              fontWeight="800"
-              transform="translate(0.6 0.9)"
+              fontWeight="900"
+              transform="translate(0.9 1.3)"
             >
               24K
             </text>
             <text
               x="64"
               y="69"
-              fill="#fff7d6"
-              fontSize="16"
+              fill="#fffbe6"
+              fontSize="17"
               fontFamily="Cinzel, serif"
               textAnchor="middle"
-              fontWeight="800"
+              fontWeight="900"
             >
               24K
             </text>
             <text
               x="64"
-              y="76"
+              y="76.5"
               fill={deep}
-              fontSize="5.8"
+              fontSize="6"
               fontFamily="JetBrains Mono, monospace"
               textAnchor="middle"
-              fontWeight="700"
+              fontWeight="800"
               letterSpacing="1.4"
             >
               999.9 FINE
@@ -586,275 +599,300 @@ export const PackEmblem3D: React.FC<PackEmblem3DProps> = ({
           </g>
         );
 
-      /* 12. 3D FRACTURED ISOMETRIC 404 GLITCH CONTAINMENT CUBE */
+      /* 12. 3D FRACTURED ISOMETRIC 404 CONTAINMENT CUBE */
       case 'glitch':
         return (
           <g>
-            {/* Chromatic RGB offset floating hologram ghost layers */}
-            <polygon points="64,18 102,40 102,84 64,106 26,84 26,40" fill="none" stroke="#ff3d7f" strokeWidth="1.8" strokeOpacity="0.75" transform="translate(-4 -2)" />
-            <polygon points="64,18 102,40 102,84 64,106 26,84 26,40" fill="none" stroke="#5df5d8" strokeWidth="1.8" strokeOpacity="0.75" transform="translate(4 2)" />
+            {/* Separated chromatic RGB holographic shells */}
+            <polygon points="64,17 103,39 103,85 64,107 25,85 25,39" fill="none" stroke="#ff387d" strokeWidth="2.4" strokeOpacity="0.85" transform="translate(-5 -3)" />
+            <polygon points="64,17 103,39 103,85 64,107 25,85 25,39" fill="none" stroke="#5df5d8" strokeWidth="2.4" strokeOpacity="0.85" transform="translate(5 3)" />
 
-            {/* 3D Isometric Containment Cube Faces */}
-            <polygon points="64,20 100,40 64,60 28,40" fill="#2c234d" stroke="#5df5d8" strokeWidth="1.2" />
-            <polygon points="28,40 64,60 64,102 28,82" fill="#18122e" stroke="#ff4f8b" strokeWidth="1" />
-            <polygon points="100,40 64,60 64,102 100,82" fill="#0e0a1c" stroke="#5df5d8" strokeWidth="1" />
+            {/* High-contrast 3D isometric cube */}
+            <polygon points="64,19 101,40 64,61 27,40" fill="#3a2c6b" stroke="#5df5d8" strokeWidth="1.6" />
+            <polygon points="27,40 64,61 64,104 27,83" fill="#1d1438" stroke="#ff4f8b" strokeWidth="1.4" />
+            <polygon points="101,40 64,61 64,104 101,83" fill="#0d081d" stroke="#5df5d8" strokeWidth="1.4" />
 
-            {/* Glowing holographic fracture pulse bursting across cube */}
+            {/* Electric fracture pulse */}
             <path
-              d="M 24 62 L 45 62 L 53 41 L 64 84 L 74 52 L 83 68 L 104 68"
+              d="M 22 62 L 45 62 L 53 39 L 64 86 L 75 51 L 84 68 L 106 68"
               fill="none"
               stroke="#ff4f8b"
-              strokeWidth="4"
-              strokeOpacity="0.45"
-              transform="translate(-1.5 1)"
+              strokeWidth="4.8"
+              strokeOpacity="0.55"
+              transform="translate(-1.5 1.2)"
             />
             <path
-              d="M 24 62 L 45 62 L 53 41 L 64 84 L 74 52 L 83 68 L 104 68"
+              d="M 22 62 L 45 62 L 53 39 L 64 86 L 75 51 L 84 68 L 106 68"
               fill="none"
-              stroke="#5df5d8"
-              strokeWidth="2.2"
+              stroke="#7ffce8"
+              strokeWidth="2.6"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            <rect x="40" y="84" width="48" height="14" rx="2" fill="#0a0814" stroke="#ff4f8b" strokeWidth="1" />
+            <rect x="38" y="84" width="52" height="15" rx="2.5" fill="#080612" stroke="#ff4f8b" strokeWidth="1.3" />
             <text
               x="64"
-              y="94"
-              fill="#5df5d8"
-              fontSize="9.5"
+              y="95"
+              fill="#7ffce8"
+              fontSize="10"
               fontFamily="JetBrains Mono, monospace"
               textAnchor="middle"
-              fontWeight="700"
+              fontWeight="800"
             >
               404 // EX
             </text>
           </g>
         );
 
-      /* 13. 3D ENIGMATIC VAULT MONOLITH MYSTERY LOCK */
+      /* 13. 3D OBSIDIAN VAULT LOCK MYSTERY CUBE */
       case 'mystery':
         return (
           <g>
-            {/* Outer orbiting vault cipher rings */}
-            <circle cx="64" cy="64" r="49" fill="none" stroke={mid} strokeWidth="1.8" strokeDasharray="6 4" strokeOpacity="0.65" />
-            <circle cx="64" cy="64" r="42" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="2.8" />
+            <circle cx="64" cy="64" r="50" fill="none" stroke={mid} strokeWidth="2" strokeDasharray="6 4" strokeOpacity="0.72" />
+            <circle cx="64" cy="64" r="43" fill={`url(#${uid}-plate)`} stroke={`url(#${uid}-bevel)`} strokeWidth="3.8" />
 
-            {/* 4 Sculpted Metallic Vault Clamps */}
             {[0, 90, 180, 270].map((rot) => (
               <g key={rot} transform={`rotate(${rot} 64 64)`}>
-                <polygon points="58,15 70,15 67,25 61,25" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="0.8" />
+                <polygon points="57,13 71,13 68,25 60,25" fill={`url(#${uid}-bevel)`} stroke={deep} strokeWidth="1" />
               </g>
             ))}
 
-            {/* Deep recessed mystery keyhole disc */}
-            <circle cx="64" cy="64" r="30" fill="#0b0c15" stroke={spec} strokeWidth="1.2" strokeOpacity="0.7" />
-            <circle cx="64" cy="64" r="24" fill={`url(#${uid}-gem)`} fillOpacity="0.28" />
+            <circle cx="64" cy="64" r="30" fill="#090a12" stroke="#ffffff" strokeWidth="1.4" strokeOpacity="0.75" />
+            <circle cx="64" cy="64" r="24" fill={`url(#${uid}-gem)`} fillOpacity="0.34" />
 
-            {/* Floating 3D Embossed "?" */}
             <text
               x="64"
-              y="78"
-              fill="rgba(0,0,0,0.8)"
-              fontSize="40"
+              y="79"
+              fill="rgba(0,0,0,0.9)"
+              fontSize="44"
               fontFamily="Cinzel, serif"
               textAnchor="middle"
-              fontWeight="800"
-              transform="translate(2 3)"
+              fontWeight="900"
+              transform="translate(2.5 3.5)"
             >
               ?
             </text>
             <text
               x="64"
-              y="78"
+              y="79"
               fill={`url(#${uid}-bevel)`}
-              fontSize="40"
+              fontSize="44"
               fontFamily="Cinzel, serif"
               textAnchor="middle"
-              fontWeight="800"
+              fontWeight="900"
               stroke="#ffffff"
-              strokeWidth="0.5"
+              strokeWidth="0.9"
             >
               ?
             </text>
           </g>
         );
 
-      /* 14. 3D RELATIVISTIC GARGANTUA BLACK HOLE SINGULARITY */
+      /* 14. 3D RELATIVISTIC GARGANTUA BLACK HOLE */
       case 'singularity':
       default:
         return (
           <g>
-            {/* Gravitational lensing outer halo */}
-            <circle cx="64" cy="64" r="48" fill="none" stroke={mid} strokeWidth="1.2" strokeDasharray="3 5" strokeOpacity="0.55" />
+            <circle cx="64" cy="64" r="50" fill="none" stroke={mid} strokeWidth="1.4" strokeDasharray="3 5" strokeOpacity="0.62" />
 
-            {/* Upper gravitationally-lensed accretion arch curving OVER the event horizon */}
-            <path
-              d="M 35 62 A 29 29 0 0 1 93 62"
-              fill="none"
-              stroke={`url(#${uid}-singularity-arc)`}
-              strokeWidth="6.5"
-              strokeLinecap="round"
-            />
-            {/* Back tilted accretion ring (behind horizon) */}
-            <path
-              d="M 12 72 A 54 16 -16 0 1 116 56"
-              fill="none"
-              stroke={accentColor}
-              strokeWidth="5"
-              strokeOpacity="0.58"
-            />
+            {/* Upper gravitationally-lensed accretion halo */}
+            <path d="M 33 62 A 31 31 0 0 1 95 62" fill="none" stroke={`url(#${uid}-singularity-arc)`} strokeWidth="7.5" strokeLinecap="round" />
+            {/* Back tilted accretion disk */}
+            <path d="M 10 73 A 56 17 -16 0 1 118 55" fill="none" stroke={accentColor} strokeWidth="6" strokeOpacity="0.68" />
 
-            {/* Pitch-black spherical Event Horizon with blinding white-cyan photon ring */}
-            <circle cx="64" cy="64" r="21" fill="#040308" stroke="#ffffff" strokeWidth="2.2" />
-            <circle cx="64" cy="64" r="23.5" fill="none" stroke="#7ffce8" strokeWidth="1.4" strokeOpacity="0.85" />
-            <circle cx="64" cy="64" r="19.5" fill="#020106" />
+            {/* Pitch-black spherical Event Horizon with blinding photon ring */}
+            <circle cx="64" cy="64" r="22.5" fill="#030208" stroke="#ffffff" strokeWidth="2.8" />
+            <circle cx="64" cy="64" r="25.5" fill="none" stroke="#7ffce8" strokeWidth="1.8" strokeOpacity="0.92" />
+            <circle cx="64" cy="64" r="20.5" fill="#020106" />
 
-            {/* Blazing foreground relativistic accretion disk crossing IN FRONT of event horizon! */}
-            <path
-              d="M 116 56 A 54 16 -16 0 1 12 72"
-              fill="none"
-              stroke={`url(#${uid}-singularity-arc)`}
-              strokeWidth="7.5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M 113 57 A 54 16 -16 0 1 15 71"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="2"
-              strokeOpacity="0.92"
-              strokeLinecap="round"
-            />
+            {/* Blazing foreground relativistic accretion disk */}
+            <path d="M 118 55 A 56 17 -16 0 1 10 73" fill="none" stroke={`url(#${uid}-singularity-arc)`} strokeWidth="9" strokeLinecap="round" />
+            <path d="M 115 56 A 56 17 -16 0 1 13 72" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" />
 
-            {/* Orbiting Hawking starlight sparks */}
-            <circle cx="24" cy="40" r="2.2" fill="#7ffce8" />
-            <circle cx="104" cy="84" r="2.5" fill="#ffd970" />
-            <circle cx="98" cy="34" r="1.8" fill="#ffffff" />
+            <circle cx="22" cy="38" r="2.8" fill="#7ffce8" />
+            <circle cx="106" cy="86" r="3" fill="#ffd970" />
+            <circle cx="99" cy="32" r="2.2" fill="#ffffff" />
           </g>
         );
     }
   };
+
+  // True 3D Z-extrusion layers: thicker, bolder, and physically spaced in Z!
+  const extrusionSlices = compact
+    ? [
+        { z: 6, dx: 2.8, dy: 4.5, color: deep },
+        { z: 11, dx: 1.9, dy: 3.0, color: shadow },
+        { z: 16, dx: 0.9, dy: 1.5, color: mid },
+      ]
+    : [
+        { z: 12, dx: 4.5, dy: 7.2, color: deep },
+        { z: 20, dx: 3.1, dy: 5.0, color: shadow },
+        { z: 28, dx: 1.8, dy: 2.9, color: mid },
+        { z: 36, dx: 0.7, dy: 1.2, color: bright },
+      ];
+
+  const heroZ = compact ? 22 : 44;
+  const glintZ = compact ? 28 : 56;
 
   return (
     <div
       className={`relative ${sizeClass} flex items-center justify-center`}
       style={{ transformStyle: 'preserve-3d' }}
     >
-      {/* Dynamic soft ambient halo behind sculpted emblem */}
+      {/* LAYER 0 (Z=2px): Deep Displaced Cast Shadow Projected Directly onto the Pack Foil! */}
+      <svg
+        viewBox="0 0 128 128"
+        aria-hidden="true"
+        className={`absolute inset-0 ${sizeClass} overflow-visible pointer-events-none`}
+        style={{
+          transform: `translate3d(${shadowX}px, ${shadowY}px, 2px) scale(1.03)`,
+          filter: compact ? 'blur(4.5px)' : 'blur(8px)',
+          opacity: isLightPack ? 0.44 : 0.72,
+          transition: 'transform 110ms ease-out',
+        }}
+      >
+        {renderExtrusionSilhouette('#0c0804')}
+      </svg>
+
+      {/* Ambient colored rim-light aura right behind the floating 3D sculpture */}
       {!locked && (
         <div
-          className={`absolute inset-2 rounded-full blur-2xl pointer-events-none ${
-            isLightPack ? 'opacity-28' : 'opacity-42'
+          className={`absolute inset-1 rounded-full blur-2xl pointer-events-none ${
+            isLightPack ? 'opacity-35' : 'opacity-52'
           }`}
           style={{
-            background: `radial-gradient(circle, ${accentColor} 0%, ${foilHighlight}44 55%, transparent 75%)`,
-            transform: `translate3d(${shShiftX}px, ${shShiftY}px, 0px)`,
+            transform: `translate3d(${-tiltRy * 0.25}px, ${tiltRx * 0.25}px, 4px)`,
+            background: `radial-gradient(circle, ${accentColor} 0%, ${foilHighlight}55 52%, transparent 75%)`,
           }}
         />
       )}
 
-      {/* Raised 3D Sculpted SVG Emblem with live tilt parallax */}
+      {/* LAYERS 1..N: Physical Stacked 3D Z-Extrusion Side Walls! */}
+      {extrusionSlices.map((slice, idx) => (
+        <svg
+          key={idx}
+          viewBox="0 0 128 128"
+          aria-hidden="true"
+          className={`absolute inset-0 ${sizeClass} overflow-visible pointer-events-none`}
+          style={{
+            transform: `translate3d(${slice.dx}px, ${slice.dy}px, ${slice.z}px)`,
+          }}
+        >
+          {renderExtrusionSilhouette(slice.color, idx === 0 ? deep : undefined)}
+        </svg>
+      ))}
+
+      {/* HERO LAYER (Z=22px sm / 44px md): Razor-Sharp Sculpted 3D Front Relief! */}
       <svg
         viewBox="0 0 128 128"
         className={`relative z-10 ${sizeClass} overflow-visible`}
         style={{
-          transform: `translate3d(${fgShiftX}px, ${fgShiftY}px, 16px)`,
+          transform: `translate3d(0px, 0px, ${heroZ}px)`,
           filter: isLightPack
-            ? `drop-shadow(${2 + shShiftX * 0.4}px ${5 + shShiftY * 0.4}px 6px rgba(42, 28, 12, 0.28))`
-            : `drop-shadow(${2 + shShiftX * 0.4}px ${7 + shShiftY * 0.4}px 10px rgba(0, 0, 0, 0.72))`,
-          transition: 'transform 120ms ease-out, filter 120ms ease-out',
+            ? 'drop-shadow(0 3px 4px rgba(36, 22, 8, 0.25))'
+            : 'drop-shadow(0 4px 8px rgba(0, 0, 0, 0.5))',
         }}
       >
         <defs>
-          {/* Main directional metallic bevel gradient (top-left bright -> mid -> bottom-right deep) */}
-          <linearGradient id={`${uid}-bevel`} x1="12%" y1="8%" x2="88%" y2="92%">
+          <linearGradient id={`${uid}-bevel`} x1="10%" y1="6%" x2="90%" y2="94%">
             <stop offset="0%" stopColor={spec} />
-            <stop offset="32%" stopColor={light} />
-            <stop offset="62%" stopColor={mid} />
+            <stop offset="28%" stopColor={bright} />
+            <stop offset="60%" stopColor={mid} />
             <stop offset="100%" stopColor={shadow} />
           </linearGradient>
 
           <linearGradient id={`${uid}-facet-lit`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor={spec} />
-            <stop offset="55%" stopColor={light} />
+            <stop offset="48%" stopColor={bright} />
             <stop offset="100%" stopColor={mid} />
           </linearGradient>
 
           <linearGradient id={`${uid}-facet-mid`} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={light} />
+            <stop offset="0%" stopColor={bright} />
             <stop offset="100%" stopColor={shadow} />
           </linearGradient>
 
           <linearGradient id={`${uid}-facet-dark`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor={mid} />
-            <stop offset="55%" stopColor={shadow} />
+            <stop offset="52%" stopColor={shadow} />
             <stop offset="100%" stopColor={deep} />
           </linearGradient>
 
-          {/* Recessed medallion base plate */}
-          <radialGradient id={`${uid}-plate`} cx="32%" cy="28%" r="74%">
+          <radialGradient id={`${uid}-plate`} cx="30%" cy="26%" r="74%">
             <stop offset="0%" stopColor={plateLight} />
-            <stop offset="68%" stopColor={foilPrimary} />
+            <stop offset="64%" stopColor={foilPrimary} />
             <stop offset="100%" stopColor={plateDark} />
           </radialGradient>
 
-          {/* Domed cabochon gemstone gradient */}
-          <radialGradient id={`${uid}-gem`} cx="32%" cy="28%" r="72%">
+          <radialGradient id={`${uid}-gem`} cx="30%" cy="26%" r="72%">
             <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="28%" stopColor={accLight} />
-            <stop offset="68%" stopColor={accentColor} />
+            <stop offset="26%" stopColor={accBright} />
+            <stop offset="66%" stopColor={accentColor} />
             <stop offset="100%" stopColor={accDeep} />
           </radialGradient>
 
-          {/* Glossy molded wax seal gradient */}
-          <radialGradient id={`${uid}-wax`} cx="32%" cy="26%" r="76%">
-            <stop offset="0%" stopColor={accLight} />
-            <stop offset="45%" stopColor={accentColor} />
-            <stop offset="82%" stopColor={accShadow} />
+          <radialGradient id={`${uid}-wax`} cx="30%" cy="24%" r="78%">
+            <stop offset="0%" stopColor={accBright} />
+            <stop offset="42%" stopColor={accentColor} />
+            <stop offset="80%" stopColor={accShadow} />
             <stop offset="100%" stopColor={accDeep} />
           </radialGradient>
 
-          <radialGradient id={`${uid}-wax-inner`} cx="68%" cy="72%" r="72%">
+          <radialGradient id={`${uid}-wax-inner`} cx="70%" cy="74%" r="72%">
             <stop offset="0%" stopColor={accentColor} />
-            <stop offset="65%" stopColor={accShadow} />
+            <stop offset="60%" stopColor={accShadow} />
             <stop offset="100%" stopColor={accDeep} />
           </radialGradient>
 
-          {/* Carved monolithic slab gradient */}
-          <linearGradient id={`${uid}-slab`} x1="15%" y1="8%" x2="85%" y2="95%">
-            <stop offset="0%" stopColor={light} />
+          <linearGradient id={`${uid}-slab`} x1="12%" y1="6%" x2="88%" y2="96%">
+            <stop offset="0%" stopColor={bright} />
             <stop offset="44%" stopColor={mid} />
             <stop offset="100%" stopColor={shadow} />
           </linearGradient>
 
-          {/* Translucent optical glass prism gradient */}
-          <linearGradient id={`${uid}-glass`} x1="18%" y1="12%" x2="86%" y2="92%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.82" />
-            <stop offset="35%" stopColor={spec} stopOpacity="0.62" />
-            <stop offset="72%" stopColor={accLight} stopOpacity="0.45" />
-            <stop offset="100%" stopColor={mid} stopOpacity="0.72" />
+          <linearGradient id={`${uid}-glass`} x1="16%" y1="10%" x2="86%" y2="92%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.9" />
+            <stop offset="35%" stopColor={bright} stopOpacity="0.68" />
+            <stop offset="72%" stopColor={accBright} stopOpacity="0.48" />
+            <stop offset="100%" stopColor={mid} stopOpacity="0.78" />
           </linearGradient>
 
-          {/* Shaded celestial sphere gradient */}
-          <radialGradient id={`${uid}-sphere`} cx="30%" cy="26%" r="72%">
-            <stop offset="0%" stopColor={spec} />
-            <stop offset="32%" stopColor={accLight} />
-            <stop offset="66%" stopColor={shadow} />
-            <stop offset="100%" stopColor="#091024" />
+          <radialGradient id={`${uid}-sphere`} cx="28%" cy="24%" r="72%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="30%" stopColor={accBright} />
+            <stop offset="65%" stopColor={shadow} />
+            <stop offset="100%" stopColor="#070d1f" />
           </radialGradient>
 
-          {/* Relativistic rainbow accretion arc gradient */}
           <linearGradient id={`${uid}-singularity-arc`} x1="0%" y1="50%" x2="100%" y2="50%">
             <stop offset="0%" stopColor="#7ffce8" />
             <stop offset="28%" stopColor="#a78bfa" />
-            <stop offset="52%" stopColor="#fff3b0" />
+            <stop offset="52%" stopColor="#fff6bd" />
             <stop offset="78%" stopColor="#ff6b9d" />
             <stop offset="100%" stopColor="#7ffce8" />
           </linearGradient>
         </defs>
 
-        {renderSculptedBody()}
+        {renderHeroSculptedFace()}
       </svg>
+
+      {/* FLOATING APEX SPECULAR GLINT (Z=28px sm / 56px md — hovers visibly in front of emblem!) */}
+      {!locked && (
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            transform: `translate3d(${tiltRy * 0.4}px, ${-tiltRx * 0.4}px, ${glintZ}px)`,
+          }}
+        >
+          <div
+            className="absolute top-[18%] left-[20%] w-[26%] h-[14%] rounded-full blur-[5px]"
+            style={{
+              background: 'radial-gradient(ellipse, rgba(255,255,255,0.68), transparent 72%)',
+              transform: 'rotate(-28deg)',
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 };

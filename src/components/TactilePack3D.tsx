@@ -98,9 +98,7 @@ interface TactilePack3DProps {
   reducedMotion?: boolean;
   leakRarity?: Rarity;
   leakEvent?: SpecialEventType | null;
-  /** Increment to cleanly reseal an opened pack (great for tear testing) */
   resetKey?: number;
-  /** Optional programmatic demo rip trigger (left-to-right or right-to-left) */
   demoRipCommand?: { id: number; direction: TearDirection } | null;
   onTearStateChange?: (state: TearStatusSnapshot) => void;
   onTearComplete?: (direction: TearDirection) => void;
@@ -148,19 +146,24 @@ function shadeHex(hex: string, factor: number): string {
   return `rgb(${nr}, ${ng}, ${nb})`;
 }
 
-/** 4-point twinkling diamond star SVG for holographic & gilded booster packs */
+/** 4-point twinkling diamond star SVG floating in true 3D front space */
 const TwinkleStar: React.FC<{
   className?: string;
   color?: string;
   size?: number;
   delay?: string;
-}> = ({ className = '', color = '#fffbe6', size = 14, delay = '0s' }) => (
+  z?: number;
+}> = ({ className = '', color = '#fffbe6', size = 14, delay = '0s', z = 0 }) => (
   <svg
     viewBox="0 0 24 24"
     width={size}
     height={size}
     className={`pack-star-glint pointer-events-none ${className}`}
-    style={{ animationDelay: delay }}
+    style={{
+      animationDelay: delay,
+      transform: z ? `translateZ(${z}px)` : undefined,
+      filter: `drop-shadow(0 0 6px ${color})`,
+    }}
   >
     <path
       d="M12 0 L14.4 9.6 L24 12 L14.4 14.4 L12 24 L9.6 14.4 L0 12 L9.6 9.6 Z"
@@ -170,10 +173,12 @@ const TwinkleStar: React.FC<{
 );
 
 /**
- * Tactile 3D Collectible Booster Pack with:
- * - Sculpted high-relief 3D beveled emblems & live tilt parallax (`PackEmblem3D`)
- * - 5-tier card-grade automatic + tilt-reactive foil shimmers & starlight sparkles
- * - TRUE Bidirectional Progressive Foil Tearing (left-to-right OR right-to-left, keeping untouched side 100% sealed!)
+ * Tactile 3D Collectible Booster Pack with TRUE preserve-3d Architecture:
+ * - Unclipped multi-plane Z-depth (pack pouch Z=0 -> embossed frame Z=14 -> extruded emblem Z=12..56 -> floating stars Z=54!)
+ * - Real 3D side-thickness box/pouch walls visible on tilt!
+ * - Dramatic auto-orbit 3D showcase sway in Inspector Modal + ±26° live hover parallax
+ * - 5-tier card-grade automatic + tilt-reactive holographic shimmers
+ * - TRUE Bidirectional Progressive Foil Tearing (left-to-right OR right-to-left)
  */
 export const TactilePack3D: React.FC<TactilePack3DProps> = ({
   pack,
@@ -193,8 +198,11 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
   const stripRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
 
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-  const [pointerOptical, setPointerOptical] = useState({ px: 50, py: 42, hyp: 0.28 });
+  // Subtle poised gallery angle even at rest in miniature thumbnails so 3D extrusion walls pop immediately!
+  const restingTilt = size === 'sm' ? { rx: 3.5, ry: -7.5 } : { rx: 0, ry: 0 };
+  const [isHovered, setIsHovered] = useState(false);
+  const [tilt, setTilt] = useState(restingTilt);
+  const [pointerOptical, setPointerOptical] = useState({ px: 42, py: 38, hyp: 0.36 });
   const [tearProgress, setTearProgress] = useState(0);
   const [tearDir, setTearDir] = useState<TearDirection | null>(null);
   const [isTearing, setIsTearing] = useState(false);
@@ -339,7 +347,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
-      // ignore synthetic events
+      // ignore
     }
   };
 
@@ -407,30 +415,35 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     const nx = relX - 0.5;
     const ny = relY - 0.5;
     const hyp = Math.min(1, Math.hypot(nx * 2, ny * 2));
-    setTilt({ rx: -ny * 16, ry: nx * 20 });
+    setIsHovered(true);
+    // Bold tactile tilt range so 3D extrusion thickness & box walls show off vividly!
+    setTilt({ rx: -ny * 24, ry: nx * 30 });
     setPointerOptical({ px: relX * 100, py: relY * 100, hyp });
   };
 
   const handlePackMouseLeave = () => {
-    setTilt({ rx: 0, ry: 0 });
-    setPointerOptical({ px: 50, py: 42, hyp: 0.28 });
+    setIsHovered(false);
+    setTilt(restingTilt);
+    setPointerOptical({ px: 42, py: 38, hyp: 0.36 });
   };
 
   const v = pack.visual;
-  const isRigidBox = v.material === 'velvet-box' || v.material === 'singularity-void';
+  const isRigidBox = v.material === 'velvet-box' || v.material === 'singularity-void' || v.material === 'brushed-gold';
   const isCompactSize = size === 'sm';
   const isLightPack = !locked && isLightHex(v.foilPrimary);
   const shimmerMeta = getPackShimmerMeta(pack);
   const shimmerArchetype = locked ? 'tactile-matte' : shimmerMeta.archetype;
 
-  // Staggered phase delay per pack so gallery shimmers ripple organically rather than in lockstep
   const sweepDelay = `${((pack.catalogOrder * 0.65) % 4.5).toFixed(2)}s`;
+
+  // Physical 3D wall thickness (px)
+  const wallDepthPx = isCompactSize ? (isRigidBox ? 11 : 7) : isRigidBox ? 20 : 12;
 
   const titleInk = locked ? '#7a7265' : isLightPack ? '#1d1711' : '#fbf5e9';
   const subtitleInk = locked ? '#6e6659' : isLightPack ? '#4f3f2c' : `${v.foilHighlight}dc`;
   const taglineInk = locked ? '#7d7569' : isLightPack ? '#3d3327' : 'rgba(235, 226, 210, 0.88)';
-  const badgeBg = isLightPack ? 'rgba(255, 252, 244, 0.74)' : 'rgba(8, 10, 14, 0.54)';
-  const badgeBorder = isLightPack ? `${v.foilHighlight}55` : 'rgba(255, 255, 255, 0.16)';
+  const badgeBg = isLightPack ? 'rgba(255, 252, 244, 0.78)' : 'rgba(8, 10, 14, 0.58)';
+  const badgeBorder = isLightPack ? `${v.foilHighlight}55` : 'rgba(255, 255, 255, 0.18)';
   const badgeTextColor = isLightPack ? '#2b2217' : '#f0e7d8';
   const emblemStroke = locked ? '#70685c' : v.foilHighlight;
 
@@ -445,20 +458,20 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     if (locked) return null;
     switch (v.material) {
       case 'prismatic-holo':
-        return <div className="absolute inset-0 pack-mat-prismatic pointer-events-none z-20" />;
+        return <div className="absolute inset-0 pack-mat-prismatic pointer-events-none z-10" />;
       case 'brushed-gold':
-        return <div className="absolute inset-0 pack-mat-brushed-gold pointer-events-none z-20" />;
+        return <div className="absolute inset-0 pack-mat-brushed-gold pointer-events-none z-10" />;
       case 'singularity-void':
-        return <div className="absolute inset-0 pack-mat-singularity pointer-events-none z-20" />;
+        return <div className="absolute inset-0 pack-mat-singularity pointer-events-none z-10" />;
       case 'kraft-vellum':
-        return <div className="absolute inset-0 pack-mat-vellum pointer-events-none z-20" />;
+        return <div className="absolute inset-0 pack-mat-vellum pointer-events-none z-10" />;
       case 'marble-stone':
-        return <div className="absolute inset-0 pack-mat-marble pointer-events-none z-20" />;
+        return <div className="absolute inset-0 pack-mat-marble pointer-events-none z-10" />;
       case 'static-bag-404':
         return (
           <>
-            <div className="absolute top-0 inset-x-0 h-2.5 pack-mat-hazard-404 pointer-events-none z-20 opacity-90" />
-            <div className="absolute bottom-0 inset-x-0 h-2.5 pack-mat-hazard-404 pointer-events-none z-20 opacity-90" />
+            <div className="absolute top-0 inset-x-0 h-2.5 pack-mat-hazard-404 pointer-events-none z-10 opacity-90" />
+            <div className="absolute bottom-0 inset-x-0 h-2.5 pack-mat-hazard-404 pointer-events-none z-10 opacity-90" />
           </>
         );
       default:
@@ -466,19 +479,16 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     }
   };
 
-  /** Card-grade automatic + tilt-reactive holographic shimmer & twinkling starlight layers */
-  const renderShimmerLayers = () => {
+  /** Surface-clipped shimmer diffraction & sweep beams (lives inside overflow-hidden surface plane at Z=0) */
+  const renderSurfaceShimmerLayers = () => {
     if (locked || shimmerArchetype === 'tactile-matte') return null;
-
-    const starSm = isCompactSize ? 9 : 14;
-    const starMd = isCompactSize ? 12 : 18;
 
     switch (shimmerArchetype) {
       case 'prism-holo':
         return (
           <>
             <div
-              className={`absolute inset-0 pointer-events-none z-20 ${
+              className={`absolute inset-0 pointer-events-none z-10 ${
                 isLightPack ? 'pack-shimmer-prism-grating-light' : 'pack-shimmer-prism-grating'
               }`}
             />
@@ -486,40 +496,27 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               <div
                 className={`${
                   isLightPack ? 'pack-shimmer-prism-beam-light' : 'pack-shimmer-prism-beam'
-                } pointer-events-none z-20`}
+                } pointer-events-none z-10`}
                 style={{ animationDelay: sweepDelay }}
               />
             )}
-            <div className="absolute inset-0 pack-sparkle-dust pointer-events-none z-20" />
-            {!reducedMotion && (
-              <>
-                <TwinkleStar className="absolute top-[22%] left-[15%] z-20" color="#ffffff" size={starMd} delay={sweepDelay} />
-                <TwinkleStar className="absolute top-[30%] right-[14%] z-20" color={isLightPack ? '#0e8fb8' : '#9ef4ff'} size={starSm} delay="1.2s" />
-                <TwinkleStar className="absolute bottom-[28%] left-[18%] z-20" color={isLightPack ? '#8450d6' : '#e8c2ff'} size={starSm} delay="2.1s" />
-                <TwinkleStar className="absolute bottom-[24%] right-[18%] z-20" color={isLightPack ? '#d48d1c' : '#fff4c4'} size={starMd} delay="0.6s" />
-              </>
-            )}
+            <div className="absolute inset-0 pack-sparkle-dust pointer-events-none z-10" />
+            {!isLightPack && <div className="absolute inset-0 pack-specular-edge-glint pointer-events-none z-10" />}
           </>
         );
 
       case 'bullion-gold':
         return (
           <>
-            <div className="absolute inset-0 pack-shimmer-gold-glaze pointer-events-none z-20" />
+            <div className="absolute inset-0 pack-shimmer-gold-glaze pointer-events-none z-10" />
             {!reducedMotion && (
               <div
-                className="pack-shimmer-gold-beam pointer-events-none z-20"
+                className="pack-shimmer-gold-beam pointer-events-none z-10"
                 style={{ animationDelay: sweepDelay }}
               />
             )}
-            <div className="absolute inset-0 pack-sparkle-dust pointer-events-none z-20 opacity-85" />
-            {!reducedMotion && (
-              <>
-                <TwinkleStar className="absolute top-[20%] right-[16%] z-20" color="#fffbe0" size={starMd} delay={sweepDelay} />
-                <TwinkleStar className="absolute top-[42%] left-[13%] z-20" color="#ffe082" size={starSm} delay="1.5s" />
-                <TwinkleStar className="absolute bottom-[26%] right-[15%] z-20" color="#fff9d6" size={starSm} delay="2.4s" />
-              </>
-            )}
+            <div className="absolute inset-0 pack-sparkle-dust pointer-events-none z-10 opacity-90" />
+            <div className="absolute inset-0 pack-specular-edge-glint pointer-events-none z-10 opacity-70" />
           </>
         );
 
@@ -528,34 +525,23 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
           <>
             {!reducedMotion && (
               <div
-                className="pack-shimmer-starlight-beam pointer-events-none z-20"
+                className="pack-shimmer-starlight-beam pointer-events-none z-10"
                 style={{ animationDelay: sweepDelay }}
               />
             )}
-            {!reducedMotion && (
-              <>
-                <TwinkleStar className="absolute top-[24%] right-[16%] z-20" color="#eef8ff" size={starSm} delay={sweepDelay} />
-                <TwinkleStar className="absolute bottom-[30%] left-[15%] z-20" color="#ffe8a8" size={starSm} delay="1.9s" />
-              </>
-            )}
+            <div className="absolute inset-0 pack-specular-edge-glint pointer-events-none z-10 opacity-60" />
           </>
         );
 
       case 'anomaly-glitch':
         return (
           <>
-            <div className="absolute inset-0 pack-shimmer-anomaly-oil pointer-events-none z-20" />
+            <div className="absolute inset-0 pack-shimmer-anomaly-oil pointer-events-none z-10" />
             {!reducedMotion && (
               <div
-                className="pack-shimmer-anomaly-scan pointer-events-none z-20"
+                className="pack-shimmer-anomaly-scan pointer-events-none z-10"
                 style={{ animationDelay: sweepDelay }}
               />
-            )}
-            {!reducedMotion && (
-              <>
-                <TwinkleStar className="absolute top-[24%] left-[16%] z-20" color="#5df5d8" size={starSm} delay={sweepDelay} />
-                <TwinkleStar className="absolute bottom-[27%] right-[15%] z-20" color="#ff6198" size={starMd} delay="1.1s" />
-              </>
             )}
           </>
         );
@@ -563,23 +549,15 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
       case 'singularity-mythic':
         return (
           <>
-            <div className="absolute inset-0 pack-shimmer-singularity-aura pointer-events-none z-20" />
+            <div className="absolute inset-0 pack-shimmer-singularity-aura pointer-events-none z-10" />
             {!reducedMotion && (
               <div
-                className="pack-shimmer-prism-beam pointer-events-none z-20"
+                className="pack-shimmer-prism-beam pointer-events-none z-10"
                 style={{ animationDelay: sweepDelay }}
               />
             )}
-            <div className="absolute inset-0 pack-sparkle-dust pointer-events-none z-20" />
-            {!reducedMotion && (
-              <>
-                <TwinkleStar className="absolute top-[18%] left-[14%] z-20" color="#7ffce8" size={starMd} delay={sweepDelay} />
-                <TwinkleStar className="absolute top-[25%] right-[13%] z-20" color="#ffd86b" size={starMd} delay="0.9s" />
-                <TwinkleStar className="absolute top-[52%] left-[10%] z-20" color="#d4b3ff" size={starSm} delay="1.7s" />
-                <TwinkleStar className="absolute bottom-[26%] right-[15%] z-20" color="#ffffff" size={starMd} delay="2.2s" />
-                <TwinkleStar className="absolute bottom-[22%] left-[22%] z-20" color="#ff85b3" size={starSm} delay="0.4s" />
-              </>
-            )}
+            <div className="absolute inset-0 pack-sparkle-dust pointer-events-none z-10" />
+            <div className="absolute inset-0 pack-specular-edge-glint pointer-events-none z-10" />
           </>
         );
 
@@ -588,7 +566,67 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     }
   };
 
-  // Shared top-strip artwork renderer (used by BOTH the sealed layer and the curling peeled-flap layer!)
+  /** True 3D Floating Diamond Starbursts hovering IN FRONT of the sculpted emblem (Z=30..56px)! */
+  const renderFloating3DStars = () => {
+    if (locked || reducedMotion || shimmerArchetype === 'tactile-matte') return null;
+
+    const starSm = isCompactSize ? 10 : 16;
+    const starMd = isCompactSize ? 14 : 22;
+    const zFloat = isCompactSize ? 30 : 54;
+
+    switch (shimmerArchetype) {
+      case 'prism-holo':
+        return (
+          <>
+            <TwinkleStar className="absolute top-[19%] left-[12%] z-30" color="#ffffff" size={starMd} delay={sweepDelay} z={zFloat} />
+            <TwinkleStar className="absolute top-[28%] right-[11%] z-30" color={isLightPack ? '#0e8fb8' : '#9ef4ff'} size={starSm} delay="1.2s" z={zFloat - 6} />
+            <TwinkleStar className="absolute bottom-[28%] left-[14%] z-30" color={isLightPack ? '#8450d6' : '#e8c2ff'} size={starSm} delay="2.1s" z={zFloat - 4} />
+            <TwinkleStar className="absolute bottom-[23%] right-[14%] z-30" color={isLightPack ? '#d48d1c' : '#fff4c4'} size={starMd} delay="0.6s" z={zFloat} />
+          </>
+        );
+
+      case 'bullion-gold':
+        return (
+          <>
+            <TwinkleStar className="absolute top-[18%] right-[13%] z-30" color="#fffbe0" size={starMd} delay={sweepDelay} z={zFloat} />
+            <TwinkleStar className="absolute top-[40%] left-[10%] z-30" color="#ffe082" size={starSm} delay="1.5s" z={zFloat - 6} />
+            <TwinkleStar className="absolute bottom-[25%] right-[13%] z-30" color="#fff9d6" size={starMd} delay="2.4s" z={zFloat} />
+          </>
+        );
+
+      case 'starlight-foil':
+        return (
+          <>
+            <TwinkleStar className="absolute top-[22%] right-[14%] z-30" color="#eef8ff" size={starSm} delay={sweepDelay} z={zFloat - 6} />
+            <TwinkleStar className="absolute bottom-[28%] left-[13%] z-30" color="#ffe8a8" size={starSm} delay="1.9s" z={zFloat - 6} />
+          </>
+        );
+
+      case 'anomaly-glitch':
+        return (
+          <>
+            <TwinkleStar className="absolute top-[22%] left-[13%] z-30" color="#5df5d8" size={starSm} delay={sweepDelay} z={zFloat} />
+            <TwinkleStar className="absolute bottom-[25%] right-[12%] z-30" color="#ff6198" size={starMd} delay="1.1s" z={zFloat} />
+          </>
+        );
+
+      case 'singularity-mythic':
+        return (
+          <>
+            <TwinkleStar className="absolute top-[16%] left-[11%] z-30" color="#7ffce8" size={starMd} delay={sweepDelay} z={zFloat + 4} />
+            <TwinkleStar className="absolute top-[23%] right-[10%] z-30" color="#ffd86b" size={starMd} delay="0.9s" z={zFloat + 4} />
+            <TwinkleStar className="absolute top-[50%] left-[8%] z-30" color="#d4b3ff" size={starSm} delay="1.7s" z={zFloat} />
+            <TwinkleStar className="absolute bottom-[25%] right-[12%] z-30" color="#ffffff" size={starMd} delay="2.2s" z={zFloat + 4} />
+            <TwinkleStar className="absolute bottom-[21%] left-[19%] z-30" color="#ff85b3" size={starSm} delay="0.4s" z={zFloat} />
+          </>
+        );
+
+      default:
+        return null;
+    }
+  };
+
+  // Shared top-strip artwork renderer
   const renderStripArtwork = (isFlapLayer: boolean) => {
     const crimpHeight = isCompactSize ? 'h-[12px]' : 'h-[22px]';
     const trackHeight = isCompactSize ? 'h-[16px] px-2' : 'h-[32px] px-3';
@@ -769,24 +807,30 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
 
   const bodyGradientEnd = isLightPack
     ? shadeHex(v.foilPrimary, 0.84)
-    : shadeHex(v.foilPrimary, 0.56);
+    : shadeHex(v.foilPrimary, 0.54);
+
+  const wallDark = shadeHex(v.foilPrimary, isLightPack ? 0.62 : 0.38);
+  const wallDeep = shadeHex(v.foilPrimary, isLightPack ? 0.45 : 0.24);
+
+  // Use dramatic automatic 3D orbit sway in Inspector Modal when idle & sealed so 3D extrusion shines immediately!
+  const shouldAutoOrbit = !displayOnly && !isHovered && !isTearing && !tornOff && !reducedMotion;
 
   return (
     <div
       className={`relative flex flex-col items-center select-none ${displayOnly ? 'cursor-pointer' : ''}`}
       onClick={displayOnly ? () => onClickDisplay?.() : undefined}
     >
-      {/* Grounded contact shadow on sunlit museum tabletop */}
+      {/* Realistic grounded contact shadow on sunlit gallery tabletop */}
       <div
-        className={`absolute ${isCompactSize ? '-bottom-3 w-36 h-5 blur-md' : '-bottom-6 w-64 h-8 blur-xl'} rounded-full pointer-events-none transition-all duration-300`}
+        className={`absolute ${isCompactSize ? '-bottom-3.5 w-40 h-5 blur-md' : '-bottom-7 w-72 h-9 blur-xl'} rounded-full pointer-events-none transition-all duration-300`}
         style={{
           background:
             isTearing || tornOff
               ? `radial-gradient(ellipse, ${leakColor}66 0%, rgba(56, 44, 28, 0.24) 55%, transparent 78%)`
               : shimmerArchetype === 'singularity-mythic'
-                ? 'radial-gradient(ellipse, rgba(124, 96, 232, 0.36) 0%, rgba(46, 36, 22, 0.16) 55%, transparent 78%)'
-                : 'radial-gradient(ellipse, rgba(46, 36, 22, 0.34) 0%, rgba(46, 36, 22, 0.1) 55%, transparent 78%)',
-          transform: `scale(${tornOff ? 1.18 : 1})`,
+                ? 'radial-gradient(ellipse, rgba(124, 96, 232, 0.4) 0%, rgba(46, 36, 22, 0.18) 55%, transparent 78%)'
+                : 'radial-gradient(ellipse, rgba(46, 36, 22, 0.38) 0%, rgba(46, 36, 22, 0.12) 55%, transparent 78%)',
+          transform: `translateX(${-tilt.ry * 0.45}px) scale(${tornOff ? 1.18 : 1})`,
         }}
       />
 
@@ -802,14 +846,14 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
         </div>
       )}
 
-      {/* Outer 3D perspective stage (no overflow-hidden so peeled strip curls freely!) */}
+      {/* Tighter 920px perspective amplifies real 3D Z-extrusion pop-out dramatically! */}
       <div
         ref={packRef}
         onMouseMove={handlePackMouseMove}
         onMouseLeave={handlePackMouseLeave}
-        className={`relative ${containerDims} ${!isTearing && !tornOff && !displayOnly ? 'animate-float-idle' : ''}`}
+        className={`relative ${containerDims}`}
         style={{
-          perspective: '1150px',
+          perspective: isCompactSize ? '780px' : '940px',
           ['--pack-ry' as string]: `${tilt.ry}deg`,
           ['--pack-px' as string]: `${pointerOptical.px.toFixed(1)}%`,
           ['--pack-py' as string]: `${pointerOptical.py.toFixed(1)}%`,
@@ -819,10 +863,13 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
         }}
       >
         <div
-          className="relative w-full h-full transition-transform duration-150 ease-out"
+          className={`relative w-full h-full ${shouldAutoOrbit ? 'pack-auto-orbit-3d' : ''}`}
           style={{
-            transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${tornOff ? 1.03 : 1})`,
+            transform: shouldAutoOrbit
+              ? undefined
+              : `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(${tornOff ? 1.03 : 1})`,
             transformStyle: 'preserve-3d',
+            transition: isTearing ? 'none' : 'transform 160ms ease-out',
           }}
         >
           {/* ================= PEEKING GOLDEN CARD EDGE (After full tear) ================= */}
@@ -831,7 +878,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               className="absolute left-[9%] right-[9%] top-[34px] h-[38px] rounded-t-[10px] z-10 pointer-events-none transition-all duration-500 ease-out overflow-hidden"
               style={{
                 opacity: tornOff ? 1 : 0,
-                transform: tornOff ? 'translateY(-18px)' : 'translateY(22px)',
+                transform: tornOff ? 'translate3d(0, -18px, -2px)' : 'translate3d(0, 22px, -2px)',
                 background:
                   'linear-gradient(118deg, #8b5f18 0%, #f0ca69 24%, #fff6d2 46%, #c68e28 66%, #f8db84 88%, #8b5f18 100%)',
                 boxShadow: tornOff
@@ -855,11 +902,12 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             onPointerMove={handleStripPointerMove}
             onPointerUp={handleStripPointerUp}
             onPointerCancel={handleStripPointerUp}
-            className={`relative z-30 w-full ${stripHeightClass} ${
+            className={`relative z-40 w-full ${stripHeightClass} ${
               displayOnly ? 'cursor-pointer' : tornOff ? 'pointer-events-none' : 'cursor-ew-resize'
             }`}
             style={{
               touchAction: displayOnly ? 'auto' : 'none',
+              transform: 'translateZ(2px)',
             }}
             title={displayOnly ? pack.name : '按住顶部封条，向左或向右滑动撕开卡包'}
           >
@@ -904,7 +952,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               />
             )}
 
-            {/* C. SEALED STRIP LAYER — Untouched side stays 100% FLAT & SEALED */}
+            {/* C. SEALED STRIP LAYER */}
             {!tornOff && (
               <div
                 data-testid="pack-strip-sealed"
@@ -919,7 +967,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               </div>
             )}
 
-            {/* D. PEELED FLAP LAYER — Pulled side curls UPWARD around live hinge */}
+            {/* D. PEELED FLAP LAYER */}
             {isActivelySplit && (
               <div
                 data-testid="pack-strip-peeled"
@@ -928,7 +976,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
                   clipPath: flapClipPath,
                   WebkitClipPath: flapClipPath,
                   transformOrigin: flapTransformOrigin,
-                  transform: flapTransform,
+                  transform: `${flapTransform} translateZ(26px)`,
                   filter: 'drop-shadow(0 8px 10px rgba(24, 18, 10, 0.34))',
                 }}
               >
@@ -951,273 +999,331 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             )}
           </div>
 
-          {/* ================= MAIN PACK BODY ================= */}
+          {/* ================= MAIN PACK BODY (UNCLIPPED preserve-3d SHELL!) ================= */}
           <div
-            className={`relative z-20 w-full ${bodyHeight} overflow-hidden flex flex-col justify-between ${
-              isCompactSize ? 'p-3' : 'p-5'
-            } linen-paper-grain`}
-            style={{
-              background: locked
-                ? 'linear-gradient(158deg, #2a2722 0%, #1b1916 100%)'
-                : `linear-gradient(160deg, ${v.foilSecondary} 0%, ${v.foilPrimary} 58%, ${bodyGradientEnd} 100%)`,
-              boxShadow: locked
-                ? '0 10px 22px rgba(42,32,20,0.28), inset 0 0 0 1px rgba(255,255,255,0.08)'
-                : isRigidBox
-                  ? `0 22px 44px rgba(42, 32, 20, 0.36), inset 0 0 0 2px ${v.foilHighlight}70, inset 0 0 24px ${v.accentColor}26`
-                  : isLightPack
-                    ? `0 18px 34px rgba(56, 42, 24, 0.24), inset 0 0 0 1px rgba(94, 72, 38, 0.3), inset 0 10px 24px rgba(255, 255, 255, 0.48)`
-                    : `0 20px 38px rgba(34, 26, 16, 0.36), inset 0 0 0 1px ${v.foilHighlight}45, inset 0 10px 22px rgba(255, 255, 255, 0.08)`,
-            }}
+            className={`relative z-20 w-full ${bodyHeight}`}
+            style={{ transformStyle: 'preserve-3d' }}
           >
-            {/* Open top lip metallic shadow once torn */}
-            {tornOff && !displayOnly && (
-              <div
-                className="absolute top-0 inset-x-0 h-2.5 z-30 pointer-events-none"
-                style={{
-                  background: `linear-gradient(180deg, rgba(0,0,0,0.5) 0%, ${leakColor}44 55%, transparent 100%)`,
-                }}
-              />
-            )}
-
-            {/* Background engraved guilloché pattern */}
-            {!locked && (
-              <svg
-                className={`absolute inset-0 w-full h-full pointer-events-none ${isLightPack ? 'opacity-[0.17]' : 'opacity-[0.14]'}`}
-                viewBox="0 0 280 380"
-                fill="none"
-                preserveAspectRatio="xMidYMid slice"
-              >
-                {v.pattern === 'blueprint' && (
-                  <g stroke={emblemStroke} strokeWidth="0.75">
-                    {Array.from({ length: 14 }).map((_, i) => (
-                      <line key={`h-${i}`} x1="0" y1={i * 28} x2="280" y2={i * 28} />
-                    ))}
-                    {Array.from({ length: 10 }).map((_, i) => (
-                      <line key={`v-${i}`} x1={i * 28} y1="0" x2={i * 28} y2="380" />
-                    ))}
-                  </g>
-                )}
-                {(v.pattern === 'meridian' || v.pattern === 'singularity-rings') && (
-                  <g stroke={emblemStroke} strokeWidth="0.85">
-                    <circle cx="140" cy="185" r="125" />
-                    <circle cx="140" cy="185" r="95" strokeDasharray="4 4" />
-                    <ellipse cx="140" cy="185" rx="125" ry="44" />
-                    <ellipse cx="140" cy="185" rx="44" ry="125" />
-                  </g>
-                )}
-                {v.pattern === 'orbital' && (
-                  <g stroke={emblemStroke} strokeWidth="0.9">
-                    <ellipse cx="140" cy="185" rx="128" ry="48" transform="rotate(-24 140 185)" />
-                    <ellipse cx="140" cy="185" rx="128" ry="48" transform="rotate(24 140 185)" />
-                    <circle cx="140" cy="185" r="82" strokeDasharray="3 6" />
-                  </g>
-                )}
-                {v.pattern === 'prism-rays' && (
-                  <g stroke={emblemStroke} strokeWidth="0.9">
-                    {[-45, -30, -15, 0, 15, 30, 45].map((ang) => (
-                      <line
-                        key={ang}
-                        x1="140"
-                        y1="185"
-                        x2={140 + Math.cos((ang * Math.PI) / 180) * 180}
-                        y2={185 + Math.sin((ang * Math.PI) / 180) * 180}
-                      />
-                    ))}
-                    <polygon points="140,42 238,240 42,240" />
-                  </g>
-                )}
-                {(v.pattern === 'lattice-east' || v.pattern === 'marble-flute') && (
-                  <g stroke={emblemStroke} strokeWidth="0.85">
-                    {Array.from({ length: 12 }).map((_, i) => (
-                      <line key={`f-${i}`} x1={22 * i + 10} y1="16" x2={22 * i + 10} y2="364" />
-                    ))}
-                    <rect x="20" y="20" width="240" height="340" />
-                  </g>
-                )}
-                {(v.pattern === 'damask' || v.pattern === 'meander' || v.pattern === 'vault') && (
-                  <g stroke={emblemStroke} strokeWidth="0.9">
-                    <rect x="16" y="16" width="248" height="348" />
-                    <rect x="24" y="24" width="232" height="332" strokeDasharray="6 4" />
-                    <polygon points="140,40 240,190 140,340 40,190" />
-                  </g>
-                )}
-                {v.pattern === 'redacted' && (
-                  <g fill={v.accentColor}>
-                    <rect x="18" y="42" width="120" height="8" opacity="0.45" />
-                    <rect x="148" y="88" width="110" height="8" opacity="0.35" />
-                    <rect x="24" y="294" width="160" height="8" opacity="0.45" />
-                    <rect x="110" y="324" width="144" height="6" opacity="0.35" />
-                  </g>
-                )}
-              </svg>
-            )}
-
-            {/* Raised 3D Embossed Museum Frame + Corner Foil Rivets */}
+            {/* 3D PHYSICAL BOX / POUCH SIDE-THICKNESS WALLS (Visible whenever tilted!) */}
             <div
-              className={`absolute ${isCompactSize ? 'inset-2' : 'inset-3'} rounded-[5px] pointer-events-none pack-embossed-frame`}
+              aria-hidden="true"
+              className="absolute top-0 bottom-0 left-0 pointer-events-none"
               style={{
-                border: `1.2px solid ${
-                  locked ? 'rgba(255,255,255,0.08)' : `${v.foilHighlight}58`
-                }`,
+                width: `${wallDepthPx}px`,
+                transformOrigin: 'left center',
+                transform: 'rotateY(90deg)',
+                background: `linear-gradient(180deg, ${v.foilHighlight}88 0%, ${wallDark} 28%, ${wallDeep} 100%)`,
+                boxShadow: 'inset 0 0 6px rgba(0,0,0,0.45)',
               }}
-            >
-              {!isCompactSize && !locked && (
-                <>
-                  <span
-                    className="absolute top-1.5 left-1.5 w-2 h-2 rounded-full"
-                    style={{
-                      background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.45))`,
-                    }}
-                  />
-                  <span
-                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
-                    style={{
-                      background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.45))`,
-                    }}
-                  />
-                  <span
-                    className="absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full"
-                    style={{
-                      background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.45))`,
-                    }}
-                  />
-                  <span
-                    className="absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full"
-                    style={{
-                      background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.45))`,
-                    }}
-                  />
-                </>
-              )}
-            </div>
-
-            {/* Top Edition Header */}
-            <div
-              className={`relative z-10 flex items-center justify-between font-mono-archival tracking-[0.12em] ${
-                isCompactSize ? 'text-[7.5px]' : 'text-[9.5px]'
-              }`}
-            >
-              <span className="truncate pr-1 font-semibold" style={{ color: subtitleInk }}>
-                {locked ? 'UNDISCOVERED' : v.badgeText}
-              </span>
-              <span
-                className="shrink-0 px-1.5 py-0.5 rounded font-bold"
-                style={{
-                  backgroundColor: badgeBg,
-                  border: `1px solid ${badgeBorder}`,
-                  color: badgeTextColor,
-                }}
-              >
-                {pack.cardsPerPack}张
-              </span>
-            </div>
-
-            {/* Center 3D Sculpted Emblem & Embossed Title */}
-            <div className="relative z-10 flex flex-col items-center my-auto">
-              <PackEmblem3D
-                packId={pack.id}
-                emblem={v.emblem}
-                foilHighlight={v.foilHighlight}
-                accentColor={v.accentColor}
-                foilPrimary={v.foilPrimary}
-                isLightPack={isLightPack}
-                locked={locked}
-                compact={isCompactSize}
-                tiltRx={tilt.rx}
-                tiltRy={tilt.ry}
-              />
-
-              <div className={`${isCompactSize ? 'mt-1' : 'mt-2.5'} text-center px-1`}>
-                {!isCompactSize && (
-                  <div
-                    className="font-display text-[10px] tracking-[0.28em] uppercase font-semibold"
-                    style={{ color: subtitleInk }}
-                  >
-                    {locked ? 'SEALED ARCHIVE' : 'HUMANITY · CHARACTERS'}
-                  </div>
-                )}
-                <h2
-                  className={`${
-                    isCompactSize ? 'text-[12px] leading-snug' : 'text-xl sm:text-2xl leading-tight'
-                  } font-bold tracking-[0.04em] mt-0.5 line-clamp-2`}
-                  style={{
-                    color: titleInk,
-                    textShadow: isLightPack
-                      ? '0 1px 0 rgba(255,255,255,0.65), 0 2px 4px rgba(56,40,18,0.16)'
-                      : '0 2px 10px rgba(0,0,0,0.68)',
-                  }}
-                >
-                  {locked ? '未知神秘卡包' : pack.name}
-                </h2>
-                {!isCompactSize && (
-                  <div
-                    className="font-editorial italic text-xs tracking-[0.12em] mt-0.5"
-                    style={{ color: subtitleInk }}
-                  >
-                    {locked ? '???' : pack.englishName}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Bottom Pack Specs */}
-            <div
-              className={`relative z-10 ${
-                isCompactSize ? 'pt-1.5' : 'pt-2.5'
-              } flex flex-col items-center gap-1.5`}
-              style={{
-                borderTop: `1px solid ${isLightPack ? 'rgba(66, 48, 22, 0.18)' : 'rgba(255, 255, 255, 0.14)'}`,
-              }}
-            >
-              {!isCompactSize && !locked && (
-                <div className="flex items-center gap-1.5 text-[9px] font-mono-archival">
-                  <span
-                    className="px-2 py-0.5 rounded-[3px] font-semibold"
-                    style={{
-                      color: isLightPack ? '#2c2012' : v.foilHighlight,
-                      border: `1px solid ${isLightPack ? `${v.foilHighlight}66` : `${v.foilHighlight}55`}`,
-                      backgroundColor: badgeBg,
-                    }}
-                  >
-                    {v.tierLabel}
-                  </span>
-                  <span
-                    className="px-2 py-0.5 rounded-[3px] font-semibold"
-                    style={{
-                      backgroundColor: badgeBg,
-                      border: `1px solid ${badgeBorder}`,
-                      color: badgeTextColor,
-                    }}
-                  >
-                    每包 {pack.cardsPerPack} 位人物
-                  </span>
-                </div>
-              )}
-              <p
-                className={`${
-                  isCompactSize ? 'text-[9px] line-clamp-1' : 'text-[11px]'
-                } text-center leading-tight font-medium`}
-                style={{ color: taglineInk }}
-              >
-                {locked ? pack.obtainHint : pack.tagline}
-              </p>
-            </div>
-
-            {/* Material Shaders + Card-Grade Shimmer Effects + Tactile Pillow Specular */}
-            {renderMaterialOverlay()}
-            {renderShimmerLayers()}
-            <div
-              className={`absolute inset-0 pointer-events-none z-20 ${
-                isLightPack ? 'pack-pillow-highlight-light' : 'pack-pillow-highlight'
-              }`}
             />
-            {!locked && (
+            <div
+              aria-hidden="true"
+              className="absolute top-0 bottom-0 right-0 pointer-events-none"
+              style={{
+                width: `${wallDepthPx}px`,
+                transformOrigin: 'right center',
+                transform: 'rotateY(-90deg)',
+                background: `linear-gradient(180deg, ${v.foilHighlight}70 0%, ${wallDark} 32%, ${wallDeep} 100%)`,
+                boxShadow: 'inset 0 0 6px rgba(0,0,0,0.52)',
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="absolute bottom-0 left-0 right-0 pointer-events-none"
+              style={{
+                height: `${wallDepthPx}px`,
+                transformOrigin: 'center bottom',
+                transform: 'rotateX(90deg)',
+                background: `linear-gradient(90deg, ${wallDeep} 0%, ${wallDark} 50%, ${wallDeep} 100%)`,
+              }}
+            />
+
+            {/* PLANE 1 (Z=0px): CLIPPED POUCH FOIL SURFACE, PATTERNS & SHIMMER BEAMS */}
+            <div
+              className="absolute inset-0 overflow-hidden linen-paper-grain"
+              style={{
+                background: locked
+                  ? 'linear-gradient(158deg, #2a2722 0%, #1b1916 100%)'
+                  : `linear-gradient(160deg, ${v.foilSecondary} 0%, ${v.foilPrimary} 58%, ${bodyGradientEnd} 100%)`,
+                boxShadow: locked
+                  ? '0 10px 22px rgba(42,32,20,0.28), inset 0 0 0 1px rgba(255,255,255,0.08)'
+                  : isRigidBox
+                    ? `0 24px 48px rgba(42, 32, 20, 0.38), inset 0 0 0 2px ${v.foilHighlight}7a, inset 0 0 26px ${v.accentColor}26`
+                    : isLightPack
+                      ? `0 20px 36px rgba(56, 42, 24, 0.26), inset 0 0 0 1px rgba(94, 72, 38, 0.32), inset 0 10px 24px rgba(255, 255, 255, 0.48)`
+                      : `0 22px 42px rgba(34, 26, 16, 0.38), inset 0 0 0 1px ${v.foilHighlight}4a, inset 0 10px 22px rgba(255, 255, 255, 0.08)`,
+              }}
+            >
+              {/* Open top lip shadow once torn */}
+              {tornOff && !displayOnly && (
+                <div
+                  className="absolute top-0 inset-x-0 h-2.5 z-20 pointer-events-none"
+                  style={{
+                    background: `linear-gradient(180deg, rgba(0,0,0,0.5) 0%, ${leakColor}44 55%, transparent 100%)`,
+                  }}
+                />
+              )}
+
+              {/* Background engraved guilloché pattern */}
+              {!locked && (
+                <svg
+                  className={`absolute inset-0 w-full h-full pointer-events-none ${isLightPack ? 'opacity-[0.17]' : 'opacity-[0.15]'}`}
+                  viewBox="0 0 280 380"
+                  fill="none"
+                  preserveAspectRatio="xMidYMid slice"
+                >
+                  {v.pattern === 'blueprint' && (
+                    <g stroke={emblemStroke} strokeWidth="0.75">
+                      {Array.from({ length: 14 }).map((_, i) => (
+                        <line key={`h-${i}`} x1="0" y1={i * 28} x2="280" y2={i * 28} />
+                      ))}
+                      {Array.from({ length: 10 }).map((_, i) => (
+                        <line key={`v-${i}`} x1={i * 28} y1="0" x2={i * 28} y2="380" />
+                      ))}
+                    </g>
+                  )}
+                  {(v.pattern === 'meridian' || v.pattern === 'singularity-rings') && (
+                    <g stroke={emblemStroke} strokeWidth="0.85">
+                      <circle cx="140" cy="185" r="125" />
+                      <circle cx="140" cy="185" r="95" strokeDasharray="4 4" />
+                      <ellipse cx="140" cy="185" rx="125" ry="44" />
+                      <ellipse cx="140" cy="185" rx="44" ry="125" />
+                    </g>
+                  )}
+                  {v.pattern === 'orbital' && (
+                    <g stroke={emblemStroke} strokeWidth="0.9">
+                      <ellipse cx="140" cy="185" rx="128" ry="48" transform="rotate(-24 140 185)" />
+                      <ellipse cx="140" cy="185" rx="128" ry="48" transform="rotate(24 140 185)" />
+                      <circle cx="140" cy="185" r="82" strokeDasharray="3 6" />
+                    </g>
+                  )}
+                  {v.pattern === 'prism-rays' && (
+                    <g stroke={emblemStroke} strokeWidth="0.9">
+                      {[-45, -30, -15, 0, 15, 30, 45].map((ang) => (
+                        <line
+                          key={ang}
+                          x1="140"
+                          y1="185"
+                          x2={140 + Math.cos((ang * Math.PI) / 180) * 180}
+                          y2={185 + Math.sin((ang * Math.PI) / 180) * 180}
+                        />
+                      ))}
+                      <polygon points="140,42 238,240 42,240" />
+                    </g>
+                  )}
+                  {(v.pattern === 'lattice-east' || v.pattern === 'marble-flute') && (
+                    <g stroke={emblemStroke} strokeWidth="0.85">
+                      {Array.from({ length: 12 }).map((_, i) => (
+                        <line key={`f-${i}`} x1={22 * i + 10} y1="16" x2={22 * i + 10} y2="364" />
+                      ))}
+                      <rect x="20" y="20" width="240" height="340" />
+                    </g>
+                  )}
+                  {(v.pattern === 'damask' || v.pattern === 'meander' || v.pattern === 'vault') && (
+                    <g stroke={emblemStroke} strokeWidth="0.9">
+                      <rect x="16" y="16" width="248" height="348" />
+                      <rect x="24" y="24" width="232" height="332" strokeDasharray="6 4" />
+                      <polygon points="140,40 240,190 140,340 40,190" />
+                    </g>
+                  )}
+                  {v.pattern === 'redacted' && (
+                    <g fill={v.accentColor}>
+                      <rect x="18" y="42" width="120" height="8" opacity="0.45" />
+                      <rect x="148" y="88" width="110" height="8" opacity="0.35" />
+                      <rect x="24" y="294" width="160" height="8" opacity="0.45" />
+                      <rect x="110" y="324" width="144" height="6" opacity="0.35" />
+                    </g>
+                  )}
+                </svg>
+              )}
+
+              {/* Material overlays + Clipped Card-Grade Shimmer Sweeps + Pillow Specular */}
+              {renderMaterialOverlay()}
+              {renderSurfaceShimmerLayers()}
               <div
-                className={`absolute inset-0 pointer-events-none z-20 ${
-                  isLightPack ? 'pack-foil-sheen-light' : 'pack-foil-sheen'
+                className={`absolute inset-0 pointer-events-none z-10 ${
+                  isLightPack ? 'pack-pillow-highlight-light' : 'pack-pillow-highlight'
                 }`}
               />
-            )}
+              {!locked && (
+                <div
+                  className={`absolute inset-0 pointer-events-none z-10 ${
+                    isLightPack ? 'pack-foil-sheen-light' : 'pack-foil-sheen'
+                  }`}
+                />
+              )}
+            </div>
+
+            {/* PLANE 2 (UNCLIPPED preserve-3d FLOATING RELIEF LAYER!! Z = 8px -> 56px) */}
+            <div
+              className={`relative z-20 w-full h-full flex flex-col justify-between ${
+                isCompactSize ? 'p-3' : 'p-5'
+              }`}
+              style={{ transformStyle: 'preserve-3d' }}
+            >
+              {/* Raised 3D Embossed Frame & Corner Foil Rivets */}
+              <div
+                className={`absolute ${isCompactSize ? 'inset-2' : 'inset-2.5'} rounded-[5px] pointer-events-none pack-embossed-frame`}
+                style={{
+                  transform: `translateZ(${isCompactSize ? 6 : 12}px)`,
+                  border: `1.4px solid ${
+                    locked ? 'rgba(255,255,255,0.08)' : `${v.foilHighlight}66`
+                  }`,
+                }}
+              >
+                {!isCompactSize && !locked && (
+                  <>
+                    <span
+                      className="absolute top-1 left-1 w-2 h-2 rounded-full shadow"
+                      style={{
+                        background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.55))`,
+                      }}
+                    />
+                    <span
+                      className="absolute top-1 right-1 w-2 h-2 rounded-full shadow"
+                      style={{
+                        background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.55))`,
+                      }}
+                    />
+                    <span
+                      className="absolute bottom-1 left-1 w-2 h-2 rounded-full shadow"
+                      style={{
+                        background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.55))`,
+                      }}
+                    />
+                    <span
+                      className="absolute bottom-1 right-1 w-2 h-2 rounded-full shadow"
+                      style={{
+                        background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.55))`,
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+
+              {/* Floating 3D Diamond Starbursts */}
+              {renderFloating3DStars()}
+
+              {/* Top Edition Header floating cleanly in relief */}
+              <div
+                className={`relative z-10 flex items-center justify-between font-mono-archival tracking-[0.12em] ${
+                  isCompactSize ? 'text-[7.5px]' : 'text-[9.5px] px-1.5'
+                }`}
+                style={{ transform: `translateZ(${isCompactSize ? 8 : 16}px)` }}
+              >
+                <span className="truncate pr-1 font-semibold" style={{ color: subtitleInk }}>
+                  {locked ? 'UNDISCOVERED' : v.badgeText}
+                </span>
+                <span
+                  className="shrink-0 px-1.5 py-0.5 rounded font-bold shadow-sm"
+                  style={{
+                    backgroundColor: badgeBg,
+                    border: `1px solid ${badgeBorder}`,
+                    color: badgeTextColor,
+                  }}
+                >
+                  {pack.cardsPerPack}张
+                </span>
+              </div>
+
+              {/* Center MONUMENTAL MULTI-SLICE 3D EXTRUDED EMBLEM + FLOATING TITLE */}
+              <div
+                className="relative z-10 flex flex-col items-center my-auto"
+                style={{ transformStyle: 'preserve-3d' }}
+              >
+                <PackEmblem3D
+                  packId={pack.id}
+                  emblem={v.emblem}
+                  foilHighlight={v.foilHighlight}
+                  accentColor={v.accentColor}
+                  foilPrimary={v.foilPrimary}
+                  isLightPack={isLightPack}
+                  locked={locked}
+                  compact={isCompactSize}
+                  tiltRx={tilt.rx}
+                  tiltRy={tilt.ry}
+                />
+
+                <div
+                  className={`${isCompactSize ? 'mt-1' : 'mt-2'} text-center px-1`}
+                  style={{ transform: `translateZ(${isCompactSize ? 12 : 24}px)` }}
+                >
+                  {!isCompactSize && (
+                    <div
+                      className="font-display text-[10px] tracking-[0.28em] uppercase font-semibold"
+                      style={{ color: subtitleInk }}
+                    >
+                      {locked ? 'SEALED ARCHIVE' : 'HUMANITY · CHARACTERS'}
+                    </div>
+                  )}
+                  <h2
+                    className={`${
+                      isCompactSize ? 'text-[12px] leading-snug' : 'text-xl sm:text-2xl leading-tight'
+                    } font-bold tracking-[0.04em] mt-0.5 line-clamp-2`}
+                    style={{
+                      color: titleInk,
+                      textShadow: isLightPack
+                        ? '0 1px 0 rgba(255,255,255,0.75), 0 4px 8px rgba(48,32,12,0.28)'
+                        : '0 4px 12px rgba(0,0,0,0.82)',
+                    }}
+                  >
+                    {locked ? '未知神秘卡包' : pack.name}
+                  </h2>
+                  {!isCompactSize && (
+                    <div
+                      className="font-editorial italic text-xs tracking-[0.12em] mt-0.5"
+                      style={{ color: subtitleInk }}
+                    >
+                      {locked ? '???' : pack.englishName}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Bottom Pack Specs */}
+              <div
+                className={`relative z-10 ${
+                  isCompactSize ? 'pt-1' : 'pt-2.5'
+                } flex flex-col items-center gap-1.5`}
+                style={{
+                  transform: `translateZ(${isCompactSize ? 8 : 16}px)`,
+                  borderTop: `1px solid ${isLightPack ? 'rgba(66, 48, 22, 0.2)' : 'rgba(255, 255, 255, 0.16)'}`,
+                }}
+              >
+                {!isCompactSize && !locked && (
+                  <div className="flex items-center gap-1.5 text-[9px] font-mono-archival">
+                    <span
+                      className="px-2 py-0.5 rounded-[3px] font-semibold"
+                      style={{
+                        color: isLightPack ? '#2c2012' : v.foilHighlight,
+                        border: `1px solid ${isLightPack ? `${v.foilHighlight}66` : `${v.foilHighlight}55`}`,
+                        backgroundColor: badgeBg,
+                      }}
+                    >
+                      {v.tierLabel}
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded-[3px] font-semibold"
+                      style={{
+                        backgroundColor: badgeBg,
+                        border: `1px solid ${badgeBorder}`,
+                        color: badgeTextColor,
+                      }}
+                    >
+                      每包 {pack.cardsPerPack} 位人物
+                    </span>
+                  </div>
+                )}
+                <p
+                  className={`${
+                    isCompactSize ? 'text-[9px] line-clamp-1' : 'text-[11px] px-2'
+                  } text-center leading-tight font-medium`}
+                  style={{ color: taglineInk }}
+                >
+                  {locked ? pack.obtainHint : pack.tagline}
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* ================= BOTTOM SEAL ================= */}
