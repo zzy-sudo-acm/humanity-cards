@@ -1,0 +1,316 @@
+@import "tailwindcss";
+
+/* =========================================================
+   LIGHT MUSEUM ARCHIVE AESTHETIC — WARM IVORY PAPER STAGE
+   ========================================================= */
+:root {
+  --studio-bg: #f4f0e7;
+  --studio-surface: #fbf9f4;
+  --studio-ink: #1e1b17;
+  --studio-muted: #6f6659;
+  --studio-gold: #b8872d;
+  --studio-gold-bright: #e7be62;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--studio-bg);
+  color: var(--studio-ink);
+  font-family: "Noto Serif SC", "Songti SC", "STSong", "PingFang SC", Georgia, serif;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: "Cinzel", "Palatino Linotype", "Book Antiqua", "Noto Serif SC", Georgia, serif;
+}
+
+.font-editorial {
+  font-family: "Cormorant Garamond", "Palatino Linotype", "Noto Serif SC", Georgia, serif;
+}
+
+.font-mono-archival {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Bright sunlit museum drafting-paper backdrop (inspired by tactile editorial gallery tables) */
+.light-museum-table {
+  background-color: #f3efe6;
+  background-image:
+    radial-gradient(ellipse 74% 58% at 50% 34%, rgba(255, 253, 248, 0.94), rgba(240, 234, 222, 0.55) 68%, rgba(226, 218, 202, 0.72) 100%),
+    linear-gradient(rgba(148, 130, 102, 0.085) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 130, 102, 0.085) 1px, transparent 1px);
+  background-size: 100% 100%, 34px 34px, 34px 34px;
+}
+
+/* Fine tactile cotton paper tooth */
+.linen-paper-grain {
+  background-image:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(
+      0deg,
+      rgba(120, 104, 78, 0.025) 0px,
+      rgba(120, 104, 78, 0.025) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(120, 104, 78, 0.022) 0px,
+      rgba(120, 104, 78, 0.022) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+}
+
+/* =========================================================
+   3D UR FOIL MASTERPIECE CARD ENGINE
+   ========================================================= */
+.ur-card-scene {
+  perspective: 1400px;
+  transform-style: preserve-3d;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.ur-card-rotator {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transform:
+    rotateX(var(--rx, 0deg))
+    rotateY(calc(var(--ry, 0deg) + var(--flip, 0deg)))
+    scale(var(--scale, 1));
+}
+
+.ur-card-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.ur-card-face-back {
+  transform: rotateY(180deg);
+}
+
+/* Dynamic 24K sculpted liquid-gold foil border chassis */
+.ur-gold-chassis {
+  background: linear-gradient(
+    calc(122deg + var(--ry, 0deg) * 3.1),
+    #785316 0%,
+    #e5bc5b 18%,
+    #fff4c8 31%,
+    #b68023 47%,
+    #f6d479 64%,
+    #fff7d8 78%,
+    #875c18 100%
+  );
+  padding: 6px;
+}
+
+/* Layer 3A: Jewel-Grade Starlight & Gold-Prism Diffraction Grating */
+.ur-holo-diffraction {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    /* Fine razor-crisp holographic micro-diffraction lines */
+    repeating-linear-gradient(
+      126deg,
+      rgba(255, 214, 102, 0.28) 0px,
+      rgba(86, 234, 255, 0.24) 2px,
+      rgba(190, 122, 255, 0.24) 4px,
+      rgba(255, 118, 174, 0.2) 6px,
+      rgba(112, 248, 200, 0.24) 8px,
+      transparent 10.5px
+    ),
+    /* Delicate gold etched diagonal sheen */
+    repeating-linear-gradient(
+      36deg,
+      rgba(255, 240, 184, 0.12) 0px,
+      transparent 1.5px,
+      transparent 6px
+    ),
+    /* Prismatic spotlight bloom tracking cursor */
+    radial-gradient(
+      circle at var(--px, 50%) var(--py, 42%),
+      rgba(255, 242, 192, 0.48) 0%,
+      rgba(98, 232, 255, 0.24) 22%,
+      rgba(206, 134, 255, 0.18) 44%,
+      transparent 72%
+    );
+  background-size: 260% 260%, 100% 100%, 155% 155%;
+  background-position:
+    calc(var(--px, 50%) * 2.3) calc(var(--py, 50%) * 2.3),
+    center,
+    var(--px, 50%) var(--py, 50%);
+  mix-blend-mode: color-dodge;
+  /* Preserve crisp oil-painting clarity on Newton's face while aura, hair rim, prism & corners blaze! */
+  -webkit-mask-image: radial-gradient(
+    ellipse 35% 30% at 52% 33%,
+    rgba(0, 0, 0, 0.14) 0%,
+    rgba(0, 0, 0, 0.52) 56%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 35% 30% at 52% 33%,
+    rgba(0, 0, 0, 0.14) 0%,
+    rgba(0, 0, 0, 0.52) 56%,
+    rgba(0, 0, 0, 1) 100%
+  );
+  opacity: calc((0.52 + var(--hyp, 0) * 0.48) * var(--foil-power, 1));
+  filter: brightness(1.05) contrast(1.28) saturate(1.42);
+}
+
+/* Layer 3B: Sweeping Iridescent Prismatic Foil Band */
+.ur-holo-rainbow-sweep {
+  position: absolute;
+  inset: -45%;
+  pointer-events: none;
+  background: linear-gradient(
+    calc(116deg + var(--ry, 0deg) * 2.1),
+    transparent 30%,
+    rgba(255, 196, 78, 0.34) 39%,
+    rgba(92, 236, 255, 0.38) 45%,
+    rgba(255, 252, 236, 0.58) 50%,
+    rgba(206, 132, 255, 0.36) 55%,
+    rgba(255, 120, 170, 0.3) 61%,
+    transparent 70%
+  );
+  transform: translate(
+    calc((var(--px-num, 50) - 50) * -0.82%),
+    calc((var(--py-num, 50) - 50) * -0.45%)
+  );
+  mix-blend-mode: color-dodge;
+  opacity: calc((0.36 + var(--hyp, 0) * 0.56) * var(--foil-power, 1));
+}
+
+/* Layer 4: Razor-Sharp Mirror Flash Glint */
+.ur-specular-flash {
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  background: linear-gradient(
+    calc(124deg + var(--ry, 0deg) * 1.4),
+    transparent 44%,
+    rgba(255, 252, 236, 0.14) 48%,
+    rgba(255, 255, 255, 0.48) 50%,
+    rgba(255, 240, 196, 0.14) 52%,
+    transparent 56%
+  );
+  transform: translate(
+    calc((var(--px-num, 50) - 50) * -1.05%),
+    calc((var(--py-num, 50) - 50) * -0.55%)
+  );
+  mix-blend-mode: screen;
+  opacity: calc((0.35 + var(--hyp, 0) * 0.65) * var(--foil-power, 1));
+}
+
+/* Layer 5: Procedural Diamond-Dust Starlight Sparkles (tilt-shifted parallax!) */
+.ur-diamond-sparkles {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background-image:
+    radial-gradient(2px 2px at 14% 18%, rgba(255, 250, 224, 0.98), transparent 65%),
+    radial-gradient(1.6px 1.6px at 84% 15%, rgba(140, 244, 255, 0.95), transparent 65%),
+    radial-gradient(2.4px 2.4px at 78% 29%, rgba(255, 232, 152, 0.96), transparent 65%),
+    radial-gradient(1.8px 1.8px at 19% 46%, rgba(232, 174, 255, 0.92), transparent 65%),
+    radial-gradient(2.2px 2.2px at 86% 54%, rgba(255, 255, 255, 0.96), transparent 65%),
+    radial-gradient(1.7px 1.7px at 24% 70%, rgba(132, 248, 224, 0.94), transparent 65%),
+    radial-gradient(2.1px 2.1px at 72% 76%, rgba(255, 226, 140, 0.95), transparent 65%),
+    radial-gradient(1.5px 1.5px at 42% 14%, rgba(255, 255, 255, 0.9), transparent 65%),
+    radial-gradient(1.6px 1.6px at 64% 12%, rgba(255, 206, 240, 0.92), transparent 65%),
+    radial-gradient(2px 2px at 12% 62%, rgba(255, 236, 170, 0.95), transparent 65%),
+    radial-gradient(1.5px 1.5px at 90% 40%, rgba(164, 232, 255, 0.9), transparent 65%),
+    radial-gradient(2px 2px at 31% 22%, rgba(255, 246, 204, 0.88), transparent 65%);
+  transform: translate(
+    calc((var(--px-num, 50) - 50) * 0.24%),
+    calc((var(--py-num, 50) - 50) * 0.24%)
+  );
+  mix-blend-mode: screen;
+  opacity: calc((0.35 + var(--hyp, 0) * 0.65) * var(--foil-power, 1));
+}
+
+/* Warm spotlight glare across both front & linen back */
+.ur-studio-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    farthest-corner circle at var(--px, 50%) var(--py, 45%),
+    rgba(255, 252, 242, 0.34) 0%,
+    rgba(255, 240, 204, 0.1) 30%,
+    rgba(18, 14, 10, 0.16) 94%
+  );
+  mix-blend-mode: soft-light;
+  opacity: calc(0.42 + var(--hyp, 0) * 0.58);
+}
+
+/* Back-face delicate paper pearl sheen */
+.ur-back-pearl-sheen {
+  position: absolute;
+  inset: -35%;
+  pointer-events: none;
+  background: linear-gradient(
+    calc(118deg + var(--ry, 0deg) * 1.6),
+    transparent 35%,
+    rgba(232, 194, 106, 0.18) 46%,
+    rgba(255, 255, 255, 0.32) 50%,
+    rgba(130, 214, 236, 0.14) 54%,
+    transparent 65%
+  );
+  transform: translate(
+    calc((var(--px-num, 50) - 50) * -0.6%),
+    calc((var(--py-num, 50) - 50) * -0.3%)
+  );
+  mix-blend-mode: overlay;
+  opacity: calc(0.35 + var(--hyp, 0) * 0.55);
+}
+
+/* Foil gradient text for UR title */
+.text-gold-foil {
+  background: linear-gradient(
+    115deg,
+    #f6de9b 0%,
+    #fff8df 32%,
+    #dfad46 58%,
+    #fff4cc 82%,
+    #d49b2f 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes sparklePulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.82) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18) rotate(22deg);
+  }
+}
+
+.animate-sparkle-slow {
+  animation: sparklePulse 3.4s ease-in-out infinite;
+}
+
+.animate-sparkle-fast {
+  animation: sparklePulse 2.3s ease-in-out infinite;
+}
