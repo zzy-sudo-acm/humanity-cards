@@ -307,10 +307,102 @@ body,
   }
 }
 
+@keyframes talentFoilSweep {
+  0% {
+    transform: translateX(-160%) skewX(-24deg);
+  }
+  45%, 100% {
+    transform: translateX(260%) skewX(-24deg);
+  }
+}
+
+@keyframes limitBreakPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
 .animate-sparkle-slow {
   animation: sparklePulse 3.4s ease-in-out infinite;
 }
 
 .animate-sparkle-fast {
   animation: sparklePulse 2.3s ease-in-out infinite;
+}
+
+.animate-limit-pulse {
+  animation: limitBreakPulse 2.4s ease-in-out infinite;
+}
+
+/* High-tier Talent Badge Animated Foil Shimmers */
+.talent-pill-ur {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 3px 10px rgba(184, 130, 30, 0.34),
+    inset 0 1px 0 rgba(255, 250, 224, 0.65);
+}
+
+.talent-pill-ur::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    118deg,
+    rgba(255, 248, 214, 0.14) 0px,
+    rgba(116, 242, 255, 0.14) 3px,
+    rgba(232, 168, 255, 0.14) 6px,
+    transparent 10px
+  );
+  mix-blend-mode: overlay;
+}
+
+.talent-pill-ur::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 44%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.18) 25%,
+    rgba(255, 252, 232, 0.85) 50%,
+    rgba(148, 244, 255, 0.35) 72%,
+    transparent 100%
+  );
+  animation: talentFoilSweep 2.9s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+}
+
+.talent-pill-ssr {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 2px 8px rgba(102, 62, 148, 0.28),
+    inset 0 1px 0 rgba(242, 226, 255, 0.45);
+}
+
+.talent-pill-ssr::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 38%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.62) 50%,
+    transparent 100%
+  );
+  animation: talentFoilSweep 3.8s ease-in-out 0.9s infinite;
 }

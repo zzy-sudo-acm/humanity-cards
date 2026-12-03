@@ -3,27 +3,84 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 export interface NewtonURCardProps {
   flipped: boolean;
   onFlipChange: (flipped: boolean) => void;
-  autoSweep: boolean;
-  foilPower?: number;
 }
 
-const RADAR_AXES = [
-  { label: '智识', value: 100 },
-  { label: '创造', value: 99 },
-  { label: '影响', value: 100 },
-  { label: '名望', value: 100 },
-  { label: '遗产', value: 98 },
-  { label: '怪癖', value: 92 },
+interface StatAxis {
+  label: string;
+  value: number;
+}
+
+/**
+ * 5-Dimension Limit-Break Stats (Standard human peak = 100; transcendent UR figures pierce beyond!)
+ */
+const RADAR_AXES: StatAxis[] = [
+  { label: '智识', value: 128 },
+  { label: '创造', value: 118 },
+  { label: '影响', value: 132 },
+  { label: '名望', value: 114 },
+  { label: '怪癖', value: 88 },
 ];
+
+/** Tiered color coding by stat magnitude */
+function getStatTierStyle(value: number): {
+  color: string;
+  badgeText?: string;
+  isLimitBreak: boolean;
+} {
+  if (value >= 120) {
+    return { color: '#cf2e22', badgeText: '破格', isLimitBreak: true }; // Mythic Vermilion-Crimson
+  }
+  if (value > 100) {
+    return { color: '#c96f0e', badgeText: '超限', isLimitBreak: true }; // Blazing Amber-Orange
+  }
+  if (value >= 90) {
+    return { color: '#b58214', isLimitBreak: false }; // Antique Gold
+  }
+  if (value >= 75) {
+    return { color: '#6b42ad', isLimitBreak: false }; // Royal Violet
+  }
+  if (value >= 55) {
+    return { color: '#2b7d69', isLimitBreak: false }; // Verdigris Emerald
+  }
+  return { color: '#70685c', isLimitBreak: false }; // Archival Slate
+}
 
 const TALENTS = [
-  { tier: 'UR', name: '奇迹之年', bg: 'linear-gradient(135deg, #c68d28, #e6be60)', text: '#1d1609', border: '#a3711a' },
-  { tier: 'UR', name: '万有引力', bg: 'linear-gradient(135deg, #274472, #416ba8)', text: '#f6f2e8', border: '#1d3457' },
-  { tier: 'SSR', name: '流数术先驱', bg: 'linear-gradient(135deg, #5a3c7c, #8159ad)', text: '#f7f2fb', border: '#442c60' },
-  { tier: 'SR', name: '铸币厂铁腕', bg: 'linear-gradient(135deg, #2c645b, #448c80)', text: '#f0fbf8', border: '#1f4a43' },
+  {
+    tier: 'UR',
+    name: '奇迹之年',
+    shimmer: 'ur' as const,
+    bg: 'linear-gradient(135deg, #a66c12 0%, #e5b74c 48%, #c78b22 100%)',
+    text: '#1f1505',
+    border: '#996210',
+  },
+  {
+    tier: 'UR',
+    name: '万有引力',
+    shimmer: 'ur' as const,
+    bg: 'linear-gradient(135deg, #1b3668 0%, #3a6bc4 52%, #1e4380 100%)',
+    text: '#fbf6ea',
+    border: '#19315e',
+  },
+  {
+    tier: 'SSR',
+    name: '流数术先驱',
+    shimmer: 'ssr' as const,
+    bg: 'linear-gradient(135deg, #54307c 0%, #8956bd 55%, #5b3587 100%)',
+    text: '#fbf5ff',
+    border: '#442666',
+  },
+  {
+    tier: 'SR',
+    name: '铸币厂铁腕',
+    shimmer: 'none' as const,
+    bg: 'linear-gradient(135deg, #2b6259, #41877b)',
+    text: '#f0fbf8',
+    border: '#1f4a43',
+  },
 ];
 
-function polarPoint(cx: number, cy: number, radius: number, index: number, total = 6) {
+function polarPoint(cx: number, cy: number, radius: number, index: number, total = 5) {
   const angle = -Math.PI / 2 + (index * Math.PI * 2) / total;
   return {
     x: cx + Math.cos(angle) * radius,
@@ -41,8 +98,6 @@ function polarPoint(cx: number, cy: number, radius: number, index: number, total
 export const NewtonURCard: React.FC<NewtonURCardProps> = ({
   flipped,
   onFlipChange,
-  autoSweep,
-  foilPower = 1,
 }) => {
   const sceneRef = useRef<HTMLDivElement>(null);
   const rotatorRef = useRef<HTMLDivElement>(null);
@@ -88,16 +143,16 @@ export const NewtonURCard: React.FC<NewtonURCardProps> = ({
     el.style.setProperty('--px-num', `${s.px.toFixed(1)}`);
     el.style.setProperty('--py-num', `${s.py.toFixed(1)}`);
     el.style.setProperty('--hyp', `${hyp.toFixed(3)}`);
-    el.style.setProperty('--foil-power', `${foilPower.toFixed(2)}`);
+    el.style.setProperty('--foil-power', '1.05');
 
     if (shadowRef.current) {
       const sx = (-s.ry * 0.9).toFixed(1);
       const sy = (22 + s.rx * 0.7).toFixed(1);
       shadowRef.current.style.transform = `translate3d(${sx}px, ${sy}px, 0) scale(${(0.95 + hyp * 0.06).toFixed(3)})`;
     }
-  }, [foilPower]);
+  }, []);
 
-  // Silky 60fps damped spring physics + optional graceful auto-sweep demo
+  // Always-on graceful automatic light sweep; smoothly hands over to user pointer on hover/drag
   useEffect(() => {
     let active = true;
     const stiffness = 0.13;
@@ -107,9 +162,9 @@ export const NewtonURCard: React.FC<NewtonURCardProps> = ({
       if (!active) return;
       const s = springRef.current;
 
-      if (autoSweep && !s.dragging && !isHovering) {
-        s.tx = Math.sin(t * 0.00135) * 11.5;
-        s.ty = Math.cos(t * 0.00175) * 16.5;
+      if (!s.dragging && !isHovering) {
+        s.tx = Math.sin(t * 0.00135) * 11;
+        s.ty = Math.cos(t * 0.00175) * 16;
         s.px = 50 + Math.cos(t * 0.00175) * 38;
         s.py = 50 + Math.sin(t * 0.00135) * 32;
       }
@@ -133,7 +188,7 @@ export const NewtonURCard: React.FC<NewtonURCardProps> = ({
       active = false;
       cancelAnimationFrame(springRef.current.rafId);
     };
-  }, [autoSweep, isHovering, syncCssVars]);
+  }, [isHovering, syncCssVars]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = sceneRef.current?.getBoundingClientRect();
@@ -210,13 +265,15 @@ export const NewtonURCard: React.FC<NewtonURCardProps> = ({
     s.tScale = 1;
   };
 
-  // Precompute SVG Radar Chart geometry (centered with generous vertical breathing room)
-  const rCx = 104;
-  const rCy = 76;
-  const rMax = 38;
-  const radarDataPoints = RADAR_AXES.map((a, idx) =>
-    polarPoint(rCx, rCy, (rMax * a.value) / 100, idx)
-  );
+  // Precompute 5-Dimension Pentagon Limit-Break Radar Geometry!
+  // Reference box outer ring = 100 (rBase = 30); values > 100 DRAMATICALLY pierce past the box!
+  const rCx = 122;
+  const rCy = 84;
+  const rBase = 29;
+  const radarDataPoints = RADAR_AXES.map((a, idx) => {
+    const ratio = a.value <= 100 ? a.value / 100 : 1 + ((a.value - 100) / 100) * 1.95;
+    return polarPoint(rCx, rCy, rBase * Math.min(1.78, ratio), idx, 5);
+  });
   const radarPolygon = radarDataPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 
   return (
@@ -546,84 +603,152 @@ export const NewtonURCard: React.FC<NewtonURCardProps> = ({
                 </div>
               </div>
 
-              {/* Centerpiece 6-Dimension Hexagonal Radar Chart (100bcards signature!) */}
+              {/* Centerpiece 5-Dimension Limit-Break Pentagon Radar Chart! */}
               <div className="relative z-10 flex items-center justify-center">
-                <svg viewBox="0 0 208 152" className="w-[216px] sm:w-[228px] h-[142px]">
-                  {/* Concentric hexagonal grid rings */}
-                  {[1, 0.72, 0.44].map((scale, ri) => {
-                    const pts = Array.from({ length: 6 }, (_, i) => {
-                      const p = polarPoint(rCx, rCy, rMax * scale, i);
+                <svg viewBox="0 0 244 164" className="w-[244px] sm:w-[264px] h-[152px] overflow-visible">
+                  <defs>
+                    <radialGradient id="limitBreakRadarFill" cx="50%" cy="50%" r="65%">
+                      <stop offset="0%" stopColor="#f2c45a" stopOpacity="0.24" />
+                      <stop offset="68%" stopColor="#d97714" stopOpacity="0.34" />
+                      <stop offset="100%" stopColor="#d62d20" stopOpacity="0.48" />
+                    </radialGradient>
+                    <linearGradient id="limitBreakStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#d62d20" />
+                      <stop offset="50%" stopColor="#cf7910" />
+                      <stop offset="100%" stopColor="#b8241c" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Standard Human Ceiling Reference Box (100 = crisp outer pentagon frame) */}
+                  {[1, 0.66, 0.33].map((scale, ri) => {
+                    const pts = Array.from({ length: 5 }, (_, i) => {
+                      const p = polarPoint(rCx, rCy, rBase * scale, i, 5);
                       return `${p.x.toFixed(1)},${p.y.toFixed(1)}`;
                     }).join(' ');
                     return (
                       <polygon
                         key={ri}
                         points={pts}
-                        fill={ri === 0 ? 'rgba(184, 135, 45, 0.06)' : 'none'}
-                        stroke="#7a6c57"
-                        strokeOpacity={ri === 0 ? 0.38 : 0.2}
-                        strokeWidth="0.9"
+                        fill={ri === 0 ? 'rgba(92, 78, 56, 0.065)' : 'none'}
+                        stroke={ri === 0 ? '#3e3325' : '#857660'}
+                        strokeOpacity={ri === 0 ? 0.68 : 0.25}
+                        strokeWidth={ri === 0 ? '1.45' : '0.8'}
+                        strokeDasharray={ri === 0 ? '3.5 2' : undefined}
                       />
                     );
                   })}
 
-                  {/* Spokes */}
-                  {RADAR_AXES.map((_, idx) => {
-                    const p = polarPoint(rCx, rCy, rMax, idx);
+                  {/* Reference "100" limit tag tucked subtly near top-right edge of standard box */}
+                  <text
+                    x={rCx + 24}
+                    y={rCy - 23}
+                    fontSize="7"
+                    fill="#8a7b64"
+                    fontFamily="JetBrains Mono, monospace"
+                    opacity="0.85"
+                  >
+                    100
+                  </text>
+
+                  {/* Colored Spokes extending out to each stat value */}
+                  {RADAR_AXES.map((axis, idx) => {
+                    const baseEnd = polarPoint(rCx, rCy, rBase, idx, 5);
+                    const dataPt = radarDataPoints[idx];
+                    const tier = getStatTierStyle(axis.value);
                     return (
-                      <line
-                        key={idx}
-                        x1={rCx}
-                        y1={rCy}
-                        x2={p.x}
-                        y2={p.y}
-                        stroke="#7a6c57"
-                        strokeOpacity="0.22"
-                        strokeWidth="0.8"
-                      />
+                      <g key={`spoke-${axis.label}`}>
+                        <line
+                          x1={rCx}
+                          y1={rCy}
+                          x2={baseEnd.x}
+                          y2={baseEnd.y}
+                          stroke="#857660"
+                          strokeOpacity="0.28"
+                          strokeWidth="0.85"
+                        />
+                        {tier.isLimitBreak && (
+                          <line
+                            x1={baseEnd.x}
+                            y1={baseEnd.y}
+                            x2={dataPt.x}
+                            y2={dataPt.y}
+                            stroke={tier.color}
+                            strokeWidth="1.7"
+                            strokeDasharray="2.5 2"
+                            opacity="0.92"
+                          />
+                        )}
+                      </g>
                     );
                   })}
 
-                  {/* Filled Radar Data Polygon */}
+                  {/* Exaggerated Limit-Break Radar Polygon piercing OUTSIDE the 100 pentagon! */}
                   <polygon
                     points={radarPolygon}
-                    fill="rgba(189, 138, 38, 0.28)"
-                    stroke="#a67218"
-                    strokeWidth="1.6"
+                    fill="url(#limitBreakRadarFill)"
+                    stroke="url(#limitBreakStroke)"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
                   />
 
-                  {/* Data Vertices */}
-                  {radarDataPoints.map((p, i) => (
-                    <circle key={i} cx={p.x} cy={p.y} r="2.4" fill="#9a6812" stroke="#f6f1e4" strokeWidth="0.8" />
-                  ))}
-
-                  {/* Axis Labels + Numbers */}
-                  {RADAR_AXES.map((axis, idx) => {
-                    const lp = polarPoint(rCx, rCy, rMax + 17, idx);
-                    const yOffset = idx === 0 ? -4 : idx === 3 ? 6 : 0;
-                    const xOffset = idx === 1 || idx === 2 ? 12 : idx === 4 || idx === 5 ? -12 : 0;
+                  {/* Color-Coded Vertices with Limit-Break Outer Halo */}
+                  {radarDataPoints.map((p, i) => {
+                    const tier = getStatTierStyle(RADAR_AXES[i].value);
                     return (
-                      <g key={axis.label}>
+                      <g key={`v-${i}`}>
+                        {tier.isLimitBreak && (
+                          <circle
+                            cx={p.x}
+                            cy={p.y}
+                            r="6.5"
+                            fill={tier.color}
+                            fillOpacity="0.22"
+                            className="animate-limit-pulse"
+                            style={{ transformOrigin: `${p.x}px ${p.y}px` }}
+                          />
+                        )}
+                        <circle
+                          cx={p.x}
+                          cy={p.y}
+                          r={tier.isLimitBreak ? '3.4' : '2.6'}
+                          fill={tier.color}
+                          stroke="#faf5e8"
+                          strokeWidth="1.1"
+                        />
+                      </g>
+                    );
+                  })}
+
+                  {/* Color-Coded Axis Labels + Numeric Values */}
+                  {RADAR_AXES.map((axis, idx) => {
+                    const tier = getStatTierStyle(axis.value);
+                    const labelRadius = tier.isLimitBreak ? rBase * 2.15 : rBase * 1.68;
+                    const lp = polarPoint(rCx, rCy, labelRadius, idx, 5);
+                    const yAdjust = idx === 0 ? -4 : idx === 2 || idx === 3 ? 6 : 0;
+                    const xAdjust = idx === 1 ? 18 : idx === 4 ? -16 : idx === 2 ? 15 : idx === 3 ? -15 : 0;
+                    return (
+                      <g key={`lbl-${axis.label}`}>
                         <text
-                          x={lp.x + xOffset}
-                          y={lp.y + yOffset - 2}
+                          x={lp.x + xAdjust}
+                          y={lp.y + yAdjust - 3}
                           textAnchor="middle"
                           fontSize="9.5"
-                          fill="#665a49"
-                          fontWeight="500"
+                          fill="#574b3c"
+                          fontWeight="600"
                         >
                           {axis.label}
                         </text>
                         <text
-                          x={lp.x + xOffset}
-                          y={lp.y + yOffset + 9}
+                          x={lp.x + xAdjust}
+                          y={lp.y + yAdjust + 9}
                           textAnchor="middle"
-                          fontSize="10"
-                          fill="#1e1913"
-                          fontWeight="700"
+                          fontSize={tier.isLimitBreak ? '11.5' : '10.5'}
+                          fill={tier.color}
+                          fontWeight="800"
                           fontFamily="JetBrains Mono, monospace"
                         >
                           {axis.value}
+                          {tier.isLimitBreak ? '↑' : ''}
                         </text>
                       </g>
                     );
@@ -631,7 +756,7 @@ export const NewtonURCard: React.FC<NewtonURCardProps> = ({
                 </svg>
               </div>
 
-              {/* Bottom Section: Brief Lore + Quote + Signature Talent Badges */}
+              {/* Bottom Section: Brief Lore + Quote + Foil-Shimmer Signature Talent Badges */}
               <div className="relative z-10 px-1.5 pb-1 space-y-2">
                 <p className="text-[10.5px] leading-relaxed text-[#3d352a] bg-[#ece4d3]/75 rounded-lg px-2.5 py-1.5 border border-[#c6b596]/55">
                   在剑桥避疫的十八个月里，他顺手发明微积分、以三棱镜分解白光并提出万有引力定律；晚年执掌皇家铸币厂，以铁腕整顿币制。
@@ -640,7 +765,7 @@ export const NewtonURCard: React.FC<NewtonURCardProps> = ({
                   </span>
                 </p>
 
-                {/* Talent / Trait Badges (100bcards style!) */}
+                {/* Talent / Trait Badges — UR & SSR feature gleaming foil sweep shimmer! */}
                 <div>
                   <div className="text-[9.5px] font-mono-archival tracking-wider text-[#7e705c] mb-1">
                     核心天赋 · SIGNATURE TRAITS
@@ -649,17 +774,26 @@ export const NewtonURCard: React.FC<NewtonURCardProps> = ({
                     {TALENTS.map((t) => (
                       <div
                         key={t.name}
-                        className="flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-[10.5px] font-semibold shadow-sm"
+                        className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-md text-[10.5px] font-bold ${
+                          t.shimmer === 'ur'
+                            ? 'talent-pill-ur'
+                            : t.shimmer === 'ssr'
+                              ? 'talent-pill-ssr'
+                              : 'shadow-xs'
+                        }`}
                         style={{
                           background: t.bg,
                           color: t.text,
                           border: `1px solid ${t.border}`,
                         }}
                       >
-                        <span className="font-display text-[9.5px] px-1 py-0.2 rounded bg-black/20">
+                        <span className="font-display text-[9.5px] px-1 py-0.2 rounded bg-black/22 tracking-wide">
                           {t.tier}
                         </span>
                         <span className="truncate">{t.name}</span>
+                        {t.shimmer === 'ur' && (
+                          <span className="text-[10px] leading-none opacity-95">✦</span>
+                        )}
                       </div>
                     ))}
                   </div>
