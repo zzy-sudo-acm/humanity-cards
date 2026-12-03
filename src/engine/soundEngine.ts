@@ -215,48 +215,70 @@ class SoundEngine {
     });
   }
 
-  /** Act 1 (0.0s): Deep orbital gravity swell + rising golden glass harmonic */
+  /** Phase 1 (0.0s): Tactile cardstock sliding smoothly out of torn foil mouth */
+  public playCardExtractSlide(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playFilteredNoise(ctx, 0.55, 1900, 2.4, 0.24, 0);
+    this.playTone(ctx, 220, 0.04, 0.65, 'sine', 0.12, 330);
+    this.playTone(ctx, 440, 0.14, 0.55, 'triangle', 0.08, 587.33);
+  }
+
+  /** Phase 1B (0.85s): SURPRISE UR BREACH! Sudden golden-prism lightning crack & chime */
+  public playUrSurpriseBreach(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playFilteredNoise(ctx, 0.32, 4800, 1.8, 0.28, 0);
+    this.playTone(ctx, 110, 0, 0.75, 'sine', 0.28, 73.42);
+    [587.33, 880, 1174.66, 1760].forEach((f, i) => {
+      this.playTone(ctx, f, 0.03 + i * 0.04, 0.85, 'sine', 0.13);
+    });
+  }
+
+  /** Act 2 (1.7s): Slow suspenseful orbital gravity crescendo (1.7s build) */
   public playUrGravityBuild(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.playTone(ctx, 73.42, 0, 1.15, 'sine', 0.24, 146.83);
-    this.playTone(ctx, 146.83, 0.05, 1.05, 'triangle', 0.14, 220);
-    this.playFilteredNoise(ctx, 0.85, 680, 2.2, 0.16, 0.05);
-    [293.66, 369.99, 440, 587.33].forEach((f, i) => {
-      this.playTone(ctx, f, 0.12 + i * 0.14, 0.65, 'sine', 0.09);
+    this.playTone(ctx, 65.41, 0, 1.8, 'sine', 0.28, 146.83);
+    this.playTone(ctx, 130.81, 0.1, 1.7, 'triangle', 0.16, 293.66);
+    this.playFilteredNoise(ctx, 1.5, 760, 2.0, 0.16, 0.1);
+    const notes = [293.66, 369.99, 440, 554.37, 587.33, 739.99];
+    notes.forEach((f, i) => {
+      this.playTone(ctx, f, 0.18 + i * 0.22, 0.9, 'sine', 0.1);
     });
   }
 
-  /** Act 2 (0.85s): Razor sunlight beam slicing glass prism -> iridescent harmonic fan */
+  /** Act 3 (3.4s): Dramatic crystal prism beam strike & 7-color celestial harp climb (1.8s) */
   public playUrPrismRefract(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    // Crystalline glass strike
-    this.playFilteredNoise(ctx, 0.22, 5400, 3.6, 0.22, 0);
-    this.playTone(ctx, 1174.66, 0, 0.9, 'sine', 0.14);
-    // Ascending 7-color spectral harp arpeggio (D Major 9th brilliance)
-    const spectrumNotes = [587.33, 739.99, 880, 1108.73, 1318.51, 1479.98, 1760, 2349.32];
+    // Crystalline diamond strike
+    this.playFilteredNoise(ctx, 0.32, 5600, 3.2, 0.26, 0);
+    this.playTone(ctx, 1174.66, 0, 1.4, 'sine', 0.15);
+    // Slow ascending 9-note spectral harp cascade
+    const spectrumNotes = [440, 554.37, 587.33, 739.99, 880, 1108.73, 1318.51, 1760, 2349.32];
     spectrumNotes.forEach((f, i) => {
-      this.playTone(ctx, f, 0.05 + i * 0.065, 0.95, 'sine', 0.11);
+      this.playTone(ctx, f, 0.08 + i * 0.12, 1.2, 'sine', 0.12);
     });
-    // Rising anticipation swell into Act 3
-    this.playTone(ctx, 146.83, 0.2, 0.85, 'triangle', 0.18, 293.66);
+    // Rising sub tension right into the apple impact
+    this.playTone(ctx, 110, 0.45, 1.3, 'triangle', 0.22, 293.66);
   }
 
-  /** Act 3 (1.85s): Supernova shockwave + majestic UR fanfare & diamond chime tail */
+  /** Act 4 (5.2s): MASSIVE Supernova Impact + Grand Orchestral Brass & Bell Fanfare */
   public playUrGrandReveal(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    // Sub impact punch + crisp shimmer burst
-    this.playTone(ctx, 110, 0, 1.6, 'sine', 0.3, 55);
-    this.playFilteredNoise(ctx, 0.38, 3800, 1.4, 0.26, 0);
-    // Majestic brass-like warm chord (D3 - A3 - D4 - F#4 - A4 - D5)
-    [146.83, 220, 293.66, 369.99, 440, 587.33].forEach((f, i) => {
-      this.playTone(ctx, f, 0.02 + i * 0.025, 1.85, 'triangle', 0.13);
+    // Deep cinematic bass boom + explosive metallic shimmer
+    this.playTone(ctx, 98, 0, 2.1, 'sine', 0.36, 42);
+    this.playTone(ctx, 146.83, 0, 1.9, 'sawtooth', 0.11, 73.42);
+    this.playFilteredNoise(ctx, 0.52, 3400, 1.1, 0.32, 0);
+    // Majestic full D-major9 brass fanfare
+    [146.83, 220, 293.66, 369.99, 440, 587.33, 739.99, 880].forEach((f, i) => {
+      this.playTone(ctx, f, 0.02 + i * 0.03, 2.3, 'triangle', 0.13);
     });
-    // Sparkling high diamond star chimes
-    [1174.66, 1479.98, 1760, 2349.32, 2959.96].forEach((f, i) => {
-      this.playTone(ctx, f, 0.16 + i * 0.09, 1.15, 'sine', 0.085);
+    // Sparkling high diamond star chimes cascading outward
+    [1174.66, 1479.98, 1760, 2217.46, 2349.32, 2959.96, 3520].forEach((f, i) => {
+      this.playTone(ctx, f, 0.2 + i * 0.11, 1.45, 'sine', 0.09);
     });
   }
 }

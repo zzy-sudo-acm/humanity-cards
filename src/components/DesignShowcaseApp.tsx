@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PACKS, PACK_MAP, PACK_SHELF_CATEGORY_META, PACK_TIER_META } from '../config/packs';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { PACKS, PACK_SHELF_CATEGORY_META, PACK_TIER_META } from '../config/packs';
 import { NEWTON_CHARACTER } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
 import type { PackDefinition, PackId, PackMaterialStyle, PackShelfCategory } from '../types/game';
 import { CharacterCard3D } from './CharacterCard3D';
-import { NewtonRevealCinematic } from './NewtonRevealCinematic';
+import { NewtonDrawStage } from './NewtonDrawStage';
 import {
   getPackShimmerMeta,
   TactilePack3D,
@@ -34,29 +34,13 @@ const CATEGORY_ORDER: PackShelfCategory[] = [
   'mystery',
 ];
 
-const FEATURED_REVEAL_PACK_IDS: PackId[] = [
-  'domain-math-science',
-  'craft-holo-prism',
-  'craft-gilded-atelier',
-  'mystery-singularity',
-];
-
 export const DesignShowcaseApp: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ShowcaseTab>('reveal');
   const [muted, setMuted] = useState(false);
 
-  // Reveal Studio state (tear pack -> Newton UR 4-act cinematic!)
+  // Unified seamless Newton Draw Stage state
   const [revealPackId, setRevealPackId] = useState<PackId>('domain-math-science');
-  const [revealPhase, setRevealPhase] = useState<'pack' | 'cinematic'>('pack');
-  const [revealResetKey, setRevealResetKey] = useState(0);
-  const [revealDemoRip, setRevealDemoRip] = useState<{ id: number; direction: TearDirection } | null>(null);
-  const [revealTearStatus, setRevealTearStatus] = useState<TearStatusSnapshot>({
-    progress: 0,
-    direction: null,
-    tornOff: false,
-    isTearing: false,
-  });
-  const launchTimerRef = useRef<number | null>(null);
+  const [externalExtractToken, setExternalExtractToken] = useState(0);
 
   // 25-Pack Gallery & Modal Inspector state
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
@@ -74,14 +58,6 @@ export const DesignShowcaseApp: React.FC = () => {
   useEffect(() => {
     soundEngine.configure(muted, 0.72);
   }, [muted]);
-
-  useEffect(() => {
-    return () => {
-      if (launchTimerRef.current !== null) {
-        window.clearTimeout(launchTimerRef.current);
-      }
-    };
-  }, []);
 
   const sortedPacks = useMemo(
     () => [...PACKS].sort((a, b) => a.catalogOrder - b.catalogOrder),
@@ -101,41 +77,6 @@ export const DesignShowcaseApp: React.FC = () => {
     [selectedPackId, sortedPacks]
   );
 
-  const featuredRevealPack = PACK_MAP[revealPackId] ?? sortedPacks[0];
-
-  const handleRevealPackTorn = useCallback(() => {
-    if (launchTimerRef.current !== null) {
-      window.clearTimeout(launchTimerRef.current);
-    }
-    // Brief 440ms beat letting player see the golden card edge peek out of the torn foil before launch!
-    launchTimerRef.current = window.setTimeout(() => {
-      setRevealPhase('cinematic');
-      launchTimerRef.current = null;
-    }, 440);
-  }, []);
-
-  const resetRevealToPack = useCallback(() => {
-    if (launchTimerRef.current !== null) {
-      window.clearTimeout(launchTimerRef.current);
-      launchTimerRef.current = null;
-    }
-    setRevealPhase('pack');
-    setRevealDemoRip(null);
-    setRevealResetKey((k) => k + 1);
-    setRevealTearStatus({ progress: 0, direction: null, tornOff: false, isTearing: false });
-  }, []);
-
-  const switchRevealPack = (id: PackId) => {
-    if (launchTimerRef.current !== null) {
-      window.clearTimeout(launchTimerRef.current);
-      launchTimerRef.current = null;
-    }
-    setRevealPackId(id);
-    setRevealPhase('pack');
-    setRevealDemoRip(null);
-    setRevealResetKey((k) => k + 1);
-  };
-
   const openInspector = useCallback((pack: PackDefinition) => {
     setSelectedPackId(pack.id);
     setDemoRip(null);
@@ -153,7 +94,7 @@ export const DesignShowcaseApp: React.FC = () => {
     setRevealPackId(selectedPack.id);
     closeInspector();
     setActiveTab('reveal');
-    setRevealPhase('cinematic');
+    setExternalExtractToken((n) => n + 1);
   };
 
   const stepPack = useCallback(
@@ -364,110 +305,13 @@ export const DesignShowcaseApp: React.FC = () => {
         </div>
       </header>
 
-      {/* ================= TAB 1 (DEFAULT): NEWTON UR REVEAL STUDIO ================= */}
+      {/* ================= TAB 1 (DEFAULT): UNIFIED ZERO-CUT NEWTON UR DRAW STAGE ================= */}
       {activeTab === 'reveal' && (
-        revealPhase === 'cinematic' ? (
-          <NewtonRevealCinematic
-            sourcePackName={featuredRevealPack.name}
-            onBackToPack={resetRevealToPack}
-          />
-        ) : (
-          <main className="flex-1 flex flex-col items-center justify-center px-4 py-7 sm:py-9">
-            <div className="text-center max-w-xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#efe7d4] border border-[#d9c8a0] font-mono-archival text-[10.5px] tracking-[0.2em] uppercase text-[#8f661d] font-semibold">
-                UR CINEMATIC PREVIEW · PRINCIPIA 1687
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#1f1912] mt-2 tracking-[0.03em]">
-                撕开卡包 · 体验抽出牛顿 (UR) 专属演出
-              </h1>
-              <p className="text-xs sm:text-[13.5px] text-[#665c4e] mt-1.5 leading-relaxed">
-                按住顶部封条<strong className="text-[#1f1912]">向左或向右撕开</strong>，即可无缝进入四幕牛顿 UR 降临动画（引力坍缩 → 三棱镜七色分光 → 群星爆裂 3D 翻入 → 博物馆殿堂定格），也可点击下方按钮直接播放。
-              </p>
-            </div>
-
-            {/* Featured 4-Pack Quick Switcher */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-1.5">
-              {FEATURED_REVEAL_PACK_IDS.map((pid) => {
-                const p = PACK_MAP[pid];
-                if (!p) return null;
-                const active = revealPackId === pid;
-                return (
-                  <button
-                    key={pid}
-                    type="button"
-                    onClick={() => switchRevealPack(pid)}
-                    className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                      active
-                        ? 'bg-[#211c15] text-[#faf5ea] border-[#211c15] shadow-xs'
-                        : 'bg-[#fbf9f4] text-[#5e5446] border-[#d8ceb8] hover:border-[#b58c38]'
-                    }`}
-                  >
-                    {p.name}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Live Tear Prompt Pill with generous headroom */}
-            <div
-              data-testid="reveal-tear-banner"
-              className={`mt-5 mb-11 px-4 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                revealTearStatus.tornOff
-                  ? 'bg-[#fef6e4] text-[#9c6311] border-[#e6c47a]'
-                  : revealTearStatus.progress > 0.01
-                    ? 'bg-[#fef6e4] text-[#9c6311] border-[#e6c47a]'
-                    : 'bg-[#fbf9f4] text-[#5c5244] border-[#ddd2bc]'
-              }`}
-            >
-              {revealTearStatus.tornOff
-                ? '✦ 检测到 UR 群星波动，正在降临……'
-                : revealTearStatus.progress > 0.01
-                  ? revealTearStatus.direction === 'rtl'
-                    ? `右 → 左 撕开中 ${Math.round(revealTearStatus.progress * 100)}%`
-                    : `左 → 右 撕开中 ${Math.round(revealTearStatus.progress * 100)}%`
-                  : '按住卡包顶部封条，向左或向右撕开抽出牛顿'}
-            </div>
-
-            {/* 3D Sculpted Interactive Pack Ready to Rip into Newton UR! */}
-            <div className="py-1">
-              <TactilePack3D
-                pack={featuredRevealPack}
-                size="md"
-                leakRarity="UR"
-                resetKey={revealResetKey}
-                demoRipCommand={revealDemoRip}
-                onTearStateChange={setRevealTearStatus}
-                onTearComplete={handleRevealPackTorn}
-              />
-            </div>
-
-            {/* Direct Launch & Quick-Rip Controls */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                data-testid="btn-play-newton-reveal"
-                onClick={() => setRevealPhase('cinematic')}
-                className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#241d14] via-[#362814] to-[#241d14] hover:from-[#332718] hover:to-[#332718] text-[#ffefc2] border border-[#c99b3c] text-sm font-bold tracking-[0.04em] shadow-[0_12px_28px_rgba(44,32,14,0.24)] transition-all cursor-pointer"
-              >
-                ✦ 直接播放：抽出牛顿 UR 演出
-              </button>
-
-              <button
-                type="button"
-                data-testid="btn-rip-into-newton"
-                onClick={() =>
-                  setRevealDemoRip((prev) => ({
-                    id: (prev?.id ?? 0) + 1,
-                    direction: (prev?.id ?? 0) % 2 === 0 ? 'ltr' : 'rtl',
-                  }))
-                }
-                className="px-4 py-2.5 rounded-full bg-[#fbf9f4] hover:bg-[#f0e9da] border border-[#d6cab2] text-xs sm:text-[13px] font-semibold text-[#3f3629] transition-colors cursor-pointer"
-              >
-                自动撕包 → 抽出牛顿
-              </button>
-            </div>
-          </main>
-        )
+        <NewtonDrawStage
+          packId={revealPackId}
+          onChangePackId={setRevealPackId}
+          externalExtractToken={externalExtractToken}
+        />
       )}
 
       {/* ================= TAB 2: ALL 25 PACKS GALLERY ================= */}

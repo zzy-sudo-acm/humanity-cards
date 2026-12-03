@@ -100,6 +100,8 @@ interface TactilePack3DProps {
   leakEvent?: SpecialEventType | null;
   resetKey?: number;
   demoRipCommand?: { id: number; direction: TearDirection } | null;
+  /** Hide built-in mini peeking edge when parent renders a full sliding card emerging from pack */
+  hidePeekingEdge?: boolean;
   onTearStateChange?: (state: TearStatusSnapshot) => void;
   onTearComplete?: (direction: TearDirection) => void;
   onClickDisplay?: () => void;
@@ -190,6 +192,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
   leakEvent = null,
   resetKey = 0,
   demoRipCommand = null,
+  hidePeekingEdge = false,
   onTearStateChange,
   onTearComplete,
   onClickDisplay,
@@ -873,7 +876,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
           }}
         >
           {/* ================= PEEKING GOLDEN CARD EDGE (After full tear) ================= */}
-          {!displayOnly && (
+          {!displayOnly && !hidePeekingEdge && (
             <div
               className="absolute left-[9%] right-[9%] top-[34px] h-[38px] rounded-t-[10px] z-10 pointer-events-none transition-all duration-500 ease-out overflow-hidden"
               style={{
