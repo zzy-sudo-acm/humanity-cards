@@ -1,4 +1,4 @@
-export type CharacterRarity = 'N' | 'R' | 'SR' | 'SSR' | 'UR';
+export type CharacterRarity = 'N' | 'R' | 'SR' | 'SSR' | 'UR' | 'EX';
 
 export interface CharacterStatAxis {
   label: string;
@@ -6,7 +6,7 @@ export interface CharacterStatAxis {
 }
 
 export interface CharacterTalent {
-  tier: 'N' | 'R' | 'SR' | 'SSR' | 'UR';
+  tier: 'N' | 'R' | 'SR' | 'SSR' | 'UR' | 'EX';
   name: string;
   theme?: 'gold' | 'sapphire' | 'violet' | 'emerald' | 'crimson' | 'slate';
 }
@@ -56,6 +56,8 @@ export interface CharacterCardDefinition {
   domain: 'math' | 'science' | 'arts' | 'history' | 'anomaly';
   region: string;
   tags: string[];
+  /** Curated initial coordinates (0..1000 x 0..640) in the Bond Constellation Graph */
+  graphPos?: { x: number; y: number };
 }
 
 export const NEWTON_CHARACTER: CharacterCardDefinition = {

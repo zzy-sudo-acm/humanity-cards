@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles/newtonPreview.css';
-import { DesignShowcaseApp } from './components/DesignShowcaseApp';
+import { HumanityApp } from './components/HumanityApp';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <DesignShowcaseApp />
+    <HumanityApp />
   </StrictMode>
 );

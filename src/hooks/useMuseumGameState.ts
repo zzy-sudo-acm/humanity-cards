@@ -1,0 +1,432 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { PACKS, PACK_MAP } from '../config/packs';
+import {
+  CHARACTER_BONDS,
+  CHARACTER_CATALOG,
+  CHARACTER_MAP,
+  CURATOR_LEVELS,
+  MUSEUM_ACHIEVEMENTS,
+  RARITY_DISPLAY_META,
+  computeCuratorLevel,
+  type AchievementMetrics,
+} from '../data/charactersCatalog';
+import type { CharacterCardDefinition, CharacterRarity } from '../data/charactersSchema';
+import type { PackDefinition, PackId } from '../types/game';
+
+const STORAGE_KEY = 'humanity_museum_v2_save';
+
+const RARITY_ORDER: CharacterRarity[] = ['N', 'R', 'SR', 'SSR', 'UR', 'EX'];
+
+export interface DrawnCharacterResult {
+  character: CharacterCardDefinition;
+  isNew: boolean;
+  xpGained: number;
+  coinsRefunded: number;
+}
+
+export interface MuseumSaveData {
+  version: 2;
+  coins: number;
+  xp: number;
+  packsOpened: number;
+  ownedCounts: Record<string, number>;
+  packInventory: Partial<Record<PackId, number>>;
+  openedPackIds: PackId[];
+  rotatingShelfIds: PackId[];
+  claimedLevelRewards: number[];
+  claimedBondIds: string[];
+  claimedAchievementIds: string[];
+}
+
+function pickRotatingShelf(): PackId[] {
+  const pool = PACKS.filter((p) => p.shelfCategory === 'rotating' || p.shelfCategory === 'mystery');
+  const picked: PackId[] = [];
+  const used = new Set<PackId>();
+  const safety = 40;
+  let tries = 0;
+
+  while (picked.length < 4 && tries < safety) {
+    tries += 1;
+    const totalW = pool.reduce((sum, p) => sum + (used.has(p.id) ? 0 : p.shelfWeight ?? 1), 0);
+    if (totalW <= 0) break;
+    let r = Math.random() * totalW;
+    for (const p of pool) {
+      if (used.has(p.id)) continue;
+      r -= p.shelfWeight ?? 1;
+      if (r <= 0) {
+        used.add(p.id);
+        picked.push(p.id);
+        break;
+      }
+    }
+  }
+  return picked;
+}
+
+function createInitialSave(): MuseumSaveData {
+  return {
+    version: 2,
+    coins: 1800,
+    xp: 240,
+    packsOpened: 0,
+    // Curated Museum Welcome Collection:
+    // Lights up the Golden Triangle Bond (雅典学园三杰) ready to claim, plus partial link from Galileo -> Newton!
+    ownedCounts: {
+      'CHAR-005': 1, // 伽利略 (SSR)
+      'CHAR-013': 1, // 亚里士多德 (SR)
+      'CHAR-016': 1, // 柏拉图 (R)
+      'CHAR-017': 1, // 苏格拉底 (N)
+    },
+    packInventory: {
+      'level-bronze-curio': 1,
+    },
+    openedPackIds: [],
+    rotatingShelfIds: ['region-east-asia', 'craft-holo-prism', 'craft-gilded-atelier', 'spec-anomaly-404'],
+    claimedLevelRewards: [1],
+    claimedBondIds: [],
+    claimedAchievementIds: [],
+  };
+}
+
+function loadSave(): MuseumSaveData {
+  if (typeof window === 'undefined') return createInitialSave();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialSave();
+    const parsed = JSON.parse(raw) as Partial<MuseumSaveData>;
+    if (parsed.version !== 2 || !parsed.ownedCounts) return createInitialSave();
+    return {
+      ...createInitialSave(),
+      ...parsed,
+    };
+  } catch {
+    return createInitialSave();
+  }
+}
+
+function rarityRank(r: CharacterRarity): number {
+  return RARITY_ORDER.indexOf(r);
+}
+
+function pickWeightedCharacter(
+  pack: PackDefinition,
+  minRarity?: CharacterRarity
+): CharacterCardDefinition {
+  const minRank = minRarity ? rarityRank(minRarity) : 0;
+  let candidates = CHARACTER_CATALOG.filter((c) => rarityRank(c.rarity) >= minRank);
+  if (candidates.length === 0) candidates = CHARACTER_CATALOG;
+
+  const seriesWeights = pack.poolRule.seriesWeights ?? {};
+  const rarityOverride = pack.poolRule.rarityRateOverride;
+
+  const weights = candidates.map((c) => {
+    const baseRarityW = rarityOverride
+      ? (rarityOverride[c.rarity] ?? 0.01) * 100
+      : RARITY_DISPLAY_META[c.rarity].weight;
+    const domainW = seriesWeights[c.domain] ?? 1;
+    // Slight regional boost when matching pack keywords
+    let regionMult = 1;
+    if (pack.poolRule.regionKeywords?.some((kw) => c.region.includes(kw) || c.tags.includes(kw))) {
+      regionMult = 2.2;
+    }
+    return Math.max(0.05, baseRarityW * domainW * regionMult);
+  });
+
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < candidates.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return candidates[i];
+  }
+  return candidates[candidates.length - 1];
+}
+
+export function useMuseumGameState() {
+  const [save, setSave] = useState<MuseumSaveData>(() => loadSave());
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [save]);
+
+  const levelInfo = useMemo(() => computeCuratorLevel(save.xp), [save.xp]);
+
+  const unlockedBondIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const bond of CHARACTER_BONDS) {
+      if (bond.characterIds.every((cid) => (save.ownedCounts[cid] ?? 0) > 0)) {
+        set.add(bond.id);
+      }
+    }
+    return set;
+  }, [save.ownedCounts]);
+
+  const metrics: AchievementMetrics = useMemo(() => {
+    const ownedIds = Object.keys(save.ownedCounts).filter((id) => (save.ownedCounts[id] ?? 0) > 0);
+    let totalOwnedCards = 0;
+    let urOwnedCount = 0;
+    let ssrOwnedCount = 0;
+    let exOwnedCount = 0;
+
+    for (const id of ownedIds) {
+      const count = save.ownedCounts[id] ?? 0;
+      totalOwnedCards += count;
+      const char = CHARACTER_MAP[id];
+      if (!char) continue;
+      if (char.rarity === 'UR') urOwnedCount += 1;
+      if (char.rarity === 'SSR') ssrOwnedCount += 1;
+      if (char.rarity === 'EX') exOwnedCount += 1;
+    }
+
+    return {
+      packsOpened: save.packsOpened,
+      uniqueOwned: ownedIds.length,
+      totalOwnedCards,
+      urOwnedCount,
+      ssrOwnedCount,
+      exOwnedCount,
+      hasNewton: (save.ownedCounts['CHAR-001'] ?? 0) > 0,
+      unlockedBondsCount: unlockedBondIds.size,
+      level: levelInfo.current.level,
+      uniquePackTypesOpened: save.openedPackIds.length,
+    };
+  }, [levelInfo.current.level, save.openedPackIds.length, save.ownedCounts, save.packsOpened, unlockedBondIds.size]);
+
+  const unclaimedLevelCount = useMemo(
+    () =>
+      CURATOR_LEVELS.filter(
+        (l) => l.level > 1 && l.level <= levelInfo.current.level && !save.claimedLevelRewards.includes(l.level)
+      ).length,
+    [levelInfo.current.level, save.claimedLevelRewards]
+  );
+
+  const unclaimedBondCount = useMemo(
+    () =>
+      CHARACTER_BONDS.filter(
+        (b) => unlockedBondIds.has(b.id) && !save.claimedBondIds.includes(b.id)
+      ).length,
+    [save.claimedBondIds, unlockedBondIds]
+  );
+
+  const unclaimedAchievementCount = useMemo(
+    () =>
+      MUSEUM_ACHIEVEMENTS.filter(
+        (a) => a.getValue(metrics) >= a.target && !save.claimedAchievementIds.includes(a.id)
+      ).length,
+    [metrics, save.claimedAchievementIds]
+  );
+
+  const totalHonorsBadgeCount = unclaimedLevelCount + unclaimedBondCount + unclaimedAchievementCount;
+
+  const canOpenPack = useCallback(
+    (packId: PackId): { ok: boolean; usesInventory: boolean; cost: number } => {
+      const pack = PACK_MAP[packId];
+      if (!pack) return { ok: false, usesInventory: false, cost: 0 };
+      const invQty = save.packInventory[packId] ?? 0;
+      if (invQty > 0) return { ok: true, usesInventory: true, cost: 0 };
+      if (pack.cost === 0) return { ok: false, usesInventory: false, cost: 0 };
+      return { ok: save.coins >= pack.cost, usesInventory: false, cost: pack.cost };
+    },
+    [save.coins, save.packInventory]
+  );
+
+  /** Commit & roll a pack opening atomically, returning all drawn characters sorted so climax card lands last! */
+  const openPack = useCallback(
+    (packId: PackId, options?: { forceNewtonShowcase?: boolean }): DrawnCharacterResult[] | null => {
+      const pack = PACK_MAP[packId];
+      if (!pack) return null;
+
+      const forceNewton = Boolean(options?.forceNewtonShowcase);
+      const invQty = save.packInventory[packId] ?? 0;
+      const usesInventory = !forceNewton && invQty > 0;
+      const cost = forceNewton || usesInventory ? 0 : pack.cost;
+
+      if (!forceNewton && !usesInventory && (pack.cost === 0 || save.coins < pack.cost)) {
+        return null;
+      }
+
+      const drawn: CharacterCardDefinition[] = [];
+      const count = pack.cardsPerPack;
+
+      // Apply guaranteed rarity slots
+      const guarantees: CharacterRarity[] = [];
+      for (const slot of pack.poolRule.guaranteedSlots ?? []) {
+        for (let k = 0; k < slot.count; k++) {
+          if (slot.minRarity) guarantees.push(slot.minRarity);
+        }
+      }
+
+      for (let i = 0; i < count; i++) {
+        const minR = guarantees[i];
+        drawn.push(pickWeightedCharacter(pack, minR));
+      }
+
+      // If showcase mode requested, guarantee Newton UR in the climax slot!
+      if (forceNewton) {
+        drawn[drawn.length - 1] = CHARACTER_MAP['CHAR-001'];
+      }
+
+      // Sort so highest-rarity centerpiece lands at the final climax slot!
+      drawn.sort((a, b) => rarityRank(a.rarity) - rarityRank(b.rarity));
+
+      // Compute new/dup rewards atomically against current ownedCounts
+      const tempCounts = { ...save.ownedCounts };
+      let totalXp = 35; // base opening XP
+      let totalRefund = 0;
+
+      const results: DrawnCharacterResult[] = drawn.map((char) => {
+        const prev = tempCounts[char.id] ?? 0;
+        const isNew = prev === 0;
+        tempCounts[char.id] = prev + 1;
+        const rMeta = RARITY_DISPLAY_META[char.rarity];
+        const xpGained = isNew ? rMeta.newXp : rMeta.dupXp;
+        const coinsRefunded = isNew ? 0 : rMeta.dupCoins;
+        totalXp += xpGained;
+        totalRefund += coinsRefunded;
+        return { character: char, isNew, xpGained, coinsRefunded };
+      });
+
+      setSave((prev) => {
+        const nextInv = { ...prev.packInventory };
+        if (usesInventory) {
+          const cur = nextInv[packId] ?? 0;
+          if (cur <= 1) delete nextInv[packId];
+          else nextInv[packId] = cur - 1;
+        }
+        const nextOpenedIds = prev.openedPackIds.includes(packId)
+          ? prev.openedPackIds
+          : [...prev.openedPackIds, packId];
+
+        return {
+          ...prev,
+          coins: prev.coins - cost + totalRefund,
+          xp: prev.xp + totalXp,
+          packsOpened: prev.packsOpened + 1,
+          ownedCounts: tempCounts,
+          packInventory: nextInv,
+          openedPackIds: nextOpenedIds,
+        };
+      });
+
+      return results;
+    },
+    [save.coins, save.ownedCounts, save.packInventory]
+  );
+
+  const refreshRotatingShelf = useCallback(() => {
+    setSave((prev) => ({
+      ...prev,
+      rotatingShelfIds: pickRotatingShelf(),
+    }));
+  }, []);
+
+  const claimFreeStipend = useCallback(() => {
+    setSave((prev) => ({
+      ...prev,
+      coins: prev.coins + 600,
+    }));
+  }, []);
+
+  const claimLevelReward = useCallback((levelNum: number) => {
+    const def = CURATOR_LEVELS.find((l) => l.level === levelNum);
+    if (!def) return;
+    setSave((prev) => {
+      if (prev.claimedLevelRewards.includes(levelNum)) return prev;
+      const nextInv = { ...prev.packInventory };
+      if (def.rewardPackId) {
+        nextInv[def.rewardPackId] = (nextInv[def.rewardPackId] ?? 0) + 1;
+      }
+      return {
+        ...prev,
+        coins: prev.coins + def.rewardCoins,
+        packInventory: nextInv,
+        claimedLevelRewards: [...prev.claimedLevelRewards, levelNum],
+      };
+    });
+  }, []);
+
+  const claimBondReward = useCallback(
+    (bondId: string) => {
+      const bond = CHARACTER_BONDS.find((b) => b.id === bondId);
+      if (!bond || !unlockedBondIds.has(bondId)) return;
+      setSave((prev) => {
+        if (prev.claimedBondIds.includes(bondId)) return prev;
+        const nextInv = { ...prev.packInventory };
+        if (bond.rewardPackId) {
+          nextInv[bond.rewardPackId] = (nextInv[bond.rewardPackId] ?? 0) + 1;
+        }
+        return {
+          ...prev,
+          coins: prev.coins + bond.rewardCoins,
+          xp: prev.xp + bond.rewardXp,
+          packInventory: nextInv,
+          claimedBondIds: [...prev.claimedBondIds, bondId],
+        };
+      });
+    },
+    [unlockedBondIds]
+  );
+
+  const claimAchievementReward = useCallback(
+    (achId: string) => {
+      const ach = MUSEUM_ACHIEVEMENTS.find((a) => a.id === achId);
+      if (!ach || ach.getValue(metrics) < ach.target) return;
+      setSave((prev) => {
+        if (prev.claimedAchievementIds.includes(achId)) return prev;
+        const nextInv = { ...prev.packInventory };
+        if (ach.rewardPackId) {
+          nextInv[ach.rewardPackId] = (nextInv[ach.rewardPackId] ?? 0) + 1;
+        }
+        return {
+          ...prev,
+          coins: prev.coins + ach.rewardCoins,
+          xp: prev.xp + ach.rewardXp,
+          packInventory: nextInv,
+          claimedAchievementIds: [...prev.claimedAchievementIds, achId],
+        };
+      });
+    },
+    [metrics]
+  );
+
+  const exportSaveJson = useCallback(() => JSON.stringify(save, null, 2), [save]);
+
+  const importSaveJson = useCallback((raw: string): boolean => {
+    try {
+      const parsed = JSON.parse(raw) as Partial<MuseumSaveData>;
+      if (parsed.version !== 2 || !parsed.ownedCounts) return false;
+      setSave({ ...createInitialSave(), ...parsed });
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const resetAllSave = useCallback(() => {
+    setSave(createInitialSave());
+  }, []);
+
+  return {
+    save,
+    levelInfo,
+    metrics,
+    unlockedBondIds,
+    unclaimedLevelCount,
+    unclaimedBondCount,
+    unclaimedAchievementCount,
+    totalHonorsBadgeCount,
+    canOpenPack,
+    openPack,
+    refreshRotatingShelf,
+    claimFreeStipend,
+    claimLevelReward,
+    claimBondReward,
+    claimAchievementReward,
+    exportSaveJson,
+    importSaveJson,
+    resetAllSave,
+  };
+}

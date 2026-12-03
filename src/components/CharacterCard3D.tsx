@@ -62,13 +62,73 @@ const TALENT_THEME_MAP: Record<
 
 const RARITY_CARD_LABEL: Record<
   CharacterRarity,
-  { badgeTitle: string; stars: number; foilPower: number; footerTag: string }
+  {
+    badgeTitle: string;
+    stars: number;
+    foilPower: number;
+    footerTag: string;
+    chassisBg?: string;
+    shadowGlow: string;
+  }
 > = {
-  UR: { badgeTitle: '群星典藏', stars: 5, foilPower: 1.05, footerTag: 'MYTHIC FOIL' },
-  SSR: { badgeTitle: '辉光巨匠', stars: 4, foilPower: 0.82, footerTag: 'GILDED FOIL' },
-  SR: { badgeTitle: '珍稀先驱', stars: 3, foilPower: 0.56, footerTag: 'HOLO FOIL' },
-  R: { badgeTitle: '典藏人物', stars: 2, foilPower: 0.28, footerTag: 'SATIN EDITION' },
-  N: { badgeTitle: '历史群像', stars: 1, foilPower: 0.08, footerTag: 'ARCHIVE PRINT' },
+  UR: {
+    badgeTitle: '群星典藏',
+    stars: 5,
+    foilPower: 1.05,
+    footerTag: 'MYTHIC FOIL',
+    shadowGlow:
+      '0 24px 52px rgba(42, 32, 18, 0.28), 0 0 0 1px rgba(154, 110, 32, 0.55), 0 0 38px rgba(226, 178, 72, 0.32)',
+  },
+  EX: {
+    badgeTitle: '异常收容',
+    stars: 5,
+    foilPower: 1.08,
+    footerTag: 'ANOMALY 404',
+    chassisBg:
+      'linear-gradient(128deg, #0f685c 0%, #5df5d8 24%, #ffffff 40%, #ff4f8b 62%, #9a6bff 82%, #194d57 100%)',
+    shadowGlow:
+      '0 24px 52px rgba(18, 22, 36, 0.34), 0 0 0 1px rgba(93, 245, 216, 0.6), 0 0 36px rgba(93, 245, 216, 0.34)',
+  },
+  SSR: {
+    badgeTitle: '殿堂巨匠',
+    stars: 4,
+    foilPower: 0.82,
+    footerTag: 'GILDED FOIL',
+    chassisBg:
+      'linear-gradient(124deg, #87601c 0%, #e8c36c 24%, #fff6d4 44%, #bf892a 66%, #f0cf7b 85%, #7c5617 100%)',
+    shadowGlow:
+      '0 22px 46px rgba(44, 34, 18, 0.26), 0 0 0 1px rgba(176, 128, 42, 0.5), 0 0 26px rgba(226, 178, 72, 0.24)',
+  },
+  SR: {
+    badgeTitle: '传奇先驱',
+    stars: 3,
+    foilPower: 0.56,
+    footerTag: 'HOLO FOIL',
+    chassisBg:
+      'linear-gradient(124deg, #4b3275 0%, #a98be0 26%, #f0e6ff 46%, #7452b0 68%, #bfa5f0 86%, #3f2863 100%)',
+    shadowGlow:
+      '0 20px 42px rgba(38, 28, 56, 0.25), 0 0 0 1px rgba(132, 96, 196, 0.45)',
+  },
+  R: {
+    badgeTitle: '文明灯塔',
+    stars: 2,
+    foilPower: 0.28,
+    footerTag: 'SATIN EDITION',
+    chassisBg:
+      'linear-gradient(124deg, #274f6e 0%, #7cb3d9 28%, #e4f3ff 48%, #3c7299 70%, #8ec2e6 88%, #21445e 100%)',
+    shadowGlow:
+      '0 18px 36px rgba(28, 42, 56, 0.22), 0 0 0 1px rgba(84, 138, 178, 0.42)',
+  },
+  N: {
+    badgeTitle: '星火先贤',
+    stars: 1,
+    foilPower: 0.08,
+    footerTag: 'ARCHIVE PRINT',
+    chassisBg:
+      'linear-gradient(124deg, #73695a 0%, #cfc5b4 30%, #f5f0e6 50%, #9c917f 74%, #d6cbb8 90%, #635a4c 100%)',
+    shadowGlow:
+      '0 16px 32px rgba(44, 36, 24, 0.18), 0 0 0 1px rgba(138, 126, 106, 0.38)',
+  },
 };
 
 function polarPoint(cx: number, cy: number, radius: number, index: number, total = 5) {
@@ -313,8 +373,8 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
           <div
             className="ur-card-face ur-gold-chassis"
             style={{
-              boxShadow:
-                '0 24px 52px rgba(42, 32, 18, 0.28), 0 0 0 1px rgba(154, 110, 32, 0.55), 0 0 38px rgba(226, 178, 72, 0.32)',
+              background: rSpec.chassisBg,
+              boxShadow: rSpec.shadowGlow,
             }}
           >
             <div className="relative w-full h-full rounded-[13px] overflow-hidden bg-[#181410]">
@@ -710,7 +770,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                     {character.talents.map((t) => {
                       const theme = TALENT_THEME_MAP[t.theme || 'gold'];
                       const shimmerClass =
-                        t.tier === 'UR'
+                        t.tier === 'UR' || t.tier === 'EX'
                           ? 'talent-pill-ur'
                           : t.tier === 'SSR'
                             ? 'talent-pill-ssr'
@@ -729,7 +789,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                             {t.tier}
                           </span>
                           <span className="truncate">{t.name}</span>
-                          {t.tier === 'UR' && <span className="text-[10px] leading-none opacity-95">✦</span>}
+                          {(t.tier === 'UR' || t.tier === 'EX') && <span className="text-[10px] leading-none opacity-95">✦</span>}
                         </div>
                       );
                     })}
