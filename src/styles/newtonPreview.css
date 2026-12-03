@@ -623,3 +623,313 @@ body,
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(152, 120, 62, 0.58);
 }
+
+
+/* =========================================================
+   PACK 3D RELIEF & CARD-GRADE FOIL SHIMMER SHADERS
+   ========================================================= */
+@keyframes packPrismSweep {
+  0% {
+    transform: translate3d(-115%, -30%, 0) rotate(22deg);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.92;
+  }
+  50% {
+    transform: translate3d(115%, 30%, 0) rotate(22deg);
+    opacity: 0.85;
+  }
+  62%, 100% {
+    transform: translate3d(135%, 36%, 0) rotate(22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes packGoldSweep {
+  0% {
+    transform: translate3d(-125%, -20%, 0) rotate(26deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  52% {
+    transform: translate3d(125%, 24%, 0) rotate(26deg);
+    opacity: 0.78;
+  }
+  65%, 100% {
+    transform: translate3d(140%, 28%, 0) rotate(26deg);
+    opacity: 0;
+  }
+}
+
+@keyframes packAnomalyScan {
+  0% {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.88;
+  }
+  45% {
+    transform: translateY(420%);
+    opacity: 0.75;
+  }
+  58%, 100% {
+    transform: translateY(460%);
+    opacity: 0;
+  }
+}
+
+@keyframes packStarTwinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.65) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25) rotate(35deg);
+  }
+}
+
+@keyframes packSingularityPulse {
+  0%, 100% {
+    opacity: 0.52;
+    filter: hue-rotate(0deg) saturate(1.25);
+  }
+  50% {
+    opacity: 0.95;
+    filter: hue-rotate(36deg) saturate(1.55);
+  }
+}
+
+/* 1. Prismatic Holo Card-Grade Diffraction & Sweeping Beam */
+.pack-shimmer-prism-grating {
+  background-image:
+    repeating-linear-gradient(
+      124deg,
+      rgba(255, 214, 96, 0.24) 0px,
+      rgba(76, 234, 255, 0.24) 2.5px,
+      rgba(186, 118, 255, 0.22) 5px,
+      rgba(255, 114, 176, 0.2) 7.5px,
+      rgba(104, 248, 206, 0.24) 10px,
+      transparent 13px
+    ),
+    radial-gradient(
+      circle at var(--pack-px, 50%) var(--pack-py, 45%),
+      rgba(255, 252, 232, 0.56) 0%,
+      rgba(96, 232, 255, 0.28) 28%,
+      rgba(196, 134, 255, 0.22) 52%,
+      transparent 78%
+    );
+  background-size: 220% 220%, 150% 150%;
+  background-position:
+    calc(var(--pack-px, 50%) * 1.8) calc(var(--pack-py, 45%) * 1.8),
+    var(--pack-px, 50%) var(--pack-py, 45%);
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.55 + var(--pack-hyp, 0) * 0.45);
+}
+
+.pack-shimmer-prism-beam {
+  position: absolute;
+  inset: -45%;
+  background: linear-gradient(
+    90deg,
+    transparent 24%,
+    rgba(255, 204, 84, 0.36) 36%,
+    rgba(88, 242, 255, 0.48) 44%,
+    rgba(255, 255, 255, 0.78) 50%,
+    rgba(206, 134, 255, 0.46) 56%,
+    rgba(255, 126, 182, 0.34) 64%,
+    transparent 76%
+  );
+  mix-blend-mode: screen;
+  animation: packPrismSweep 4.6s cubic-bezier(0.35, 0, 0.2, 1) infinite;
+}
+
+/* Light-foil safe prismatic diffraction (vivid iridescence without white blowout!) */
+.pack-shimmer-prism-grating-light {
+  background-image:
+    repeating-linear-gradient(
+      124deg,
+      rgba(255, 182, 48, 0.26) 0px,
+      rgba(24, 198, 232, 0.28) 2.5px,
+      rgba(154, 86, 242, 0.26) 5px,
+      rgba(238, 78, 152, 0.22) 7.5px,
+      rgba(44, 212, 166, 0.26) 10px,
+      transparent 13px
+    ),
+    radial-gradient(
+      circle at var(--pack-px, 50%) var(--pack-py, 45%),
+      rgba(255, 255, 255, 0.46) 0%,
+      rgba(68, 212, 246, 0.26) 30%,
+      rgba(166, 108, 246, 0.24) 56%,
+      transparent 80%
+    );
+  background-size: 210% 210%, 150% 150%;
+  background-position:
+    calc(var(--pack-px, 50%) * 1.8) calc(var(--pack-py, 45%) * 1.8),
+    var(--pack-px, 50%) var(--pack-py, 45%);
+  mix-blend-mode: overlay;
+  opacity: calc(0.75 + var(--pack-hyp, 0) * 0.25);
+}
+
+.pack-shimmer-prism-beam-light {
+  position: absolute;
+  inset: -45%;
+  background: linear-gradient(
+    90deg,
+    transparent 26%,
+    rgba(255, 188, 62, 0.32) 37%,
+    rgba(42, 212, 246, 0.42) 44%,
+    rgba(255, 255, 255, 0.52) 50%,
+    rgba(168, 102, 248, 0.42) 56%,
+    rgba(242, 92, 162, 0.32) 63%,
+    transparent 74%
+  );
+  mix-blend-mode: overlay;
+  animation: packPrismSweep 4.6s cubic-bezier(0.35, 0, 0.2, 1) infinite;
+}
+
+/* 2. 24K Bullion Liquid-Gold Glint */
+.pack-shimmer-gold-glaze {
+  background-image:
+    repeating-linear-gradient(
+      95deg,
+      rgba(255, 246, 204, 0.16) 0px,
+      rgba(160, 108, 18, 0.08) 1.2px,
+      transparent 3px
+    ),
+    radial-gradient(
+      circle at var(--pack-px, 50%) var(--pack-py, 42%),
+      rgba(255, 252, 224, 0.62) 0%,
+      rgba(255, 214, 102, 0.28) 32%,
+      transparent 74%
+    );
+  mix-blend-mode: soft-light;
+  opacity: calc(0.68 + var(--pack-hyp, 0) * 0.32);
+}
+
+.pack-shimmer-gold-beam {
+  position: absolute;
+  inset: -48%;
+  background: linear-gradient(
+    90deg,
+    transparent 28%,
+    rgba(255, 226, 132, 0.26) 40%,
+    rgba(255, 253, 232, 0.84) 50%,
+    rgba(246, 198, 78, 0.32) 60%,
+    transparent 72%
+  );
+  mix-blend-mode: screen;
+  animation: packGoldSweep 4.2s cubic-bezier(0.35, 0, 0.2, 1) infinite;
+}
+
+/* 3. Starlight Metallic Foil Glint */
+.pack-shimmer-starlight-beam {
+  position: absolute;
+  inset: -48%;
+  background: linear-gradient(
+    90deg,
+    transparent 34%,
+    rgba(196, 232, 255, 0.22) 45%,
+    rgba(255, 252, 240, 0.64) 50%,
+    rgba(245, 214, 132, 0.22) 55%,
+    transparent 66%
+  );
+  mix-blend-mode: screen;
+  animation: packGoldSweep 5.6s ease-in-out infinite;
+}
+
+/* 4. Anomaly 404 Holographic Scan & Chromatic Sheen */
+.pack-shimmer-anomaly-oil {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(93, 245, 216, 0.08) 0px,
+      rgba(93, 245, 216, 0.08) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    conic-gradient(
+      from calc(var(--pack-ry, 0deg) * 4 + 45deg) at var(--pack-px, 50%) var(--pack-py, 48%),
+      rgba(93, 245, 216, 0.3),
+      rgba(128, 102, 255, 0.24),
+      rgba(255, 79, 139, 0.32),
+      rgba(93, 245, 216, 0.3)
+    );
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.42 + var(--pack-hyp, 0) * 0.48);
+}
+
+.pack-shimmer-anomaly-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 22%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(93, 245, 216, 0.42) 45%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(255, 79, 139, 0.38) 56%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+  animation: packAnomalyScan 4.8s ease-in-out infinite;
+}
+
+/* 5. Mythic Singularity Cosmic Diffraction & Aurora */
+.pack-shimmer-singularity-aura {
+  background-image:
+    repeating-linear-gradient(
+      132deg,
+      rgba(127, 252, 232, 0.24) 0px,
+      rgba(162, 126, 255, 0.24) 3px,
+      rgba(255, 212, 106, 0.24) 6px,
+      rgba(255, 110, 168, 0.22) 9px,
+      transparent 13px
+    ),
+    conic-gradient(
+      from calc(var(--pack-ry, 0deg) * 6 + 20deg) at var(--pack-px, 50%) var(--pack-py, 48%),
+      rgba(127, 252, 232, 0.44),
+      rgba(130, 96, 255, 0.36),
+      rgba(255, 104, 164, 0.4),
+      rgba(255, 218, 112, 0.44),
+      rgba(127, 252, 232, 0.44)
+    );
+  mix-blend-mode: color-dodge;
+  animation: packSingularityPulse 5.2s ease-in-out infinite;
+}
+
+/* Diamond micro-sparkle dust layer for shimmering packs */
+.pack-sparkle-dust {
+  background-image:
+    radial-gradient(2px 2px at 16% 22%, rgba(255, 255, 255, 0.96), transparent 65%),
+    radial-gradient(1.8px 1.8px at 82% 18%, rgba(154, 246, 255, 0.95), transparent 65%),
+    radial-gradient(2.2px 2.2px at 76% 36%, rgba(255, 236, 162, 0.95), transparent 65%),
+    radial-gradient(1.7px 1.7px at 22% 52%, rgba(226, 178, 255, 0.92), transparent 65%),
+    radial-gradient(2.1px 2.1px at 84% 64%, rgba(255, 255, 255, 0.96), transparent 65%),
+    radial-gradient(1.8px 1.8px at 28% 76%, rgba(138, 250, 226, 0.94), transparent 65%),
+    radial-gradient(2px 2px at 70% 80%, rgba(255, 224, 134, 0.95), transparent 65%),
+    radial-gradient(1.6px 1.6px at 46% 15%, rgba(255, 255, 255, 0.92), transparent 65%);
+  transform: translate(
+    calc((var(--pack-px-num, 50) - 50) * 0.22%),
+    calc((var(--pack-py-num, 50) - 50) * 0.22%)
+  );
+  mix-blend-mode: screen;
+  opacity: calc(0.45 + var(--pack-hyp, 0) * 0.55);
+}
+
+.pack-star-glint {
+  animation: packStarTwinkle 2.8s ease-in-out infinite;
+}
+
+/* Raised 3D embossed inner museum border bezel */
+.pack-embossed-frame {
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.42),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.34),
+    0 1px 2px rgba(0, 0, 0, 0.2);
+}

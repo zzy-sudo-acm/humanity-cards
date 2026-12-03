@@ -1,8 +1,87 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { soundEngine } from '../engine/soundEngine';
 import type { PackDefinition, Rarity, SpecialEventType } from '../types/game';
+import { PackEmblem3D } from './PackEmblem3D';
 
 export type TearDirection = 'ltr' | 'rtl';
+
+export type PackShimmerArchetype =
+  | 'singularity-mythic'
+  | 'prism-holo'
+  | 'bullion-gold'
+  | 'anomaly-glitch'
+  | 'starlight-foil'
+  | 'tactile-matte';
+
+export interface PackShimmerMeta {
+  archetype: PackShimmerArchetype;
+  badgeLabel: string | null;
+  badgeColor: string;
+}
+
+export function getPackShimmerMeta(pack: PackDefinition): PackShimmerMeta {
+  if (pack.id === 'mystery-singularity') {
+    return {
+      archetype: 'singularity-mythic',
+      badgeLabel: '✦ 奇点幻彩全息',
+      badgeColor: '#0f7e6e',
+    };
+  }
+  if (pack.id === 'mystery-uncatalogued') {
+    return {
+      archetype: 'starlight-foil',
+      badgeLabel: '✦ 暗银神秘流光',
+      badgeColor: '#664ca8',
+    };
+  }
+  if (
+    pack.visual.material === 'prismatic-holo' ||
+    pack.id === 'craft-holo-prism' ||
+    pack.id === 'level-silver-astrolabe' ||
+    pack.id === 'level-prism-chronicle'
+  ) {
+    return {
+      archetype: 'prism-holo',
+      badgeLabel: '✦ 棱镜全息闪',
+      badgeColor: '#1a7599',
+    };
+  }
+  if (
+    pack.visual.material === 'brushed-gold' ||
+    pack.id === 'tier-prestige-ssr' ||
+    pack.id === 'omni-deluxe'
+  ) {
+    return {
+      archetype: 'bullion-gold',
+      badgeLabel: '✦ 鎏金流光闪',
+      badgeColor: '#a86e14',
+    };
+  }
+  if (pack.visual.material === 'static-bag-404') {
+    return {
+      archetype: 'anomaly-glitch',
+      badgeLabel: '✦ 霓虹故障闪',
+      badgeColor: '#b33460',
+    };
+  }
+  if (
+    pack.id === 'domain-math-science' ||
+    pack.id === 'era-quantum-space' ||
+    pack.id === 'ach-solvay-folio' ||
+    pack.id === 'ach-relic-vault'
+  ) {
+    return {
+      archetype: 'starlight-foil',
+      badgeLabel: '✦ 星辉微闪',
+      badgeColor: '#4c5f8a',
+    };
+  }
+  return {
+    archetype: 'tactile-matte',
+    badgeLabel: null,
+    badgeColor: '#7a6f5f',
+  };
+}
 
 export interface TearStatusSnapshot {
   progress: number;
@@ -69,11 +148,32 @@ function shadeHex(hex: string, factor: number): string {
   return `rgb(${nr}, ${ng}, ${nb})`;
 }
 
+/** 4-point twinkling diamond star SVG for holographic & gilded booster packs */
+const TwinkleStar: React.FC<{
+  className?: string;
+  color?: string;
+  size?: number;
+  delay?: string;
+}> = ({ className = '', color = '#fffbe6', size = 14, delay = '0s' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    className={`pack-star-glint pointer-events-none ${className}`}
+    style={{ animationDelay: delay }}
+  >
+    <path
+      d="M12 0 L14.4 9.6 L24 12 L14.4 14.4 L12 24 L9.6 14.4 L0 12 L9.6 9.6 Z"
+      fill={color}
+    />
+  </svg>
+);
+
 /**
- * Tactile 3D Collectible Booster Pack with TRUE Bidirectional Progressive Foil Tearing:
- * - Pull Left -> Right: ONLY the left side splits & curls upward around the live hinge while the right side stays 100% flat & sealed!
- * - Pull Right -> Left: ONLY the right side splits & curls upward around the live hinge while the left side stays 100% flat & sealed!
- * - Supports 8 physical packaging materials & auto-contrast ink for bright light-mode gallery display.
+ * Tactile 3D Collectible Booster Pack with:
+ * - Sculpted high-relief 3D beveled emblems & live tilt parallax (`PackEmblem3D`)
+ * - 5-tier card-grade automatic + tilt-reactive foil shimmers & starlight sparkles
+ * - TRUE Bidirectional Progressive Foil Tearing (left-to-right OR right-to-left, keeping untouched side 100% sealed!)
  */
 export const TactilePack3D: React.FC<TactilePack3DProps> = ({
   pack,
@@ -94,6 +194,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
   const rafRef = useRef<number | null>(null);
 
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+  const [pointerOptical, setPointerOptical] = useState({ px: 50, py: 42, hyp: 0.28 });
   const [tearProgress, setTearProgress] = useState(0);
   const [tearDir, setTearDir] = useState<TearDirection | null>(null);
   const [isTearing, setIsTearing] = useState(false);
@@ -116,7 +217,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     }
   }, []);
 
-  // Notify parent whenever tear state changes
   useEffect(() => {
     onTearStateChange?.({
       progress: tearProgress,
@@ -126,7 +226,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     });
   }, [tearProgress, tearDir, tornOff, isTearing, onTearStateChange]);
 
-  // Reset seal cleanly on pack switch or resetKey increment
   useEffect(() => {
     cancelRunningAnim();
     tearMetaRef.current.active = false;
@@ -164,7 +263,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     [cancelRunningAnim, leakRarity, onTearComplete, pack.visual.openingStyle]
   );
 
-  // Animate tear from current progress to target (either snap-finish or snap-reseal or demo rip)
   const animateTearTo = useCallback(
     (from: number, to: number, dir: TearDirection, durationMs: number, completeAtEnd: boolean) => {
       cancelRunningAnim();
@@ -175,7 +273,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
 
       const tick = (now: number) => {
         const t = Math.min(1, (now - startTime) / durationMs);
-        // Smooth ease-out-cubic
         const eased = 1 - Math.pow(1 - t, 3);
         const val = from + (to - from) * eased;
         tearMetaRef.current.progress = val;
@@ -207,13 +304,11 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     [cancelRunningAnim, finishTear]
   );
 
-  // Handle programmatic demo rip button from parent inspector
   const lastDemoIdRef = useRef<number>(0);
   useEffect(() => {
     if (!demoRipCommand || demoRipCommand.id === lastDemoIdRef.current) return;
     lastDemoIdRef.current = demoRipCommand.id;
     if (displayOnly) return;
-    // Reset first then smoothly tear in requested direction
     tearMetaRef.current.completed = false;
     tearMetaRef.current.active = false;
     setTornOff(false);
@@ -252,7 +347,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     if (displayOnly || !tearMetaRef.current.active || tearMetaRef.current.completed) return;
     const dx = e.clientX - tearMetaRef.current.startX;
 
-    // Lock direction on first deliberate horizontal motion; allow flipping if back near 0
     if (!tearMetaRef.current.direction || tearMetaRef.current.progress < 0.03) {
       if (Math.abs(dx) >= 4) {
         const detected: TearDirection = dx > 0 ? 'ltr' : 'rtl';
@@ -308,28 +402,37 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     if (reducedMotion || tearMetaRef.current.active) return;
     const rect = packRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -ny * 14, ry: nx * 18 });
+    const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const relY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const nx = relX - 0.5;
+    const ny = relY - 0.5;
+    const hyp = Math.min(1, Math.hypot(nx * 2, ny * 2));
+    setTilt({ rx: -ny * 16, ry: nx * 20 });
+    setPointerOptical({ px: relX * 100, py: relY * 100, hyp });
   };
 
   const handlePackMouseLeave = () => {
     setTilt({ rx: 0, ry: 0 });
+    setPointerOptical({ px: 50, py: 42, hyp: 0.28 });
   };
 
   const v = pack.visual;
   const isRigidBox = v.material === 'velvet-box' || v.material === 'singularity-void';
   const isCompactSize = size === 'sm';
   const isLightPack = !locked && isLightHex(v.foilPrimary);
+  const shimmerMeta = getPackShimmerMeta(pack);
+  const shimmerArchetype = locked ? 'tactile-matte' : shimmerMeta.archetype;
 
-  // Adaptive museum typography colors for light vs dark pack foil
+  // Staggered phase delay per pack so gallery shimmers ripple organically rather than in lockstep
+  const sweepDelay = `${((pack.catalogOrder * 0.65) % 4.5).toFixed(2)}s`;
+
   const titleInk = locked ? '#7a7265' : isLightPack ? '#1d1711' : '#fbf5e9';
   const subtitleInk = locked ? '#6e6659' : isLightPack ? '#4f3f2c' : `${v.foilHighlight}dc`;
   const taglineInk = locked ? '#7d7569' : isLightPack ? '#3d3327' : 'rgba(235, 226, 210, 0.88)';
-  const badgeBg = isLightPack ? 'rgba(255, 252, 244, 0.72)' : 'rgba(8, 10, 14, 0.52)';
+  const badgeBg = isLightPack ? 'rgba(255, 252, 244, 0.74)' : 'rgba(8, 10, 14, 0.54)';
   const badgeBorder = isLightPack ? `${v.foilHighlight}55` : 'rgba(255, 255, 255, 0.16)';
   const badgeTextColor = isLightPack ? '#2b2217' : '#f0e7d8';
-  const emblemStroke = locked ? '#70685c' : isLightPack ? v.foilHighlight : v.foilHighlight;
+  const emblemStroke = locked ? '#70685c' : v.foilHighlight;
 
   const leakColor =
     leakEvent === 'god_pack'
@@ -337,158 +440,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
       : leakEvent === 'spacetime_rift' || leakEvent === 'archive_leak'
         ? '#3de8c9'
         : OPENING_STYLE_GLOW[v.openingStyle] || RARITY_LEAK_COLORS[leakRarity];
-
-  const renderEmblem = () => {
-    const color = emblemStroke;
-    if (locked) {
-      return (
-        <g stroke={color} fill="none" strokeWidth="1.5">
-          <circle cx="64" cy="64" r="42" strokeDasharray="4 4" strokeOpacity="0.6" />
-          <text x="64" y="76" fill={color} fontSize="34" fontFamily="Cinzel, serif" textAnchor="middle" fontWeight="700">
-            ?
-          </text>
-        </g>
-      );
-    }
-
-    switch (v.emblem) {
-      case 'polyhedron':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.6">
-            <circle cx="64" cy="64" r="46" strokeOpacity="0.38" strokeDasharray="3 4" />
-            <polygon points="64,18 104,42 104,86 64,110 24,86 24,42" fill={`${color}1a`} />
-            <polygon points="64,18 96,76 32,76" strokeOpacity="0.85" />
-            <polygon points="64,110 96,52 32,52" strokeOpacity="0.52" />
-            <circle cx="64" cy="64" r="5" fill={color} />
-          </g>
-        );
-      case 'prism':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.6">
-            <circle cx="64" cy="64" r="46" strokeOpacity="0.34" />
-            <ellipse cx="64" cy="64" rx="44" ry="18" strokeOpacity="0.62" />
-            <ellipse cx="64" cy="64" rx="44" ry="18" transform="rotate(60 64 64)" strokeOpacity="0.62" />
-            <polygon points="64,26 94,86 34,86" fill={`${color}20`} strokeWidth="1.9" />
-            <circle cx="64" cy="64" r="5" fill={color} />
-          </g>
-        );
-      case 'quill':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.6">
-            <circle cx="64" cy="64" r="46" strokeOpacity="0.38" />
-            <circle cx="64" cy="64" r="36" strokeOpacity="0.6" strokeDasharray="2 3" />
-            <path d="M 38 92 C 50 64, 70 42, 96 26 C 86 52, 72 72, 46 88 Z" fill={`${color}26`} />
-            <line x1="34" y1="98" x2="92" y2="30" strokeWidth="1.8" />
-          </g>
-        );
-      case 'stele':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.6">
-            <circle cx="64" cy="64" r="46" strokeOpacity="0.35" />
-            <path d="M 40 98 L 38 42 C 38 28, 52 24, 64 24 C 76 24, 90 28, 90 42 L 88 98 Z" fill={`${color}1c`} />
-            <line x1="46" y1="48" x2="82" y2="48" strokeOpacity="0.72" />
-            <line x1="46" y1="66" x2="82" y2="66" strokeOpacity="0.72" />
-            <line x1="46" y1="84" x2="82" y2="84" strokeOpacity="0.72" />
-          </g>
-        );
-      case 'glitch':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.7">
-            <rect x="26" y="28" width="76" height="72" strokeOpacity="0.65" />
-            <path d="M 34 64 L 50 64 L 56 44 L 66 84 L 74 56 L 82 68 L 94 68" />
-            <text x="64" y="92" fill={v.accentColor} fontSize="11" fontFamily="JetBrains Mono, monospace" textAnchor="middle">
-              404 // EX
-            </text>
-          </g>
-        );
-      case 'mystery':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.6">
-            <circle cx="64" cy="64" r="44" strokeDasharray="4 4" strokeOpacity="0.72" />
-            <circle cx="64" cy="64" r="30" fill={`${color}18`} />
-            <text x="64" y="76" fill={color} fontSize="34" fontFamily="Cinzel, serif" textAnchor="middle" fontWeight="700">
-              ?
-            </text>
-          </g>
-        );
-      case 'crown':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.7">
-            <circle cx="64" cy="64" r="46" strokeOpacity="0.38" />
-            <path d="M 30 82 L 38 44 L 54 62 L 64 36 L 74 62 L 90 44 L 98 82 Z" fill={`${color}26`} />
-            <line x1="30" y1="88" x2="98" y2="88" strokeWidth="2.1" />
-            <circle cx="64" cy="30" r="3.5" fill={color} />
-          </g>
-        );
-      case 'scroll-seal':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.6">
-            <circle cx="64" cy="64" r="42" strokeOpacity="0.44" />
-            <circle cx="64" cy="64" r="28" fill={`${v.accentColor}d8`} stroke={v.accentColor} strokeWidth="2" />
-            <polygon points="64,44 69,59 84,64 69,69 64,84 59,69 44,64 59,59" fill="#fdf6e4" stroke="none" />
-          </g>
-        );
-      case 'globe-east':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.6">
-            <rect x="30" y="30" width="68" height="68" rx="4" fill={`${v.accentColor}24`} strokeWidth="1.8" />
-            <rect x="38" y="38" width="52" height="52" strokeOpacity="0.65" strokeDasharray="3 3" />
-            <circle cx="64" cy="64" r="18" strokeWidth="1.7" />
-            <line x1="64" y1="30" x2="64" y2="98" strokeOpacity="0.55" />
-            <line x1="30" y1="64" x2="98" y2="64" strokeOpacity="0.55" />
-          </g>
-        );
-      case 'laurel':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.65">
-            <circle cx="64" cy="64" r="44" strokeOpacity="0.35" />
-            <path d="M 46 94 C 28 74, 30 42, 54 28" strokeWidth="1.9" />
-            <path d="M 82 94 C 100 74, 98 42, 74 28" strokeWidth="1.9" />
-            <polygon points="64,36 74,56 94,58 78,72 82,92 64,82 46,92 50,72 34,58 54,56" fill={`${color}22`} />
-          </g>
-        );
-      case 'rocket':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.6">
-            <circle cx="64" cy="64" r="46" strokeOpacity="0.34" strokeDasharray="4 4" />
-            <circle cx="44" cy="84" r="16" fill={`${color}1c`} />
-            <circle cx="88" cy="40" r="10" fill={`${color}28`} />
-            <path d="M 52 72 C 62 50, 74 42, 82 40" strokeWidth="1.8" strokeDasharray="4 3" />
-            <polygon points="74,40 84,38 78,48" fill={color} />
-          </g>
-        );
-      case 'gold-bar':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.75">
-            <polygon points="34,42 94,42 104,86 24,86" fill={`${color}1e`} />
-            <polygon points="42,50 86,50 93,78 35,78" strokeOpacity="0.72" />
-            <text x="64" y="70" fill={color} fontSize="16" fontFamily="Cinzel, serif" textAnchor="middle" fontWeight="700">
-              24K
-            </text>
-          </g>
-        );
-      case 'singularity':
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.6">
-            <circle cx="64" cy="64" r="46" strokeOpacity="0.45" strokeDasharray="3 5" />
-            <ellipse cx="64" cy="64" rx="50" ry="16" stroke={v.accentColor} strokeWidth="1.8" transform="rotate(-18 64 64)" />
-            <ellipse cx="64" cy="64" rx="44" ry="12" stroke={color} strokeOpacity="0.72" transform="rotate(24 64 64)" />
-            <circle cx="64" cy="64" r="18" fill="#06050c" stroke={color} strokeWidth="2.2" />
-            <circle cx="64" cy="64" r="5" fill={v.accentColor} stroke="none" />
-          </g>
-        );
-      case 'compass':
-      default:
-        return (
-          <g stroke={color} fill="none" strokeWidth="1.5">
-            <circle cx="64" cy="64" r="46" strokeOpacity="0.42" />
-            <circle cx="64" cy="64" r="36" strokeOpacity="0.72" strokeDasharray="3 3" />
-            <polygon points="64,16 71,56 112,64 71,72 64,112 57,72 16,64 57,56" fill={`${color}22`} />
-            <circle cx="64" cy="64" r="6" fill={color} />
-          </g>
-        );
-    }
-  };
 
   const renderMaterialOverlay = () => {
     if (locked) return null;
@@ -510,6 +461,128 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             <div className="absolute bottom-0 inset-x-0 h-2.5 pack-mat-hazard-404 pointer-events-none z-20 opacity-90" />
           </>
         );
+      default:
+        return null;
+    }
+  };
+
+  /** Card-grade automatic + tilt-reactive holographic shimmer & twinkling starlight layers */
+  const renderShimmerLayers = () => {
+    if (locked || shimmerArchetype === 'tactile-matte') return null;
+
+    const starSm = isCompactSize ? 9 : 14;
+    const starMd = isCompactSize ? 12 : 18;
+
+    switch (shimmerArchetype) {
+      case 'prism-holo':
+        return (
+          <>
+            <div
+              className={`absolute inset-0 pointer-events-none z-20 ${
+                isLightPack ? 'pack-shimmer-prism-grating-light' : 'pack-shimmer-prism-grating'
+              }`}
+            />
+            {!reducedMotion && (
+              <div
+                className={`${
+                  isLightPack ? 'pack-shimmer-prism-beam-light' : 'pack-shimmer-prism-beam'
+                } pointer-events-none z-20`}
+                style={{ animationDelay: sweepDelay }}
+              />
+            )}
+            <div className="absolute inset-0 pack-sparkle-dust pointer-events-none z-20" />
+            {!reducedMotion && (
+              <>
+                <TwinkleStar className="absolute top-[22%] left-[15%] z-20" color="#ffffff" size={starMd} delay={sweepDelay} />
+                <TwinkleStar className="absolute top-[30%] right-[14%] z-20" color={isLightPack ? '#0e8fb8' : '#9ef4ff'} size={starSm} delay="1.2s" />
+                <TwinkleStar className="absolute bottom-[28%] left-[18%] z-20" color={isLightPack ? '#8450d6' : '#e8c2ff'} size={starSm} delay="2.1s" />
+                <TwinkleStar className="absolute bottom-[24%] right-[18%] z-20" color={isLightPack ? '#d48d1c' : '#fff4c4'} size={starMd} delay="0.6s" />
+              </>
+            )}
+          </>
+        );
+
+      case 'bullion-gold':
+        return (
+          <>
+            <div className="absolute inset-0 pack-shimmer-gold-glaze pointer-events-none z-20" />
+            {!reducedMotion && (
+              <div
+                className="pack-shimmer-gold-beam pointer-events-none z-20"
+                style={{ animationDelay: sweepDelay }}
+              />
+            )}
+            <div className="absolute inset-0 pack-sparkle-dust pointer-events-none z-20 opacity-85" />
+            {!reducedMotion && (
+              <>
+                <TwinkleStar className="absolute top-[20%] right-[16%] z-20" color="#fffbe0" size={starMd} delay={sweepDelay} />
+                <TwinkleStar className="absolute top-[42%] left-[13%] z-20" color="#ffe082" size={starSm} delay="1.5s" />
+                <TwinkleStar className="absolute bottom-[26%] right-[15%] z-20" color="#fff9d6" size={starSm} delay="2.4s" />
+              </>
+            )}
+          </>
+        );
+
+      case 'starlight-foil':
+        return (
+          <>
+            {!reducedMotion && (
+              <div
+                className="pack-shimmer-starlight-beam pointer-events-none z-20"
+                style={{ animationDelay: sweepDelay }}
+              />
+            )}
+            {!reducedMotion && (
+              <>
+                <TwinkleStar className="absolute top-[24%] right-[16%] z-20" color="#eef8ff" size={starSm} delay={sweepDelay} />
+                <TwinkleStar className="absolute bottom-[30%] left-[15%] z-20" color="#ffe8a8" size={starSm} delay="1.9s" />
+              </>
+            )}
+          </>
+        );
+
+      case 'anomaly-glitch':
+        return (
+          <>
+            <div className="absolute inset-0 pack-shimmer-anomaly-oil pointer-events-none z-20" />
+            {!reducedMotion && (
+              <div
+                className="pack-shimmer-anomaly-scan pointer-events-none z-20"
+                style={{ animationDelay: sweepDelay }}
+              />
+            )}
+            {!reducedMotion && (
+              <>
+                <TwinkleStar className="absolute top-[24%] left-[16%] z-20" color="#5df5d8" size={starSm} delay={sweepDelay} />
+                <TwinkleStar className="absolute bottom-[27%] right-[15%] z-20" color="#ff6198" size={starMd} delay="1.1s" />
+              </>
+            )}
+          </>
+        );
+
+      case 'singularity-mythic':
+        return (
+          <>
+            <div className="absolute inset-0 pack-shimmer-singularity-aura pointer-events-none z-20" />
+            {!reducedMotion && (
+              <div
+                className="pack-shimmer-prism-beam pointer-events-none z-20"
+                style={{ animationDelay: sweepDelay }}
+              />
+            )}
+            <div className="absolute inset-0 pack-sparkle-dust pointer-events-none z-20" />
+            {!reducedMotion && (
+              <>
+                <TwinkleStar className="absolute top-[18%] left-[14%] z-20" color="#7ffce8" size={starMd} delay={sweepDelay} />
+                <TwinkleStar className="absolute top-[25%] right-[13%] z-20" color="#ffd86b" size={starMd} delay="0.9s" />
+                <TwinkleStar className="absolute top-[52%] left-[10%] z-20" color="#d4b3ff" size={starSm} delay="1.7s" />
+                <TwinkleStar className="absolute bottom-[26%] right-[15%] z-20" color="#ffffff" size={starMd} delay="2.2s" />
+                <TwinkleStar className="absolute bottom-[22%] left-[22%] z-20" color="#ff85b3" size={starSm} delay="0.4s" />
+              </>
+            )}
+          </>
+        );
+
       default:
         return null;
     }
@@ -563,7 +636,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               : 'inset 0 1px 0 rgba(255,255,255,0.28)',
           }}
         >
-          {/* Left & Right subtle physical tear notches on full-size interactive packs */}
           {!isCompactSize && !isRigidBox && (
             <>
               <span
@@ -585,7 +657,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             </>
           )}
 
-          {/* Extra specular bend glint when flap lifts toward overhead light */}
           {isFlapLayer && (
             <div
               className="absolute inset-0 pointer-events-none"
@@ -598,7 +669,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             />
           )}
 
-          {/* Center / side tear prompt */}
           {isCompactSize ? (
             <>
               <span
@@ -653,7 +723,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     );
   };
 
-  // Size classes tuned for sm (gallery) and md (inspector & tear studio)
   const containerDims = isCompactSize
     ? 'w-[174px] h-[256px]'
     : pack.cardsPerPack >= 7
@@ -671,20 +740,17 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
         ? 'h-[330px] sm:h-[350px]'
         : 'h-[352px] sm:h-[376px]';
 
-  // Compute exact progressive split geometry!
   const p = tearProgress;
   const pct = p * 100;
   const activeDir: TearDirection = tearDir ?? 'ltr';
   const isActivelySplit = !displayOnly && !tornOff && p > 0.005;
 
-  // Sealed segment clip: hides ONLY the torn portion, keeping the untouched side 100% FLAT & CLOSED
   const sealedClipPath = isActivelySplit
     ? activeDir === 'ltr'
       ? `inset(0 0 0 ${pct}%)`
       : `inset(0 ${pct}% 0 0)`
     : undefined;
 
-  // Peeled flap clip: shows ONLY the torn portion, hinged at the exact live tear seam!
   const flapClipPath =
     activeDir === 'ltr'
       ? `inset(0 ${100 - pct}% 0 0)`
@@ -693,13 +759,9 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
   const flapTransformOrigin =
     activeDir === 'ltr' ? `${pct}% 100%` : `${100 - pct}% 100%`;
 
-  // Sign check:
-  // - LTR (left side torn, pivot at right-bottom of torn flap): POSITIVE clockwise deg lifts LEFT side UP!
-  // - RTL (right side torn, pivot at left-bottom of torn flap): NEGATIVE counter-clockwise deg lifts RIGHT side UP!
   const peelAngleDeg = (9 + p * 20) * (activeDir === 'ltr' ? 1 : -1);
   const flapTransform = `translateY(${-p * 3}px) rotate(${peelAngleDeg}deg)`;
 
-  // Detached flyaway animation when fully torn
   const flyawayTransform =
     activeDir === 'ltr'
       ? 'translateX(76px) translateY(-76px) rotate(32deg) scale(0.88)'
@@ -714,19 +776,21 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
       className={`relative flex flex-col items-center select-none ${displayOnly ? 'cursor-pointer' : ''}`}
       onClick={displayOnly ? () => onClickDisplay?.() : undefined}
     >
-      {/* Warm realistic contact shadow on sunlit gallery tabletop */}
+      {/* Grounded contact shadow on sunlit museum tabletop */}
       <div
         className={`absolute ${isCompactSize ? '-bottom-3 w-36 h-5 blur-md' : '-bottom-6 w-64 h-8 blur-xl'} rounded-full pointer-events-none transition-all duration-300`}
         style={{
           background:
             isTearing || tornOff
               ? `radial-gradient(ellipse, ${leakColor}66 0%, rgba(56, 44, 28, 0.24) 55%, transparent 78%)`
-              : 'radial-gradient(ellipse, rgba(46, 36, 22, 0.32) 0%, rgba(46, 36, 22, 0.1) 55%, transparent 78%)',
+              : shimmerArchetype === 'singularity-mythic'
+                ? 'radial-gradient(ellipse, rgba(124, 96, 232, 0.36) 0%, rgba(46, 36, 22, 0.16) 55%, transparent 78%)'
+                : 'radial-gradient(ellipse, rgba(46, 36, 22, 0.34) 0%, rgba(46, 36, 22, 0.1) 55%, transparent 78%)',
           transform: `scale(${tornOff ? 1.18 : 1})`,
         }}
       />
 
-      {/* Pack-specific Opening Burst Ring on complete tear */}
+      {/* Opening Burst Flash Ring */}
       {tornOff && !reducedMotion && !displayOnly && (
         <div className="absolute -top-6 inset-x-0 flex items-center justify-center pointer-events-none z-50">
           <div
@@ -738,7 +802,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
         </div>
       )}
 
-      {/* NOTE: No overflow-hidden here so torn foil flap curls freely above the top edge! */}
+      {/* Outer 3D perspective stage (no overflow-hidden so peeled strip curls freely!) */}
       <div
         ref={packRef}
         onMouseMove={handlePackMouseMove}
@@ -747,6 +811,11 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
         style={{
           perspective: '1150px',
           ['--pack-ry' as string]: `${tilt.ry}deg`,
+          ['--pack-px' as string]: `${pointerOptical.px.toFixed(1)}%`,
+          ['--pack-py' as string]: `${pointerOptical.py.toFixed(1)}%`,
+          ['--pack-px-num' as string]: pointerOptical.px.toFixed(1),
+          ['--pack-py-num' as string]: pointerOptical.py.toFixed(1),
+          ['--pack-hyp' as string]: pointerOptical.hyp.toFixed(2),
         }}
       >
         <div
@@ -756,7 +825,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             transformStyle: 'preserve-3d',
           }}
         >
-          {/* ================= PEEKING GOLDEN CARD EDGE (Revealed after complete tear!) ================= */}
+          {/* ================= PEEKING GOLDEN CARD EDGE (After full tear) ================= */}
           {!displayOnly && (
             <div
               className="absolute left-[9%] right-[9%] top-[34px] h-[38px] rounded-t-[10px] z-10 pointer-events-none transition-all duration-500 ease-out overflow-hidden"
@@ -778,7 +847,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             </div>
           )}
 
-          {/* ================= TOP TEARABLE STRIP ASSEMBLY (2-LAYER PROGRESSIVE SPLIT!) ================= */}
+          {/* ================= TOP TEARABLE STRIP ASSEMBLY ================= */}
           <div
             ref={stripRef}
             data-testid="pack-tear-strip"
@@ -794,7 +863,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             }}
             title={displayOnly ? pack.name : '按住顶部封条，向左或向右滑动撕开卡包'}
           >
-            {/* A. Exposed Open Mouth & Light Slit — STRICTLY inside the torn span! */}
+            {/* A. Exposed Open Mouth & Light Slit — STRICTLY across torn span */}
             {!displayOnly && (isActivelySplit || tornOff) && (
               <div
                 data-testid="pack-tear-slit"
@@ -805,7 +874,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
                   width: tornOff ? '100%' : `${Math.max(4, pct)}%`,
                 }}
               >
-                {/* Dark recessed interior foil lip */}
                 <div
                   className="w-full h-[9px] rounded-[2px]"
                   style={{
@@ -814,7 +882,6 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
                     boxShadow: `0 0 18px ${leakColor}, 0 0 36px ${leakColor}aa`,
                   }}
                 />
-                {/* Intense white-hot energy slit strictly along torn region */}
                 <div
                   className="absolute inset-x-0 h-[3px] rounded-full bg-white"
                   style={{
@@ -824,7 +891,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               </div>
             )}
 
-            {/* B. Live Tear-Point Spark right on the moving hinge! */}
+            {/* B. Live Tear-Point Spark right on moving hinge */}
             {isActivelySplit && (
               <div
                 data-testid="pack-tear-hinge-spark"
@@ -837,7 +904,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               />
             )}
 
-            {/* C. SEALED STRIP LAYER — Untouched side stays 100% FLAT & SEALED SHUT! */}
+            {/* C. SEALED STRIP LAYER — Untouched side stays 100% FLAT & SEALED */}
             {!tornOff && (
               <div
                 data-testid="pack-strip-sealed"
@@ -852,7 +919,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               </div>
             )}
 
-            {/* D. PEELED FLAP LAYER — ONLY the pulled side lifts & curls upward around live hinge! */}
+            {/* D. PEELED FLAP LAYER — Pulled side curls UPWARD around live hinge */}
             {isActivelySplit && (
               <div
                 data-testid="pack-strip-peeled"
@@ -869,7 +936,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               </div>
             )}
 
-            {/* E. DETACHED FLYAWAY STRIP — Smoothly flies off in pull direction once fully torn */}
+            {/* E. DETACHED FLYAWAY STRIP */}
             {tornOff && (
               <div
                 data-testid="pack-strip-flyaway"
@@ -896,10 +963,10 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               boxShadow: locked
                 ? '0 10px 22px rgba(42,32,20,0.28), inset 0 0 0 1px rgba(255,255,255,0.08)'
                 : isRigidBox
-                  ? `0 22px 44px rgba(42, 32, 20, 0.34), inset 0 0 0 2px ${v.foilHighlight}66, inset 0 0 24px ${v.accentColor}22`
+                  ? `0 22px 44px rgba(42, 32, 20, 0.36), inset 0 0 0 2px ${v.foilHighlight}70, inset 0 0 24px ${v.accentColor}26`
                   : isLightPack
-                    ? `0 18px 34px rgba(56, 42, 24, 0.22), inset 0 0 0 1px rgba(94, 72, 38, 0.28), inset 0 10px 24px rgba(255, 255, 255, 0.45)`
-                    : `0 20px 38px rgba(34, 26, 16, 0.34), inset 0 0 0 1px ${v.foilHighlight}40, inset 0 10px 22px rgba(255, 255, 255, 0.08)`,
+                    ? `0 18px 34px rgba(56, 42, 24, 0.24), inset 0 0 0 1px rgba(94, 72, 38, 0.3), inset 0 10px 24px rgba(255, 255, 255, 0.48)`
+                    : `0 20px 38px rgba(34, 26, 16, 0.36), inset 0 0 0 1px ${v.foilHighlight}45, inset 0 10px 22px rgba(255, 255, 255, 0.08)`,
             }}
           >
             {/* Open top lip metallic shadow once torn */}
@@ -912,10 +979,10 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               />
             )}
 
-            {/* Background geometric pattern */}
+            {/* Background engraved guilloché pattern */}
             {!locked && (
               <svg
-                className={`absolute inset-0 w-full h-full pointer-events-none ${isLightPack ? 'opacity-[0.18]' : 'opacity-[0.14]'}`}
+                className={`absolute inset-0 w-full h-full pointer-events-none ${isLightPack ? 'opacity-[0.17]' : 'opacity-[0.14]'}`}
                 viewBox="0 0 280 380"
                 fill="none"
                 preserveAspectRatio="xMidYMid slice"
@@ -985,19 +1052,44 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               </svg>
             )}
 
-            {/* Inner archival frame */}
+            {/* Raised 3D Embossed Museum Frame + Corner Foil Rivets */}
             <div
-              className={`absolute ${isCompactSize ? 'inset-2' : 'inset-3'} rounded-[4px] pointer-events-none`}
+              className={`absolute ${isCompactSize ? 'inset-2' : 'inset-3'} rounded-[5px] pointer-events-none pack-embossed-frame`}
               style={{
-                border: `1px solid ${
-                  locked
-                    ? 'rgba(255,255,255,0.08)'
-                    : isLightPack
-                      ? `${v.foilHighlight}45`
-                      : `${v.foilHighlight}42`
+                border: `1.2px solid ${
+                  locked ? 'rgba(255,255,255,0.08)' : `${v.foilHighlight}58`
                 }`,
               }}
-            />
+            >
+              {!isCompactSize && !locked && (
+                <>
+                  <span
+                    className="absolute top-1.5 left-1.5 w-2 h-2 rounded-full"
+                    style={{
+                      background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.45))`,
+                    }}
+                  />
+                  <span
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
+                    style={{
+                      background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.45))`,
+                    }}
+                  />
+                  <span
+                    className="absolute bottom-1.5 left-1.5 w-2 h-2 rounded-full"
+                    style={{
+                      background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.45))`,
+                    }}
+                  />
+                  <span
+                    className="absolute bottom-1.5 right-1.5 w-2 h-2 rounded-full"
+                    style={{
+                      background: `radial-gradient(circle at 30% 30%, #ffffff, ${v.foilHighlight} 55%, rgba(0,0,0,0.45))`,
+                    }}
+                  />
+                </>
+              )}
+            </div>
 
             {/* Top Edition Header */}
             <div
@@ -1020,29 +1112,22 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               </span>
             </div>
 
-            {/* Center Emblem & Pack Title */}
+            {/* Center 3D Sculpted Emblem & Embossed Title */}
             <div className="relative z-10 flex flex-col items-center my-auto">
-              <div className={`relative ${isCompactSize ? 'w-16 h-16' : 'w-32 h-32'} flex items-center justify-center`}>
-                {!locked && (
-                  <div
-                    className={`absolute inset-0 rounded-full blur-2xl ${isLightPack ? 'opacity-22' : 'opacity-34'}`}
-                    style={{ backgroundColor: v.accentColor }}
-                  />
-                )}
-                <svg
-                  viewBox="0 0 128 128"
-                  className={`${isCompactSize ? 'w-16 h-16' : 'w-32 h-32'}`}
-                  style={{
-                    filter: isLightPack
-                      ? 'drop-shadow(0 3px 6px rgba(42, 30, 14, 0.18))'
-                      : 'drop-shadow(0 6px 14px rgba(0, 0, 0, 0.7))',
-                  }}
-                >
-                  {renderEmblem()}
-                </svg>
-              </div>
+              <PackEmblem3D
+                packId={pack.id}
+                emblem={v.emblem}
+                foilHighlight={v.foilHighlight}
+                accentColor={v.accentColor}
+                foilPrimary={v.foilPrimary}
+                isLightPack={isLightPack}
+                locked={locked}
+                compact={isCompactSize}
+                tiltRx={tilt.rx}
+                tiltRy={tilt.ry}
+              />
 
-              <div className={`${isCompactSize ? 'mt-1.5' : 'mt-3'} text-center px-1`}>
+              <div className={`${isCompactSize ? 'mt-1' : 'mt-2.5'} text-center px-1`}>
                 {!isCompactSize && (
                   <div
                     className="font-display text-[10px] tracking-[0.28em] uppercase font-semibold"
@@ -1053,13 +1138,13 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
                 )}
                 <h2
                   className={`${
-                    isCompactSize ? 'text-[12.5px] leading-snug' : 'text-xl sm:text-2xl leading-tight'
+                    isCompactSize ? 'text-[12px] leading-snug' : 'text-xl sm:text-2xl leading-tight'
                   } font-bold tracking-[0.04em] mt-0.5 line-clamp-2`}
                   style={{
                     color: titleInk,
                     textShadow: isLightPack
-                      ? '0 1px 0 rgba(255,255,255,0.5)'
-                      : '0 2px 8px rgba(0,0,0,0.55)',
+                      ? '0 1px 0 rgba(255,255,255,0.65), 0 2px 4px rgba(56,40,18,0.16)'
+                      : '0 2px 10px rgba(0,0,0,0.68)',
                   }}
                 >
                   {locked ? '未知神秘卡包' : pack.name}
@@ -1078,7 +1163,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             {/* Bottom Pack Specs */}
             <div
               className={`relative z-10 ${
-                isCompactSize ? 'pt-1.5' : 'pt-3'
+                isCompactSize ? 'pt-1.5' : 'pt-2.5'
               } flex flex-col items-center gap-1.5`}
               style={{
                 borderTop: `1px solid ${isLightPack ? 'rgba(66, 48, 22, 0.18)' : 'rgba(255, 255, 255, 0.14)'}`,
@@ -1118,8 +1203,9 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
               </p>
             </div>
 
-            {/* Material-specific physical shader layers */}
+            {/* Material Shaders + Card-Grade Shimmer Effects + Tactile Pillow Specular */}
             {renderMaterialOverlay()}
+            {renderShimmerLayers()}
             <div
               className={`absolute inset-0 pointer-events-none z-20 ${
                 isLightPack ? 'pack-pillow-highlight-light' : 'pack-pillow-highlight'

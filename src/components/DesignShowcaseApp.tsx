@@ -3,7 +3,12 @@ import { PACKS, PACK_SHELF_CATEGORY_META, PACK_TIER_META } from '../config/packs
 import { NEWTON_CHARACTER } from '../data/charactersSchema';
 import type { PackDefinition, PackMaterialStyle, PackShelfCategory } from '../types/game';
 import { CharacterCard3D } from './CharacterCard3D';
-import { TactilePack3D, type TearDirection, type TearStatusSnapshot } from './TactilePack3D';
+import {
+  getPackShimmerMeta,
+  TactilePack3D,
+  type TearDirection,
+  type TearStatusSnapshot,
+} from './TactilePack3D';
 
 type ShowcaseTab = 'packs' | 'newton';
 type CategoryFilter = 'all' | PackShelfCategory;
@@ -130,6 +135,7 @@ export const DesignShowcaseApp: React.FC = () => {
   const renderPackTile = (pack: PackDefinition) => {
     const tierMeta = PACK_TIER_META[pack.tier];
     const catMeta = PACK_SHELF_CATEGORY_META[pack.shelfCategory];
+    const shimmerMeta = getPackShimmerMeta(pack);
 
     return (
       <div
@@ -173,9 +179,22 @@ export const DesignShowcaseApp: React.FC = () => {
           <p className="text-[11px] text-[#6d6355] mt-1 line-clamp-1">{pack.tagline}</p>
 
           <div className="mt-2.5 flex items-center justify-between gap-1 text-[10px]">
-            <span className="px-2 py-0.5 rounded bg-[#f1ebdc] text-[#5c5040] border border-[#e0d6c2] truncate">
-              {MATERIAL_LABELS[pack.visual.material]}
-            </span>
+            {shimmerMeta.badgeLabel ? (
+              <span
+                className="px-2 py-0.5 rounded font-semibold truncate"
+                style={{
+                  color: shimmerMeta.badgeColor,
+                  backgroundColor: `${shimmerMeta.badgeColor}14`,
+                  border: `1px solid ${shimmerMeta.badgeColor}38`,
+                }}
+              >
+                {shimmerMeta.badgeLabel}
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded bg-[#f1ebdc] text-[#5c5040] border border-[#e0d6c2] truncate">
+                {MATERIAL_LABELS[pack.visual.material]}
+              </span>
+            )}
             <span
               className="shrink-0 font-mono-archival font-semibold"
               style={{ color: catMeta.color }}
@@ -261,8 +280,8 @@ export const DesignShowcaseApp: React.FC = () => {
                 25 款人物卡包全览与撕包工坊
               </h1>
               <p className="text-xs sm:text-[13.5px] text-[#665c4e] mt-1.5 max-w-3xl leading-relaxed">
-                涵盖 8 种实体包装材质（牛皮纸蜡封、大理石碑纹、铂金全息箔、24K 拉丝金砖、天鹅绒硬匣、404 防静电袋等）与 3–10 张不同规格。点击任意卡包即可放大并测试
-                <strong className="text-[#1f1912]">左拉 / 右拉双向渐进撕口</strong>。
+                每款卡包均采用<strong className="text-[#1f1912]">立体浮雕压纹徽章</strong>与 8 种实体封装材质，其中高阶、全息、鎏金、404 异常及奇点卡包附带
+                <strong className="text-[#1f1912]">闪卡级动态流光与星芒闪烁</strong>。点击任意卡包即可放大倾斜赏玩并测试左右双向渐进撕口。
               </p>
             </div>
 
