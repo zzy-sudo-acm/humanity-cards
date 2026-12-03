@@ -44,63 +44,56 @@ export const HumanityApp: React.FC = () => {
 
   return (
     <div className="light-museum-table min-h-screen w-full text-[#1e1b17] flex flex-col">
-      {/* ================= CLEAN SUNLIT MUSEUM TOP NAVIGATION (3 CORE TABS) ================= */}
-      <header className="sticky top-0 z-40 bg-[#f6f2e9]/94 backdrop-blur-md border-b border-[#dfd6c4]">
+      {/* ================= FLOATING AIRY MUSEUM HEADER (NO HEAVY BOX BORDER ON DRAW TABLE!) ================= */}
+      <header
+        className={`sticky top-0 z-40 transition-colors ${
+          activeTab === 'draw'
+            ? 'bg-transparent'
+            : 'bg-[#f6f2e9]/92 backdrop-blur-md border-b border-[#dfd6c4]'
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          {/* Brand */}
+          {/* Quiet Brand Mark */}
           <div
             onClick={() => setActiveTab('draw')}
-            className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+            className="flex items-center gap-2 min-w-0 cursor-pointer opacity-85 hover:opacity-100 transition-opacity"
           >
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#e7c368] to-[#9c6e1b] flex items-center justify-center text-[#fff9e8] font-display text-sm font-bold shadow-sm shrink-0">
+            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#e7c368] to-[#9c6e1b] flex items-center justify-center text-[#fff9e8] font-display text-xs font-bold shadow-xs shrink-0">
               H
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-display text-sm sm:text-base font-bold tracking-[0.16em] text-[#1e1913]">
-                  HUMANITY
-                </span>
-                <span className="hidden lg:inline text-xs text-[#8a7d68]">·</span>
-                <span className="hidden lg:inline text-xs font-semibold text-[#544a3c] truncate">
-                  人类群星闪耀时
-                </span>
-              </div>
-              <p className="hidden sm:block text-[10px] text-[#7a6f5e] tracking-[0.04em] truncate">
-                人类文明人物典藏馆
-              </p>
-            </div>
+            <span className="hidden sm:inline font-display text-xs font-bold tracking-[0.18em] text-[#4d4336]">
+              HUMANITY
+            </span>
           </div>
 
-          {/* EXACTLY 3 FOCUSED NAVIGATION TABS */}
-          <nav className="flex items-center gap-1 bg-[#ebe4d4] p-1 rounded-full border border-[#d9ceb8]">
+          {/* EXACTLY 3 MINIMAL NAVIGATION PILLS */}
+          <nav className="flex items-center gap-1 bg-[#fbf9f4]/82 backdrop-blur-md p-1 rounded-full border border-[#dfd5c1] shadow-[0_4px_16px_rgba(48,38,22,0.06)]">
             <button
               type="button"
               data-testid="nav-draw"
               onClick={() => setActiveTab('draw')}
-              className={`px-3.5 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer ${
+              className={`px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer ${
                 activeTab === 'draw'
-                  ? 'bg-[#1f1a14] text-[#faf5ea] shadow-sm'
-                  : 'text-[#5e5446] hover:text-[#1f1912]'
+                  ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
+                  : 'text-[#665b4c] hover:text-[#1f1912]'
               }`}
             >
-              抽卡展台
+              抽卡
             </button>
             <button
               type="button"
               data-testid="nav-vault"
               onClick={() => setActiveTab('vault')}
-              className={`px-3.5 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'vault'
-                  ? 'bg-[#1f1a14] text-[#faf5ea] shadow-sm'
-                  : 'text-[#5e5446] hover:text-[#1f1912]'
+                  ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
+                  : 'text-[#665b4c] hover:text-[#1f1912]'
               }`}
             >
-              <span>人物藏馆</span>
+              <span>藏馆</span>
               <span
-                className={`font-mono-archival text-[10px] px-1.5 py-0.2 rounded-full ${
-                  activeTab === 'vault'
-                    ? 'bg-white/15 text-[#ffebb3]'
-                    : 'bg-[#dfd6c3] text-[#5e5446]'
+                className={`font-mono-archival text-[10px] ${
+                  activeTab === 'vault' ? 'text-[#ffebb3]' : 'text-[#8c7f6c]'
                 }`}
               >
                 {game.metrics.uniqueOwned}/{CHARACTER_CATALOG.length}
@@ -110,48 +103,40 @@ export const HumanityApp: React.FC = () => {
               type="button"
               data-testid="nav-honors"
               onClick={() => setActiveTab('honors')}
-              className={`relative px-3.5 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`relative px-4 sm:px-5 py-1.5 rounded-full text-xs sm:text-[13px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeTab === 'honors'
-                  ? 'bg-[#1f1a14] text-[#faf5ea] shadow-sm'
-                  : 'text-[#5e5446] hover:text-[#1f1912]'
+                  ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
+                  : 'text-[#665b4c] hover:text-[#1f1912]'
               }`}
             >
-              <span>荣誉与星图</span>
+              <span>星图与成就</span>
               {game.totalHonorsBadgeCount > 0 && (
-                <span className="inline-flex items-center justify-center min-w-[17px] h-[17px] px-1 rounded-full bg-[#cf3e26] text-white font-mono-archival text-[10px] font-extrabold">
+                <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-[#cf3e26] text-white font-mono-archival text-[9.5px] font-extrabold">
                   {game.totalHonorsBadgeCount}
                 </span>
               )}
             </button>
           </nav>
 
-          {/* Compact Museum HUD (Level + Coins + Sound) */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Compact Quiet HUD */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab('honors')}
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#fbf9f4] hover:bg-[#f1eadb] border border-[#dcd1bc] text-xs font-bold text-[#3f3528] cursor-pointer"
-              title="查看馆长等级与晋升奖励"
+              className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-[#fbf9f4]/80 hover:bg-[#fbf9f4] border border-[#dfd5c1] font-mono-archival text-[11px] font-bold text-[#8c6114] cursor-pointer"
+              title="查看馆长等级"
             >
-              <span className="text-[#9e6a12] font-mono-archival">
-                Lv.{game.levelInfo.current.level}
-              </span>
-              <span className="w-10 h-1.5 rounded-full bg-[#e6decb] overflow-hidden">
-                <span
-                  className="block h-full bg-[#c99124]"
-                  style={{ width: `${Math.round(game.levelInfo.progressRatio * 100)}%` }}
-                />
-              </span>
+              Lv.{game.levelInfo.current.level}
             </button>
 
-            <div className="px-3 py-1 rounded-full bg-[#fff8e4] border border-[#dfc074] font-mono-archival text-xs font-extrabold text-[#8a5d0c]">
+            <div className="px-2.5 py-1 rounded-full bg-[#fbf9f4]/80 border border-[#dfd5c1] font-mono-archival text-[11px] font-extrabold text-[#7d540d]">
               🪙 {game.save.coins}
             </div>
 
             <button
               type="button"
               onClick={() => setMuted((m) => !m)}
-              className="w-8 h-8 rounded-full bg-[#fbf9f4] hover:bg-[#efe8d8] border border-[#d9ceb8] text-xs flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 rounded-full bg-[#fbf9f4]/80 hover:bg-[#fbf9f4] border border-[#dfd5c1] text-xs flex items-center justify-center cursor-pointer"
               title={muted ? '开启音效' : '静音'}
             >
               {muted ? '🔇' : '🔊'}

@@ -86,6 +86,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   onJumpToVault,
 }) => {
   const [shelfTab, setShelfTab] = useState<ShelfTab>('permanent');
+  const [packDrawerOpen, setPackDrawerOpen] = useState(false);
   const [selectedPackId, setSelectedPackId] = useState<PackId>('domain-math-science');
 
   const [phase, setPhase] = useState<DrawFlowPhase>('sealed');
@@ -147,6 +148,26 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     }
     return [...PACKS].sort((a, b) => a.catalogOrder - b.catalogOrder);
   }, [inventoryPackIds, rotatingShelfIds, shelfTab]);
+
+  // Quick carousel stepping across unlocked/affordable packs right on the minimalist tabletop
+  const carouselPool = useMemo(() => {
+    const ownedIds = inventoryPackIds;
+    const baseIds = [
+      ...ownedIds,
+      ...PACKS.filter((p) => p.shelfCategory === 'permanent').map((p) => p.id),
+      ...rotatingShelfIds,
+    ];
+    return Array.from(new Set(baseIds));
+  }, [inventoryPackIds, rotatingShelfIds]);
+
+  const stepCarouselPack = (delta: number) => {
+    soundEngine.playClick();
+    const list = carouselPool.length > 0 ? carouselPool : PACKS.map((p) => p.id);
+    const idx = list.indexOf(selectedPackId);
+    const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
+    setSelectedPackId(list[nextIdx]);
+    setPackResetKey((k) => k + 1);
+  };
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id);
@@ -758,152 +779,225 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
         </button>
       )}
 
-      {/* ================= MAIN DRAW SCREEN: SEALED PACK PEDESTAL + CLEAN 25-PACK SHELF ================= */}
+      {/* ================= MAIN DRAW SCREEN: PURE 100BCARDS-INSPIRED ZEN TABLETOP ================= */}
       {phase === 'sealed' && (
-        <div className="relative z-30 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
-          {/* LEFT / CENTER HERO 3D PACK PEDESTAL */}
-          <div className="lg:col-span-7 flex flex-col items-center justify-center">
-            {/* Selected Pack Identity & Tear Prompt */}
-            <div className="text-center mb-3">
-              <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-[#efe7d4] border border-[#d8c7a0] font-mono-archival text-[10.5px] tracking-[0.18em] text-[#8c6419] font-semibold">
-                {selectedPack.visual.serialCode} · {selectedPack.cardsPerPack} 位历史人物
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-bold text-[#1e1913] mt-1.5 tracking-[0.03em]">
-                {selectedPack.name}
-              </h1>
-              <p className="text-xs text-[#695e4f] mt-1">{selectedPack.tagline}</p>
-            </div>
-
-            <div
-              data-testid="draw-tear-banner"
-              className={`mt-2 mb-10 px-4 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
-                tearStatus.progress > 0.01
-                  ? 'bg-[#fef6e4] text-[#9c6311] border-[#e6c47a]'
-                  : affordInfo.ok
-                    ? 'bg-[#fbf9f4] text-[#574d40] border-[#dcd1bc]'
-                    : 'bg-[#fdf1ee] text-[#a63d2d] border-[#e8beb6]'
-              }`}
-            >
-              {tearStatus.progress > 0.01
-                ? tearStatus.direction === 'rtl'
-                  ? `右 → 左 渐进裂开 ${Math.round(tearStatus.progress * 100)}%`
-                  : `左 → 右 渐进裂开 ${Math.round(tearStatus.progress * 100)}%`
-                : affordInfo.usesInventory
-                  ? `🎁 礼匣库存免费启封（剩余 ×${packInventory[selectedPack.id] ?? 0}）· 左右滑动封条撕开`
-                  : affordInfo.ok
-                    ? `按住顶部封条向左或向右撕开（消耗 🪙 ${selectedPack.cost} 币）`
-                    : selectedPack.cost === 0
-                      ? `限定礼匣：${selectedPack.obtainHint}`
-                      : `馆藏币不足（需 ${selectedPack.cost} 币），可点击右侧免费领取津贴`}
-            </div>
-
-            {/* 3D Sculpted Interactive Pack */}
-            <div className="py-1">
-              <TactilePack3D
-                pack={selectedPack}
-                size="md"
-                leakRarity="UR"
-                hidePeekingEdge
-                resetKey={packResetKey}
-                demoRipCommand={demoRip}
-                onTearStateChange={setTearStatus}
-                onTearComplete={handleTearComplete}
-              />
-            </div>
-
-            {/* Primary Draw Action Bar */}
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
-              {affordInfo.ok ? (
-                <button
-                  type="button"
-                  data-testid="btn-open-selected-pack"
-                  onClick={() => triggerAutoRip(false)}
-                  className="px-6 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#362c1e] text-[#faf5ea] text-sm font-bold shadow-[0_10px_24px_rgba(31,26,20,0.22)] transition-all cursor-pointer"
-                >
-                  {affordInfo.usesInventory
-                    ? `✂ 免费撕开库存礼匣`
-                    : `✂ 撕开卡包（🪙 ${selectedPack.cost} 币）`}
-                </button>
-              ) : selectedPack.cost > 0 ? (
-                <button
-                  type="button"
-                  onClick={onClaimStipend}
-                  className="px-6 py-2.5 rounded-full bg-[#9c6916] hover:bg-[#b57b1b] text-[#fffaf0] text-sm font-bold shadow-sm cursor-pointer"
-                >
-                  🪙 免费领取档案馆津贴 +600 币
-                </button>
-              ) : null}
-
-              <button
-                type="button"
-                data-testid="btn-showcase-newton-ur"
-                onClick={() => triggerAutoRip(true)}
-                className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#f8e6b4] to-[#ecd084] hover:from-[#faeec7] hover:to-[#f2d992] border border-[#c99b3c] text-[#3d2906] text-xs sm:text-[13px] font-bold shadow-xs transition-all cursor-pointer"
-                title="体验完整的牛顿 UR 抽卡与三棱镜超新星演出"
-              >
-                ✦ 试看：必出牛顿 UR 演出
-              </button>
-            </div>
+        <div className="relative z-30 flex-1 w-full flex flex-col items-center justify-between px-4 pt-4 pb-7 sm:pt-6 sm:pb-9">
+          {/* Minimal Editorial Masthead — Pure Air & Typography */}
+          <div className="text-center select-none">
+            <h1 className="text-3xl sm:text-[42px] font-extrabold tracking-[0.06em] text-[#1e1913] leading-tight">
+              <span className="text-[#9e6e18]">人类群星</span>闪耀时
+            </h1>
+            <p className="text-xs sm:text-[13px] text-[#7a6f5e] mt-1.5 tracking-[0.08em]">
+              从人类三千年文明群星中，亲手拆开一位传奇人物
+            </p>
           </div>
 
-          {/* RIGHT: CLEAN CURATED MUSEUM PACK SHELF (ALL 25 PACKS ACCESSIBLE!) */}
-          <div className="lg:col-span-5 rounded-[22px] bg-[#fbf9f4]/95 border border-[#dad0bc] shadow-[0_14px_38px_rgba(48,38,22,0.09)] overflow-hidden flex flex-col">
-            <div className="px-4 sm:px-5 py-4 bg-[#f4efe4] border-b border-[#e2d8c5]">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <div className="font-mono-archival text-[10px] tracking-[0.2em] uppercase text-[#946b20] font-semibold">
-                    BOOSTER SHELF · 25 EDITIONS
-                  </div>
-                  <h2 className="text-base font-bold text-[#1f1912]">选择要开启的卡包</h2>
+          {/* CENTER HERO 3D PACK FLOATING ALONE ON PURE SUNLIT PAPER */}
+          <div className="relative flex flex-col items-center justify-center my-auto py-4">
+            {/* Subtle dynamic tear percentage feedback ONLY while actively dragging */}
+            <div
+              data-testid="draw-tear-banner"
+              className={`mb-8 h-7 flex items-center justify-center transition-all duration-200 ${
+                tearStatus.progress > 0.01 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-1 pointer-events-none'
+              }`}
+            >
+              <span className="px-3.5 py-1 rounded-full bg-[#fff8e4] border border-[#dfc074] text-xs font-bold text-[#8c5d0c] shadow-xs">
+                {tearStatus.direction === 'rtl'
+                  ? `← 右向左撕开 ${Math.round(tearStatus.progress * 100)}%`
+                  : `左向右撕开 ${Math.round(tearStatus.progress * 100)}% →`}
+              </span>
+            </div>
+
+            <div className="relative flex items-center justify-center gap-6 sm:gap-12">
+              {/* Whisper-quiet Left Pack Switch Chevron */}
+              <button
+                type="button"
+                data-testid="btn-prev-pack"
+                onClick={() => stepCarouselPack(-1)}
+                className="w-10 h-10 rounded-full bg-[#fbf9f4]/75 hover:bg-[#fbf9f4] border border-[#ded5c3] hover:border-[#b8892e] text-[#6d614f] hover:text-[#1f1912] flex items-center justify-center text-lg transition-all shadow-xs cursor-pointer"
+                title="切换上一款卡包"
+                aria-label="上一款卡包"
+              >
+                ‹
+              </button>
+
+              {/* HERO 3D SCULPTED PACK + Minimal Corner Price/Stock Pill (just like 100bcards's ×10 pill!) */}
+              <div className="relative">
+                <TactilePack3D
+                  pack={selectedPack}
+                  size="md"
+                  leakRarity="UR"
+                  hidePeekingEdge
+                  resetKey={packResetKey}
+                  demoRipCommand={demoRip}
+                  onTearStateChange={setTearStatus}
+                  onTearComplete={handleTearComplete}
+                />
+
+                {/* Crisp minimalist corner pill on pack bottom-right */}
+                <div className="absolute -bottom-2 -right-4 z-40 pointer-events-none">
+                  {affordInfo.usesInventory ? (
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#1f1a14] text-[#ffebb0] border border-[#c99b3c] font-mono-archival text-xs font-extrabold shadow-md">
+                      ×{packInventory[selectedPack.id] ?? 0}
+                    </span>
+                  ) : selectedPack.cost > 0 ? (
+                    <span
+                      className={`inline-flex items-center px-3 py-1 rounded-full font-mono-archival text-xs font-extrabold shadow-md border ${
+                        coins >= selectedPack.cost
+                          ? 'bg-[#1f1a14] text-[#ffebb0] border-[#3d311f]'
+                          : 'bg-[#9c3224] text-white border-[#782216]'
+                      }`}
+                    >
+                      🪙 {selectedPack.cost}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#5b338a] text-white text-[11px] font-bold shadow-md">
+                      限定
+                    </span>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={onClaimStipend}
-                  className="px-2.5 py-1 rounded-full bg-[#fbf9f4] hover:bg-[#efe7d5] border border-[#d6c9ae] text-[11px] font-semibold text-[#8a6118] cursor-pointer"
-                  title="零等待自由补币"
-                >
-                  +600 币津贴
-                </button>
               </div>
 
-              {/* 4 Clean Shelf Tabs */}
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                {[
-                  { id: 'permanent' as const, label: '常驻货架 (6)' },
-                  { id: 'rotating' as const, label: '随机货架 (4)' },
-                  { id: 'inventory' as const, label: `礼匣库存 (${totalInventoryPacks})` },
-                  { id: 'all' as const, label: '全25款' },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setShelfTab(t.id)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
-                      shelfTab === t.id
-                        ? 'bg-[#211c15] text-[#faf5ea] border-[#211c15]'
-                        : 'bg-[#fbf9f4] text-[#5e5446] border-[#dcd1bc] hover:border-[#b58b35]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+              {/* Whisper-quiet Right Pack Switch Chevron */}
+              <button
+                type="button"
+                data-testid="btn-next-pack"
+                onClick={() => stepCarouselPack(1)}
+                className="w-10 h-10 rounded-full bg-[#fbf9f4]/75 hover:bg-[#fbf9f4] border border-[#ded5c3] hover:border-[#b8892e] text-[#6d614f] hover:text-[#1f1912] flex items-center justify-center text-lg transition-all shadow-xs cursor-pointer"
+                title="切换下一款卡包"
+                aria-label="下一款卡包"
+              >
+                ›
+              </button>
+            </div>
 
-                {shelfTab === 'rotating' && (
+            {/* Quiet tactile interaction whisper below pack */}
+            <div className="mt-7 text-center">
+              <div className="text-[12px] text-[#857967] tracking-[0.06em]">
+                {affordInfo.ok ? (
+                  <>滑动顶部封口撕开 · <button type="button" data-testid="btn-open-selected-pack" onClick={() => triggerAutoRip(false)} className="underline decoration-[#c7b699] hover:text-[#1f1912] font-semibold cursor-pointer">点击直接拆包</button></>
+                ) : selectedPack.cost > 0 ? (
                   <button
                     type="button"
-                    onClick={onRefreshRotating}
-                    className="ml-auto px-2.5 py-1 rounded-full bg-[#eef6f8] hover:bg-[#dff0f4] border border-[#a9d4de] text-[11px] font-bold text-[#1a6e82] cursor-pointer"
+                    onClick={onClaimStipend}
+                    className="px-4 py-1.5 rounded-full bg-[#9c6916] hover:bg-[#b57b1b] text-[#fffaf0] text-xs font-bold shadow-xs cursor-pointer"
                   >
-                    ↻ 免费刷新
+                    馆藏币不足 · 点击免费领取 +600 币津贴
                   </button>
+                ) : (
+                  <span className="text-[#7a44ad] font-medium">{selectedPack.obtainHint}</span>
                 )}
               </div>
             </div>
+          </div>
 
-            {/* Compact Scrollable Pack List */}
-            <div className="p-3.5 max-h-[470px] overflow-y-auto space-y-2">
+          {/* BOTTOM WHISPER-QUIET FLOATING DOCK (Like 100bcards's delicate bottom pills!) */}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              data-testid="btn-open-pack-drawer"
+              onClick={() => {
+                soundEngine.playClick();
+                setPackDrawerOpen(true);
+              }}
+              className="px-4 py-2 rounded-full bg-[#fbf9f4]/88 hover:bg-[#fbf9f4] border border-[#dad0bc] hover:border-[#b8892e] text-xs font-semibold text-[#473e31] shadow-[0_4px_14px_rgba(48,38,22,0.06)] transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <span>货架换包</span>
+              <span className="font-mono-archival text-[10.5px] text-[#8c661e]">
+                {selectedPack.name}
+              </span>
+              {totalInventoryPacks > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#cf3e26] text-white font-mono-archival text-[9.5px] font-bold">
+                  {totalInventoryPacks}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              data-testid="btn-showcase-newton-ur"
+              onClick={() => triggerAutoRip(true)}
+              className="px-4 py-2 rounded-full bg-[#fff8e4]/90 hover:bg-[#fff2cc] border border-[#dfc074] text-xs font-bold text-[#7d520a] shadow-[0_4px_14px_rgba(168,122,28,0.1)] transition-all cursor-pointer"
+            >
+              ✦ 试看牛顿 UR 演出
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================= FLOATING PACK BOUTIQUE DRAWER (Opens ONLY when clicking 货架换包!) ================= */}
+      {phase === 'sealed' && packDrawerOpen && (
+        <div
+          data-testid="pack-boutique-drawer"
+          onClick={() => setPackDrawerOpen(false)}
+          className="fixed inset-0 z-50 bg-[#e6dfd0]/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl max-h-[82vh] rounded-[24px] bg-[#fbf9f4] border border-[#d6cab2] shadow-[0_28px_72px_rgba(44,34,20,0.22)] overflow-hidden flex flex-col"
+          >
+            <div className="px-5 sm:px-6 py-4 bg-[#f4efe4] border-b border-[#e2d8c5] flex items-center justify-between gap-3">
+              <div>
+                <div className="font-mono-archival text-[10px] tracking-[0.2em] uppercase text-[#946b20] font-semibold">
+                  BOOSTER BOUTIQUE · 25 COLLECTIBLE PACKS
+                </div>
+                <h2 className="text-lg font-bold text-[#1f1912]">档案馆卡包货架</h2>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onClaimStipend}
+                  className="px-3 py-1.5 rounded-full bg-[#fbf9f4] hover:bg-[#efe7d5] border border-[#d6c9ae] text-xs font-semibold text-[#8a6118] cursor-pointer"
+                >
+                  🪙 免费领 +600 币
+                </button>
+                <button
+                  type="button"
+                  data-testid="close-pack-drawer"
+                  onClick={() => setPackDrawerOpen(false)}
+                  className="w-8 h-8 rounded-full bg-[#fbf9f4] hover:bg-[#ebe3d2] border border-[#d9ceb8] text-[#4a4135] font-bold flex items-center justify-center cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+
+            <div className="px-5 sm:px-6 py-3 border-b border-[#ebe3d3] flex flex-wrap items-center gap-1.5 bg-[#faf7f0]">
+              {[
+                { id: 'permanent' as const, label: '常驻货架 (6)' },
+                { id: 'rotating' as const, label: '随机货架 (4)' },
+                { id: 'inventory' as const, label: `礼匣库存 (${totalInventoryPacks})` },
+                { id: 'all' as const, label: '全部 25 款' },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setShelfTab(t.id)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                    shelfTab === t.id
+                      ? 'bg-[#211c15] text-[#faf5ea] border-[#211c15]'
+                      : 'bg-[#fbf9f4] text-[#5e5446] border-[#dcd1bc] hover:border-[#b58b35]'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+
+              {shelfTab === 'rotating' && (
+                <button
+                  type="button"
+                  onClick={onRefreshRotating}
+                  className="ml-auto px-3 py-1 rounded-full bg-[#eef6f8] hover:bg-[#dff0f4] border border-[#a9d4de] text-xs font-bold text-[#1a6e82] cursor-pointer"
+                >
+                  ↻ 免费刷新货架
+                </button>
+              )}
+            </div>
+
+            <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {shelfPacks.length === 0 ? (
-                <div className="py-12 text-center text-xs text-[#7a6f5e]">
+                <div className="sm:col-span-2 py-12 text-center text-xs text-[#7a6f5e]">
                   当前暂无待拆礼匣，前往「荣誉与星图」升级或点亮羁绊即可免费获赠限定卡包！
                 </div>
               ) : (
@@ -912,7 +1006,6 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                   const invQty = packInventory[p.id] ?? 0;
                   const shimmer = getPackShimmerMeta(p);
                   const tierMeta = PACK_TIER_META[p.tier];
-
                   return (
                     <button
                       key={p.id}
@@ -922,14 +1015,14 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                         soundEngine.playClick();
                         setSelectedPackId(p.id);
                         setPackResetKey((k) => k + 1);
+                        setPackDrawerOpen(false);
                       }}
-                      className={`w-full text-left p-2.5 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
+                      className={`w-full text-left p-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
                         isSel
                           ? 'bg-[#fff9e8] border-[#c9962e] shadow-xs ring-1 ring-[#c9962e]/30'
-                          : 'bg-[#fbf9f4] hover:bg-[#f6f1e6] border-[#e5dcc9]'
+                          : 'bg-[#fbf9f4] hover:bg-[#f5f0e5] border-[#e5dcc9]'
                       }`}
                     >
-                      {/* Miniature color & foil swatch representing the physical pack */}
                       <div
                         className="w-11 h-14 rounded-lg shrink-0 flex flex-col items-center justify-center relative overflow-hidden border shadow-xs"
                         style={{
@@ -937,9 +1030,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                           borderColor: `${p.visual.foilHighlight}88`,
                         }}
                       >
-                        <span
-                          className="font-mono-archival text-[8px] font-extrabold px-1 rounded bg-black/35 text-white"
-                        >
+                        <span className="font-mono-archival text-[8px] font-extrabold px-1 rounded bg-black/35 text-white">
                           {p.cardsPerPack}张
                         </span>
                       </div>
@@ -983,7 +1074,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                             🪙 {p.cost}
                           </span>
                         ) : (
-                          <span className="text-[10.5px] font-semibold text-[#7a44ad]">限定获赠</span>
+                          <span className="text-[10.5px] font-semibold text-[#7a44ad]">限定</span>
                         )}
                       </div>
                     </button>
