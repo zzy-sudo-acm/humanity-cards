@@ -1,6 +1,23 @@
 import React from 'react';
 import type { CharacterCardDefinition } from '../data/charactersSchema';
+import { ARISTOTLE_UR_CRAFT } from './crafts/AristotleURCraft';
+import { BACH_UR_CRAFT } from './crafts/BachURCraft';
+import { BUDDHA_UR_CRAFT } from './crafts/BuddhaURCraft';
+import { CONFUCIUS_UR_CRAFT } from './crafts/ConfuciusURCraft';
+import { DARWIN_UR_CRAFT } from './crafts/DarwinURCraft';
+import { DAVINCI_UR_CRAFT } from './crafts/DaVinciURCraft';
+import { EINSTEIN_UR_CRAFT } from './crafts/EinsteinURCraft';
+import { EUCLID_UR_CRAFT } from './crafts/EuclidURCraft';
+import { GENGHISKHAN_UR_CRAFT } from './crafts/GenghisKhanURCraft';
+import { GUTENBERG_UR_CRAFT } from './crafts/GutenbergURCraft';
+import { JESUS_UR_CRAFT } from './crafts/JesusURCraft';
+import { MARX_UR_CRAFT } from './crafts/MarxURCraft';
+import { MUHAMMAD_UR_CRAFT } from './crafts/MuhammadURCraft';
 import { NEWTON_UR_CRAFT } from './crafts/NewtonURCraft';
+import { PLATO_UR_CRAFT } from './crafts/PlatoURCraft';
+import { QINSHIHUANG_UR_CRAFT } from './crafts/QinShiHuangURCraft';
+import { SHAKESPEARE_UR_CRAFT } from './crafts/ShakespeareURCraft';
+import { TURING_UR_CRAFT } from './crafts/TuringURCraft';
 
 export interface CardOpticalProfile {
   /** Weight of micro-diffraction prismatic sheen outside the protected portrait mask */
@@ -30,6 +47,34 @@ export interface CardCraftRenderContext {
   idSuffix: string;
 }
 
+export interface CardCraftBackTheme {
+  /** Subtle archival paper background for the back dossier */
+  paperBackground?: string;
+  /** Outer fine archive border color */
+  outerBorderColor?: string;
+  /** Inner fine archive border color */
+  innerBorderColor?: string;
+  /** Rarity badge gradient on back dossier */
+  badgeGradient?: string;
+  /** Rarity badge border color on back dossier */
+  badgeBorderColor?: string;
+  /** Score underline & accent text color */
+  accentTextColor?: string;
+  /** Curated archival seal / catalog stamp shown discreetly on back header */
+  archiveStamp?: string;
+}
+
+export interface CardCraftFrontTheme {
+  /** Optional bespoke top-left rarity badge background */
+  badgeBg?: string;
+  /** Optional bespoke top-left rarity badge border */
+  badgeBorder?: string;
+  /** Optional bespoke bottom nameplate border */
+  nameplateBorder?: string;
+  /** Optional bespoke diffraction/foil CSS variable overrides */
+  holoStyle?: React.CSSProperties;
+}
+
 /**
  * Extensible craft specification interface for flagship UR collectible cards.
  * Future UR characters can register their own bespoke foil engraving, latent watermark,
@@ -42,6 +87,10 @@ export interface CharacterCardCraftSpec {
   chassisShadow: string;
   backChassisShadow: string;
   optical: CardOpticalProfile;
+  /** Optional bespoke front badge/nameplate/optical tint accents */
+  frontTheme?: CardCraftFrontTheme;
+  /** Optional bespoke back dossier archival paper & seal theming */
+  backTheme?: CardCraftBackTheme;
   /** Renders layered bespoke front metallic engravings (etched base + specular orbit/prism + angle-gated latent manuscript) */
   renderFrontPlate: (ctx: CardCraftRenderContext) => React.ReactNode;
   /** Renders subtle debossed/foil museum seal watermark on the linen back face */
@@ -50,6 +99,23 @@ export interface CharacterCardCraftSpec {
 
 const CRAFT_REGISTRY: Record<string, CharacterCardCraftSpec> = {
   [NEWTON_UR_CRAFT.id]: NEWTON_UR_CRAFT,
+  [EUCLID_UR_CRAFT.id]: EUCLID_UR_CRAFT,
+  [EINSTEIN_UR_CRAFT.id]: EINSTEIN_UR_CRAFT,
+  [DARWIN_UR_CRAFT.id]: DARWIN_UR_CRAFT,
+  [ARISTOTLE_UR_CRAFT.id]: ARISTOTLE_UR_CRAFT,
+  [PLATO_UR_CRAFT.id]: PLATO_UR_CRAFT,
+  [CONFUCIUS_UR_CRAFT.id]: CONFUCIUS_UR_CRAFT,
+  [MARX_UR_CRAFT.id]: MARX_UR_CRAFT,
+  [BUDDHA_UR_CRAFT.id]: BUDDHA_UR_CRAFT,
+  [JESUS_UR_CRAFT.id]: JESUS_UR_CRAFT,
+  [MUHAMMAD_UR_CRAFT.id]: MUHAMMAD_UR_CRAFT,
+  [DAVINCI_UR_CRAFT.id]: DAVINCI_UR_CRAFT,
+  [BACH_UR_CRAFT.id]: BACH_UR_CRAFT,
+  [SHAKESPEARE_UR_CRAFT.id]: SHAKESPEARE_UR_CRAFT,
+  [GUTENBERG_UR_CRAFT.id]: GUTENBERG_UR_CRAFT,
+  [TURING_UR_CRAFT.id]: TURING_UR_CRAFT,
+  [QINSHIHUANG_UR_CRAFT.id]: QINSHIHUANG_UR_CRAFT,
+  [GENGHISKHAN_UR_CRAFT.id]: GENGHISKHAN_UR_CRAFT,
 };
 
 export function registerCharacterCardCraft(spec: CharacterCardCraftSpec): void {

@@ -1,0 +1,413 @@
+/* =========================================================================
+   BESPOKE 3D COLLECTIBLE CHASSIS MATERIALS FOR ALL 17 NEW FLAGSHIP UR CARDS
+   (Newton's `.ur-newton-chassis` remains untouched in newtonPreview.css)
+   Each material uses anisotropic grain / stone / lacquer / filigree + angle-
+   reactive specular gradients driven by `--rx` & `--ry` spring tilt physics.
+   ========================================================================= */
+
+/* 1. EUCLID — Pentelic Marble, Platinum Silver & Compass Brass */
+.ur-euclid-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      132deg,
+      rgba(255, 255, 255, 0.16) 0px,
+      rgba(36, 62, 108, 0.1) 1.5px,
+      transparent 4px
+    ),
+    linear-gradient(
+      calc(120deg + var(--ry, 0deg) * 2.8 - var(--rx, 0deg) * 1.1),
+      #203354 0%,
+      #7c98be 16%,
+      #eef4fc 29%,
+      #d8c08a 38%,
+      #425f8a 52%,
+      #dce9f7 68%,
+      #f8edd0 79%,
+      #2b446d 92%,
+      #16243d 100%
+    );
+}
+
+/* 2. EINSTEIN — Relativistic Obsidian-Titanium & Mercury-Cyan Glint */
+.ur-einstein-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      88deg,
+      rgba(176, 224, 255, 0.12) 0px,
+      rgba(12, 18, 34, 0.18) 1px,
+      transparent 2.5px
+    ),
+    linear-gradient(
+      calc(116deg + var(--ry, 0deg) * 3.1 - var(--rx, 0deg) * 1.3),
+      #141929 0%,
+      #485b7d 16%,
+      #c6e6ff 28%,
+      #fff7df 35%,
+      #27334d 49%,
+      #84b5d8 64%,
+      #e6f5ff 74%,
+      #34425c 87%,
+      #0e1320 100%
+    );
+}
+
+/* 3. DARWIN — Victorian Naturalist Verdigris Bronze & Botanical Brass */
+.ur-darwin-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      96deg,
+      rgba(220, 244, 212, 0.12) 0px,
+      rgba(26, 54, 42, 0.14) 1.2px,
+      transparent 3px
+    ),
+    linear-gradient(
+      calc(122deg + var(--ry, 0deg) * 2.7 - var(--rx, 0deg) * 1.1),
+      #1e3d31 0%,
+      #4f8065 16%,
+      #e5cf88 28%,
+      #faf2d2 36%,
+      #345c49 50%,
+      #b59a4a 66%,
+      #e2f0d5 76%,
+      #2d4e3e 89%,
+      #142921 100%
+    );
+}
+
+/* 4. ARISTOTLE — Fluted Doric Ochre-Marble & Burnished Olive-Bronze */
+.ur-aristotle-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 244, 214, 0.15) 0px,
+      rgba(94, 62, 24, 0.13) 2px,
+      transparent 5px
+    ),
+    linear-gradient(
+      calc(118deg + var(--ry, 0deg) * 2.8 - var(--rx, 0deg) * 1.0),
+      #4f3419 0%,
+      #a87c43 16%,
+      #f2dfb4 29%,
+      #fff7e0 36%,
+      #825e30 49%,
+      #d9b779 65%,
+      #faecc9 75%,
+      #6b4a23 88%,
+      #3d2610 100%
+    );
+}
+
+/* 5. PLATO — Cave-Shadow Obsidian Rising into Aegean Alabaster Gold */
+.ur-plato-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      140deg,
+      rgba(255, 248, 224, 0.14) 0px,
+      rgba(42, 34, 58, 0.12) 1.5px,
+      transparent 3.5px
+    ),
+    linear-gradient(
+      calc(155deg + var(--ry, 0deg) * 2.6 - var(--rx, 0deg) * 1.2),
+      #fff6d6 0%,
+      #e8cd84 18%,
+      #a8c4e0 34%,
+      #f7edd0 46%,
+      #59526b 63%,
+      #c9a65a 77%,
+      #292230 90%,
+      #16121c 100%
+    );
+}
+
+/* 6. CONFUCIUS — Carved Celadon-Jade, Ceremonial Bronze & Cinnabar Accent */
+.ur-confucius-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      92deg,
+      rgba(244, 248, 232, 0.13) 0px,
+      rgba(46, 62, 48, 0.13) 1.2px,
+      transparent 3px
+    ),
+    linear-gradient(
+      calc(120deg + var(--ry, 0deg) * 2.8 - var(--rx, 0deg) * 1.1),
+      #2f473c 0%,
+      #6f8f7b 15%,
+      #e6d6a6 27%,
+      #fff8e2 35%,
+      #8c6c34 48%,
+      #7c9c87 63%,
+      #f5e4b2 74%,
+      #783124 88%,
+      #263830 100%
+    );
+}
+
+/* 7. MARX — Forged Cast-Steel & Molten Crimson-Copper Inlay */
+.ur-marx-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 228, 214, 0.11) 0px,
+      rgba(20, 18, 22, 0.18) 1px,
+      transparent 2.4px
+    ),
+    linear-gradient(
+      calc(115deg + var(--ry, 0deg) * 2.9 - var(--rx, 0deg) * 1.2),
+      #1c1d24 0%,
+      #595e6b 15%,
+      #c74436 27%,
+      #f5c48c 35%,
+      #343842 49%,
+      #9c3228 63%,
+      #ebe2d5 74%,
+      #424754 87%,
+      #17181f 100%
+    );
+}
+
+/* 8. BUDDHA — Gilded Gandhara Sandstone & Dunhuang Saffron Gold Leaf */
+.ur-buddha-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      104deg,
+      rgba(255, 246, 216, 0.15) 0px,
+      rgba(104, 62, 18, 0.11) 1.3px,
+      transparent 3.2px
+    ),
+    linear-gradient(
+      calc(124deg + var(--ry, 0deg) * 2.7 - var(--rx, 0deg) * 1.0),
+      #593412 0%,
+      #c47c2b 16%,
+      #f5cf78 29%,
+      #fff9e4 37%,
+      #a86820 50%,
+      #e8b85c 65%,
+      #fff3cc 76%,
+      #7d4a18 89%,
+      #47270c 100%
+    );
+}
+
+/* 9. JESUS — Illuminated Gothic Gold-Leaf & Stained-Glass Sapphire-Ivory */
+.ur-jesus-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      118deg,
+      rgba(255, 250, 232, 0.16) 0px,
+      rgba(68, 46, 16, 0.1) 1.2px,
+      transparent 3px
+    ),
+    linear-gradient(
+      calc(120deg + var(--ry, 0deg) * 2.9 - var(--rx, 0deg) * 1.1),
+      #4d3614 0%,
+      #c4993f 15%,
+      #fff7de 28%,
+      #d4e6f8 36%,
+      #8c6822 49%,
+      #f2d586 64%,
+      #fffaf0 75%,
+      #2d4a75 88%,
+      #3d2a0f 100%
+    );
+}
+
+/* 10. MUHAMMAD — Crushed Lapis-Lazuli, Sanctuary Emerald & Ottoman 24K Tezhip Gold */
+.ur-muhammad-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 240, 186, 0.14) 0px,
+      rgba(10, 28, 66, 0.18) 1.5px,
+      transparent 3.6px
+    ),
+    linear-gradient(
+      calc(122deg + var(--ry, 0deg) * 2.9 - var(--rx, 0deg) * 1.1),
+      #0c204a 0%,
+      #1b468a 15%,
+      #e6bc55 27%,
+      #fff6d4 35%,
+      #145c4b 49%,
+      #d4a238 64%,
+      #fff0be 74%,
+      #163770 87%,
+      #091838 100%
+    );
+}
+
+/* 11. DA VINCI — Florentine Walnut-Bronze, Sanguine Chalk & Tuscan Gold */
+.ur-davinci-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      98deg,
+      rgba(255, 238, 206, 0.13) 0px,
+      rgba(74, 34, 18, 0.14) 1.2px,
+      transparent 3px
+    ),
+    linear-gradient(
+      calc(120deg + var(--ry, 0deg) * 2.8 - var(--rx, 0deg) * 1.1),
+      #452314 0%,
+      #9c5032 16%,
+      #e8be72 28%,
+      #fff4d6 36%,
+      #784122 50%,
+      #cf9248 65%,
+      #fae6bd 75%,
+      #63301c 88%,
+      #33180c 100%
+    );
+}
+
+/* 12. BACH — Cathedral Ebony Lacquer & Burnished Pipe-Organ Pewter-Gold */
+.ur-bach-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 246, 218, 0.15) 0px,
+      rgba(24, 18, 16, 0.22) 2.5px,
+      transparent 5.5px
+    ),
+    linear-gradient(
+      calc(118deg + var(--ry, 0deg) * 3.0 - var(--rx, 0deg) * 1.1),
+      #1a1414 0%,
+      #735e44 16%,
+      #e8cf94 28%,
+      #fff9e6 36%,
+      #362c29 49%,
+      #bfa062 64%,
+      #f7ebcb 75%,
+      #4a3b2c 88%,
+      #140f0f 100%
+    );
+}
+
+/* 13. SHAKESPEARE — Royal Globe Velvet Crimson & Elizabethan Gilded Proscenium */
+.ur-shakespeare-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      110deg,
+      rgba(255, 236, 186, 0.13) 0px,
+      rgba(68, 12, 22, 0.18) 1.4px,
+      transparent 3.2px
+    ),
+    linear-gradient(
+      calc(122deg + var(--ry, 0deg) * 2.9 - var(--rx, 0deg) * 1.1),
+      #470c18 0%,
+      #961e34 16%,
+      #ecc66c 28%,
+      #fff6d6 36%,
+      #6b1424 50%,
+      #d6a342 65%,
+      #fae8b6 75%,
+      #78182a 88%,
+      #360811 100%
+    );
+}
+
+/* 14. GUTENBERG — Cast Lead-Pewter Type Metal, Rubric Vermilion & Parchment Gold */
+.ur-gutenberg-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(245, 242, 232, 0.14) 0px,
+      rgba(34, 34, 38, 0.18) 1.2px,
+      transparent 2.8px
+    ),
+    linear-gradient(
+      calc(118deg + var(--ry, 0deg) * 2.8 - var(--rx, 0deg) * 1.1),
+      #2b2d33 0%,
+      #7b808c 16%,
+      #e6e8ed 28%,
+      #f5d896 36%,
+      #484c57 50%,
+      #b53b2c 64%,
+      #edf0f5 75%,
+      #595e6b 88%,
+      #222429 100%
+    );
+}
+
+/* 15. TURING — Brushed Bletchley Platinum-Steel & Phosphor Emerald-Cyan Circuit */
+.ur-turing-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(168, 255, 232, 0.12) 0px,
+      rgba(12, 28, 36, 0.16) 1px,
+      transparent 2.6px
+    ),
+    linear-gradient(
+      calc(118deg + var(--ry, 0deg) * 3.1 - var(--rx, 0deg) * 1.2),
+      #0e222b 0%,
+      #386878 16%,
+      #9ef2df 28%,
+      #f4fffc 35%,
+      #1d3d4a 49%,
+      #62b8a8 64%,
+      #d4faf2 74%,
+      #294d5c 87%,
+      #0a1921 100%
+    );
+}
+
+/* 16. QIN SHI HUANG — Imperial Xuan-Black Lacquer, Cast Bronze & Cinnabar Seal */
+.ur-qinshihuang-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      94deg,
+      rgba(255, 232, 174, 0.12) 0px,
+      rgba(14, 12, 12, 0.24) 1.5px,
+      transparent 3.4px
+    ),
+    linear-gradient(
+      calc(120deg + var(--ry, 0deg) * 2.9 - var(--rx, 0deg) * 1.1),
+      #141112 0%,
+      #6b5126 15%,
+      #e3ba5b 27%,
+      #fff2c6 35%,
+      #241d1c 49%,
+      #a82e24 63%,
+      #e8c26b 75%,
+      #4d391c 88%,
+      #0e0c0d 100%
+    );
+}
+
+/* 17. GENGHIS KHAN — Weathered Steppe Sterling-Bronze & Eternal-Sky Tengri Lapis */
+.ur-genghiskhan-chassis {
+  padding: 7.5px;
+  background:
+    repeating-linear-gradient(
+      102deg,
+      rgba(232, 242, 255, 0.13) 0px,
+      rgba(22, 34, 52, 0.16) 1.2px,
+      transparent 3px
+    ),
+    linear-gradient(
+      calc(118deg + var(--ry, 0deg) * 2.9 - var(--rx, 0deg) * 1.2),
+      #15253d 0%,
+      #48698f 15%,
+      #e5cf94 27%,
+      #f8fbff 35%,
+      #2b4363 49%,
+      #c79e4a 64%,
+      #dce8f7 74%,
+      #364d6b 88%,
+      #0f1b2e 100%
+    );
+}

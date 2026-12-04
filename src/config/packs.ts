@@ -224,9 +224,9 @@ export const PACKS: PackDefinition[] = [
     shelfMaxStock: 3,
     poolRule: {
       seriesWeights: { math: 1, science: 1, arts: 1.2, history: 1.4, relics: 1.5, moments: 1, anomaly: 0.15 },
-      regionKeywords: ['中国', '唐朝', '北宋', '南朝', '明朝', '清朝', '春秋', '战国', '商朝', '西汉', '东汉', '秦朝', '元朝', '日本', '曹魏'],
+      regionKeywords: ['中国', '唐朝', '北宋', '南朝', '明朝', '清朝', '春秋', '战国', '商朝', '西汉', '东汉', '秦朝', '元朝', '日本', '曹魏', '蒙古', '古印度'],
       regionBoost: 7.5,
-      tagKeywords: ['中国', '四大发明', '先秦诸子', '盛唐', '东方算学'],
+      tagKeywords: ['中国', '四大发明', '先秦诸子', '盛唐', '东方算学', '秦朝', '蒙古', '东方文明'],
       tagBoost: 3.5,
       guaranteedSlots: [{ count: 1, minRarity: 'SR' }],
     },
@@ -260,7 +260,7 @@ export const PACKS: PackDefinition[] = [
     shelfMaxStock: 3,
     poolRule: {
       seriesWeights: { math: 1.2, science: 0.8, arts: 1.1, history: 1.6, relics: 1.5, moments: 1, anomaly: 0.1 },
-      regionKeywords: ['希腊', '雅典', '罗马', '埃及', '巴比伦', '苏美尔', '亚历山大', '马其顿', '叙拉古', '美索不达米亚', '巴格达'],
+      regionKeywords: ['希腊', '雅典', '罗马', '埃及', '巴比伦', '苏美尔', '亚历山大', '马其顿', '叙拉古', '美索不达米亚', '巴格达', '地中海', '耶路撒冷', '阿拉伯', '麦加'],
       regionBoost: 7.5,
       tagKeywords: ['古希腊', '罗马', '古埃及', '古巴比伦', '黄金时代'],
       tagBoost: 3.5,

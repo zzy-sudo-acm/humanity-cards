@@ -56,6 +56,8 @@ export interface CharacterCardDefinition {
   cardCraftId?: string;
   /** Optional dedicated cinematic reveal director ID (extensible for future flagship UR cards) */
   revealCinematicId?: string;
+  /** Official exclusive showcase theme title for flagship UR figures (e.g. 万物的秩序) */
+  urTheme?: string;
   /** Domain / region / era tags used by config-driven pack pools */
   domain: 'math' | 'science' | 'arts' | 'history' | 'anomaly';
   region: string;
@@ -103,6 +105,7 @@ export const NEWTON_CHARACTER: CharacterCardDefinition = {
   filigreeStyle: 'prism-orbit',
   cardCraftId: 'newton-principia-ur',
   revealCinematicId: 'newton-ur-cinematic',
+  urTheme: '万物的秩序',
   domain: 'science',
   region: '英格兰',
   tags: ['数学', '物理学', '科学革命', '欧洲'],

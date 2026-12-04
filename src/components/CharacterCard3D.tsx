@@ -14,6 +14,8 @@ export interface CharacterCard3DProps {
   reducedMotion?: boolean;
   /** Initial subtle museum tilt settle when freshly revealed (e.g. after UR cinematic) */
   entryGlint?: boolean;
+  /** Optional debug/inspection tilt angle lock (e.g. to inspect angle-gated latent foil) */
+  forcedTilt?: { rx: number; ry: number } | null;
 }
 
 function getStatTierStyle(value: number): {
@@ -181,6 +183,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   size = 'lg',
   reducedMotion = false,
   entryGlint = false,
+  forcedTilt = null,
 }) => {
   const sceneRef = useRef<HTMLDivElement>(null);
   const rotatorRef = useRef<HTMLDivElement>(null);
@@ -400,6 +403,22 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
     wakeLoop();
   }, [flipped, wakeLoop]);
 
+  // Optional debug/inspector forced tilt angle (drives spring smoothly to inspect latent foil)
+  useEffect(() => {
+    const s = springRef.current;
+    if (forcedTilt) {
+      s.tx = forcedTilt.rx;
+      s.ty = forcedTilt.ry;
+      s.tScale = 1.02;
+      wakeLoop();
+    } else if (!s.dragging && !s.hovering) {
+      s.tx = 0;
+      s.ty = 0;
+      s.tScale = 1;
+      wakeLoop();
+    }
+  }, [forcedTilt, wakeLoop]);
+
   // Initial sync & unhurried entrance grazing glint (catches gold bezel + hidden Principia foil as card settles!)
   useEffect(() => {
     syncCssVars();
@@ -501,9 +520,9 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
     const moved = s.dragMoved;
 
     s.dragging = false;
-    s.tx = 0;
-    s.ty = 0;
-    s.tScale = s.hovering ? 1.015 : 1;
+    s.tx = forcedTilt ? forcedTilt.rx : 0;
+    s.ty = forcedTilt ? forcedTilt.ry : 0;
+    s.tScale = forcedTilt ? 1.02 : s.hovering ? 1.015 : 1;
 
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
@@ -548,9 +567,9 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
     const s = springRef.current;
     s.hovering = false;
     if (s.dragging) return;
-    s.tx = 0;
-    s.ty = 0;
-    s.tScale = 1;
+    s.tx = forcedTilt ? forcedTilt.rx : 0;
+    s.ty = forcedTilt ? forcedTilt.ry : 0;
+    s.tScale = forcedTilt ? 1.02 : 1;
     wakeLoop();
   };
 
@@ -654,7 +673,10 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
             {/* Sculpted brushed-gold outer bezel bevel & chamfer reflection (metal zone) */}
             <div className="ur-metal-bevel-overlay" aria-hidden="true" />
 
-            <div className="relative w-full h-full rounded-[12.5px] overflow-hidden bg-[#16120e] ur-recessed-plate">
+            <div
+              className="relative w-full h-full rounded-[12.5px] overflow-hidden bg-[#16120e] ur-recessed-plate"
+              style={craft?.frontTheme?.holoStyle}
+            >
               {/* Portrait Zone: crisp museum oil painting */}
               <img
                 src={character.portraitUrl}
@@ -742,8 +764,9 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border shadow-[0_6px_18px_rgba(0,0,0,0.48)]"
                       style={{
                         background:
+                          craft?.frontTheme?.badgeBg ??
                           'linear-gradient(135deg, rgba(28, 19, 7, 0.9), rgba(66, 46, 14, 0.85))',
-                        borderColor: 'rgba(248, 214, 122, 0.86)',
+                        borderColor: craft?.frontTheme?.badgeBorder ?? 'rgba(248, 214, 122, 0.86)',
                         boxShadow:
                           '0 6px 18px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255, 246, 210, 0.42)',
                       }}
@@ -774,13 +797,26 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                 </div>
 
                 <div className="mt-auto">
-                  <div className="rounded-xl px-3.5 py-3 bg-[#0f0c08]/80 backdrop-blur-[7px] border border-[#f0ca72]/52 shadow-[0_14px_30px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,244,204,0.22)]">
+                  <div
+                    className="rounded-xl px-3.5 py-3 bg-[#0f0c08]/80 backdrop-blur-[7px] border shadow-[0_14px_30px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,244,204,0.22)]"
+                    style={{
+                      borderColor: craft?.frontTheme?.nameplateBorder ?? 'rgba(240, 202, 114, 0.52)',
+                    }}
+                  >
                     <div className="flex items-end justify-between gap-2">
                       <div>
                         <div className="font-mono-archival text-[8.5px] tracking-[0.2em] text-[#e8c673] uppercase whitespace-nowrap">
                           {character.mottoBanner}
                         </div>
-                        <h2 className="text-[25px] sm:text-[28px] font-bold leading-tight tracking-[0.06em] text-gold-foil mt-0.5">
+                        <h2
+                          className={`${
+                            character.name.length >= 9
+                              ? 'text-[17px] sm:text-[19px]'
+                              : character.name.length >= 7
+                                ? 'text-[19.5px] sm:text-[22px]'
+                                : 'text-[25px] sm:text-[28px]'
+                          } font-bold leading-tight tracking-[0.05em] text-gold-foil mt-0.5 whitespace-nowrap`}
+                        >
                           {character.name}
                         </h2>
                         <div className="font-editorial italic text-xs sm:text-[13px] text-[#efe0bc]/92 tracking-[0.06em]">
@@ -820,21 +856,49 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
             }}
           >
             <div className="ur-metal-bevel-overlay" aria-hidden="true" />
-            <div className="relative w-full h-full rounded-[12.5px] overflow-hidden bg-[#f6f1e4] linen-paper-grain text-[#221d17] p-4 flex flex-col justify-between ur-recessed-plate-light">
-              <div className="absolute inset-[7px] rounded-[9px] border border-[#2d261e]/25 pointer-events-none" />
-              <div className="absolute inset-[10px] rounded-[7px] border border-[#b98b34]/38 pointer-events-none" />
+            <div
+              className="relative w-full h-full rounded-[12.5px] overflow-hidden bg-[#f6f1e4] linen-paper-grain text-[#221d17] p-3.5 sm:p-4 flex flex-col justify-between ur-recessed-plate-light"
+              style={
+                craft?.backTheme?.paperBackground
+                  ? { backgroundColor: craft.backTheme.paperBackground }
+                  : undefined
+              }
+            >
+              <div
+                className="absolute inset-[7px] rounded-[9px] border pointer-events-none"
+                style={{
+                  borderColor: craft?.backTheme?.outerBorderColor ?? 'rgba(45, 38, 30, 0.25)',
+                }}
+              />
+              <div
+                className="absolute inset-[10px] rounded-[7px] border pointer-events-none"
+                style={{
+                  borderColor: craft?.backTheme?.innerBorderColor ?? 'rgba(185, 139, 52, 0.38)',
+                }}
+              />
 
               {craft?.renderBackWatermark?.({ character, idSuffix })}
 
               {/* Top Header */}
-              <div className="relative z-10 px-1.5 pt-1">
+              <div className="relative z-10 px-1.5 pt-0.5">
+                {craft?.backTheme?.archiveStamp && (
+                  <div
+                    className="-mt-0.5 mb-0.5 flex items-center justify-between text-[7px] font-mono-archival tracking-[0.18em] uppercase opacity-75"
+                    style={{ color: craft.backTheme.accentTextColor ?? '#8c6419' }}
+                  >
+                    <span className="truncate">{craft.backTheme.archiveStamp}</span>
+                    <span className="shrink-0 ml-2">UR ARCHIVE</span>
+                  </div>
+                )}
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className="font-display font-extrabold text-xs px-2 py-0.5 rounded-[5px] text-[#fff6da] shadow-sm shrink-0"
                       style={{
-                        background: 'linear-gradient(135deg, #b88424, #d9aa48)',
-                        border: '1px solid #966814',
+                        background:
+                          craft?.backTheme?.badgeGradient ??
+                          'linear-gradient(135deg, #b88424, #d9aa48)',
+                        border: `1px solid ${craft?.backTheme?.badgeBorderColor ?? '#966814'}`,
                       }}
                     >
                       {character.rarity}
@@ -890,7 +954,14 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
 
               {/* 5-Axis Limit-Break Color-Tiered Pentagon Radar */}
               <div className="relative z-10 flex items-center justify-center">
-                <svg viewBox="0 0 244 164" className="w-[238px] sm:w-[264px] h-[146px] sm:h-[152px] overflow-visible">
+                <svg
+                  viewBox="0 0 244 164"
+                  className={
+                    craft?.backTheme?.archiveStamp
+                      ? 'w-[232px] sm:w-[252px] h-[134px] sm:h-[142px] overflow-visible'
+                      : 'w-[238px] sm:w-[264px] h-[146px] sm:h-[152px] overflow-visible'
+                  }
+                >
                   <defs>
                     <radialGradient id={`radarFill-${idSuffix}`} cx="50%" cy="50%" r="65%">
                       <stop offset="0%" stopColor="#f2c45a" stopOpacity="0.24" />
@@ -1014,8 +1085,8 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
               </div>
 
               {/* Bio, Quote & Shimmering Signature Talent Pills */}
-              <div className="relative z-10 px-1.5 pb-1 space-y-2">
-                <p className="text-[10.5px] leading-relaxed text-[#3d352a] bg-[#ece4d3]/78 rounded-lg px-2.5 py-1.5 border border-[#c6b596]/55">
+              <div className="relative z-10 px-1.5 pb-0.5 space-y-1.5">
+                <p className="text-[10px] leading-snug text-[#3d352a] bg-[#ece4d3]/78 rounded-lg px-2.5 py-1.5 border border-[#c6b596]/55">
                   {character.bio}
                   <span className="block italic text-[#7a5b24] mt-0.5">“{character.quote}”</span>
                 </p>

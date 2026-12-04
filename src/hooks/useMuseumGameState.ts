@@ -108,6 +108,29 @@ function rarityRank(r: CharacterRarity): number {
   return RARITY_ORDER.indexOf(r);
 }
 
+function parseBirthYear(era: string): number | null {
+  const bceMatch = era.match(/前(\d+)/);
+  if (bceMatch) return -Number(bceMatch[1]);
+  const ceMatch = era.match(/(\d{3,4})/);
+  if (ceMatch) return Number(ceMatch[1]);
+  return null;
+}
+
+function matchesEraEpoch(era: string, epoch: 'ancient' | 'early-modern' | 'modern'): boolean {
+  const yr = parseBirthYear(era);
+  if (yr === null) return false;
+  if (epoch === 'ancient') return yr <= 650;
+  if (epoch === 'early-modern') return yr >= 1400 && yr <= 1919;
+  return yr >= 1875;
+}
+
+/**
+ * Two-stage rarity-preserving weighted draw:
+ * 1. Roll rarity bucket strictly according to pack/global rarity rates so expanding the UR roster
+ *    to 18 flagship figures preserves exact rarity probabilities without inflating UR rates.
+ * 2. Roll an individual character within the chosen rarity bucket honoring domain, region, tag,
+ *    and historical era boosts so every character (including all 18 URs) is obtainable naturally.
+ */
 function pickWeightedCharacter(
   pack: PackDefinition,
   minRarity?: CharacterRarity
@@ -119,26 +142,69 @@ function pickWeightedCharacter(
   const seriesWeights = pack.poolRule.seriesWeights ?? {};
   const rarityOverride = pack.poolRule.rarityRateOverride;
 
-  const weights = candidates.map((c) => {
-    const baseRarityW = rarityOverride
-      ? (rarityOverride[c.rarity] ?? 0.01) * 100
-      : RARITY_DISPLAY_META[c.rarity].weight;
+  const charAffinityWeight = (c: CharacterCardDefinition): number => {
     const domainW = seriesWeights[c.domain] ?? 1;
-    // Slight regional boost when matching pack keywords
     let regionMult = 1;
     if (pack.poolRule.regionKeywords?.some((kw) => c.region.includes(kw) || c.tags.includes(kw))) {
-      regionMult = 2.2;
+      regionMult = Math.min(4.2, Math.max(1.8, (pack.poolRule.regionBoost ?? 2.4) * 0.55));
     }
-    return Math.max(0.05, baseRarityW * domainW * regionMult);
+    let tagMult = 1;
+    if (
+      pack.poolRule.tagKeywords?.some(
+        (kw) => c.tags.includes(kw) || c.region.includes(kw) || c.roles.includes(kw)
+      )
+    ) {
+      tagMult = Math.min(2.6, Math.max(1.4, (pack.poolRule.tagBoost ?? 2.0) * 0.6));
+    }
+    let eraMult = 1;
+    if (pack.poolRule.eraEpoch && matchesEraEpoch(c.era, pack.poolRule.eraEpoch)) {
+      eraMult = Math.min(3.5, Math.max(1.8, (pack.poolRule.eraBoost ?? 3.0) * 0.45));
+    }
+    return Math.max(0.08, domainW * regionMult * tagMult * eraMult);
+  };
+
+  // Group candidates by rarity bucket
+  const buckets = new Map<CharacterRarity, CharacterCardDefinition[]>();
+  for (const c of candidates) {
+    const list = buckets.get(c.rarity);
+    if (list) list.push(c);
+    else buckets.set(c.rarity, [c]);
+  }
+
+  // Stage 1: Pick rarity tier strictly preserving rarity rate distribution
+  const rarityEntries = Array.from(buckets.entries()).map(([rarity, list]) => {
+    const baseRarityW = rarityOverride
+      ? Math.max(0, (rarityOverride[rarity] ?? 0) * 100)
+      : RARITY_DISPLAY_META[rarity].weight;
+    const avgAffinity =
+      list.reduce((sum, c) => sum + charAffinityWeight(c), 0) / Math.max(1, list.length);
+    // Modest affinity influence on bucket so domain/anomaly packs (e.g. Sector 404) behave naturally
+    const effectiveBucketW = baseRarityW * (0.65 + 0.35 * Math.min(3.2, avgAffinity));
+    return { rarity, list, weight: effectiveBucketW };
   });
 
-  const total = weights.reduce((a, b) => a + b, 0);
-  let r = Math.random() * total;
-  for (let i = 0; i < candidates.length; i++) {
-    r -= weights[i];
-    if (r <= 0) return candidates[i];
+  const totalBucketW = rarityEntries.reduce((sum, e) => sum + e.weight, 0);
+  let chosenList = rarityEntries[rarityEntries.length - 1].list;
+  if (totalBucketW > 0) {
+    let roll = Math.random() * totalBucketW;
+    for (const entry of rarityEntries) {
+      roll -= entry.weight;
+      if (roll <= 0) {
+        chosenList = entry.list;
+        break;
+      }
+    }
   }
-  return candidates[candidates.length - 1];
+
+  // Stage 2: Pick character within the chosen rarity bucket by pack affinity
+  const charWeights = chosenList.map(charAffinityWeight);
+  const totalCharW = charWeights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * totalCharW;
+  for (let i = 0; i < chosenList.length; i++) {
+    r -= charWeights[i];
+    if (r <= 0) return chosenList[i];
+  }
+  return chosenList[chosenList.length - 1];
 }
 
 export function useMuseumGameState() {
@@ -235,16 +301,25 @@ export function useMuseumGameState() {
 
   /** Commit & roll a pack opening atomically, returning all drawn characters sorted so climax card lands last! */
   const openPack = useCallback(
-    (packId: PackId, options?: { forceNewtonShowcase?: boolean }): DrawnCharacterResult[] | null => {
+    (
+      packId: PackId,
+      options?: { forceNewtonShowcase?: boolean; forceCharacterId?: string }
+    ): DrawnCharacterResult[] | null => {
       const pack = PACK_MAP[packId];
       if (!pack) return null;
 
-      const forceNewton = Boolean(options?.forceNewtonShowcase);
+      const forceChar =
+        options?.forceCharacterId && CHARACTER_MAP[options.forceCharacterId]
+          ? CHARACTER_MAP[options.forceCharacterId]
+          : options?.forceNewtonShowcase
+            ? CHARACTER_MAP['CHAR-001']
+            : null;
+      const isShowcase = Boolean(forceChar);
       const invQty = save.packInventory[packId] ?? 0;
-      const usesInventory = !forceNewton && invQty > 0;
-      const cost = forceNewton || usesInventory ? 0 : pack.cost;
+      const usesInventory = !isShowcase && invQty > 0;
+      const cost = isShowcase || usesInventory ? 0 : pack.cost;
 
-      if (!forceNewton && !usesInventory && (pack.cost === 0 || save.coins < pack.cost)) {
+      if (!isShowcase && !usesInventory && (pack.cost === 0 || save.coins < pack.cost)) {
         return null;
       }
 
@@ -264,13 +339,19 @@ export function useMuseumGameState() {
         drawn.push(pickWeightedCharacter(pack, minR));
       }
 
-      // If showcase mode requested, guarantee Newton UR in the climax slot!
-      if (forceNewton) {
-        drawn[drawn.length - 1] = CHARACTER_MAP['CHAR-001'];
+      // If showcase mode requested, guarantee target character in the climax slot!
+      if (forceChar) {
+        drawn[drawn.length - 1] = forceChar;
       }
 
-      // Sort so highest-rarity centerpiece lands at the final climax slot!
-      drawn.sort((a, b) => rarityRank(a.rarity) - rarityRank(b.rarity));
+      // Sort so highest-rarity centerpiece lands at the final climax slot (keeping forced showcase last)
+      drawn.sort((a, b) => {
+        if (forceChar) {
+          if (a.id === forceChar.id && b.id !== forceChar.id) return 1;
+          if (b.id === forceChar.id && a.id !== forceChar.id) return -1;
+        }
+        return rarityRank(a.rarity) - rarityRank(b.rarity);
+      });
 
       // Compute new/dup rewards atomically against current ownedCounts
       const tempCounts = { ...save.ownedCounts };

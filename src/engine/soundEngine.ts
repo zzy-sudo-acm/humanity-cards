@@ -1,4 +1,9 @@
 import type { CardFinish, Rarity } from '../types/game';
+import {
+  playUrThemeAudioCue,
+  type UrAudioCue,
+  type UrAudioThemeId,
+} from './urSoundThemes';
 
 /**
  * Procedural Web Audio synthesizer for tactile foil, cardstock, and synchronized cinematic reveals.
@@ -303,6 +308,24 @@ class SoundEngine {
     // Delicate lingering crystal star tail settling as card finishes its grazing light sweep
     [1174.66, 1479.98, 1760].forEach((f, idx) => {
       this.playTone(ctx, f, 0.55 + idx * 0.22, 1.75, 'sine', 0.058, undefined, bus, 0.06);
+    });
+  }
+
+  // =========================================================================
+  // BESPOKE UR CINEMATIC THEME DISPATCHER (ALL 17 NEW FLAGSHIP UR SCORES)
+  // =========================================================================
+
+  public playUrThemeCue(theme: UrAudioThemeId, cue: UrAudioCue): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const bus = this.ensureCinematicBus(ctx);
+    playUrThemeAudioCue(theme, cue, {
+      tone: (freq, startOffset, duration, type, peakGain, endFreq, attackSec) => {
+        this.playTone(ctx, freq, startOffset, duration, type, peakGain, endFreq, bus, attackSec);
+      },
+      noise: (duration, centerFreq, q, peakGain, startOffset = 0) => {
+        this.playFilteredNoise(ctx, duration, centerFreq, q, peakGain, startOffset, bus);
+      },
     });
   }
 

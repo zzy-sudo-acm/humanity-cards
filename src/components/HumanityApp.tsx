@@ -5,6 +5,7 @@ import { soundEngine } from '../engine/soundEngine';
 import { useMuseumGameState } from '../hooks/useMuseumGameState';
 import { CharacterCard3D } from './CharacterCard3D';
 import { CollectionVaultView } from './CollectionVaultView';
+import { UrDebugStudioModal } from './dev/UrDebugStudioModal';
 import { DrawStageView } from './DrawStageView';
 import { HonorsAndBondsView } from './HonorsAndBondsView';
 
@@ -27,6 +28,7 @@ export const HumanityApp: React.FC = () => {
   const [focusedBondCharId, setFocusedBondCharId] = useState<string | null>(null);
   const [globalInspectChar, setGlobalInspectChar] = useState<CharacterCardDefinition | null>(null);
   const [globalInspectFlipped, setGlobalInspectFlipped] = useState(false);
+  const [urDebugOpen, setUrDebugOpen] = useState(false);
 
   const game = useMuseumGameState();
 
@@ -132,6 +134,21 @@ export const HumanityApp: React.FC = () => {
 
           {/* Compact Quiet HUD */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                data-testid="btn-open-ur-debug-studio"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setUrDebugOpen(true);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] border border-[#c99b3c] font-mono-archival text-[10.5px] font-bold text-[#ffebb3] cursor-pointer shadow-xs whitespace-nowrap"
+                title="打开开发模式 UR 闪卡与演出调试工坊"
+              >
+                <span>✦ UR 调试</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setActiveTab('honors')}
@@ -256,6 +273,15 @@ export const HumanityApp: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+      {/* Dev-Mode Exclusive UR Craft & Cinematic Debug Studio */}
+      {import.meta.env.DEV && (
+        <UrDebugStudioModal
+          open={urDebugOpen}
+          reducedMotion={reducedMotion}
+          onToggleReducedMotion={() => setReducedMotion((r) => !r)}
+          onClose={() => setUrDebugOpen(false)}
+        />
       )}
     </div>
   );
