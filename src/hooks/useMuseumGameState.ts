@@ -11,14 +11,22 @@ import {
   type AchievementMetrics,
 } from '../data/charactersCatalog';
 import type { CharacterCardDefinition, CharacterRarity } from '../data/charactersSchema';
-import type { PackDefinition, PackId } from '../types/game';
+import type { CardFinish, PackDefinition, PackId } from '../types/game';
 
 const STORAGE_KEY = 'humanity_museum_v2_save';
 
 const RARITY_ORDER: CharacterRarity[] = ['N', 'R', 'SR', 'SSR', 'UR', 'EX'];
+const FINISH_ORDER: CardFinish[] = ['standard', 'holo', 'gilded', 'anomaly'];
+const DEFAULT_FINISH_RATES: Record<CardFinish, number> = {
+  standard: 0.72,
+  holo: 0.21,
+  gilded: 0.06,
+  anomaly: 0.01,
+};
 
 export interface DrawnCharacterResult {
   character: CharacterCardDefinition;
+  finish: CardFinish;
   isNew: boolean;
   xpGained: number;
   coinsRefunded: number;
@@ -30,6 +38,8 @@ export interface MuseumSaveData {
   xp: number;
   packsOpened: number;
   ownedCounts: Record<string, number>;
+  /** Owned material finishes per character ID (optional for full v2 localStorage backward compatibility) */
+  ownedFinishes?: Record<string, CardFinish[]>;
   packInventory: Partial<Record<PackId, number>>;
   openedPackIds: PackId[];
   rotatingShelfIds: PackId[];
@@ -73,9 +83,15 @@ function createInitialSave(): MuseumSaveData {
     // Lights up the Golden Triangle Bond (雅典学园三杰) ready to claim, plus partial link from Galileo -> Newton!
     ownedCounts: {
       'CHAR-005': 1, // 伽利略 (SSR)
-      'CHAR-013': 1, // 亚里士多德 (SR)
-      'CHAR-016': 1, // 柏拉图 (R)
-      'CHAR-017': 1, // 苏格拉底 (N)
+      'CHAR-013': 1, // 亚里士多德 (UR)
+      'CHAR-016': 1, // 柏拉图 (UR)
+      'CHAR-017': 1, // 苏格拉底 (SSR)
+    },
+    ownedFinishes: {
+      'CHAR-005': ['standard'],
+      'CHAR-013': ['standard'],
+      'CHAR-016': ['standard'],
+      'CHAR-017': ['standard'],
     },
     packInventory: {
       'level-bronze-curio': 1,
@@ -108,10 +124,47 @@ function rarityRank(r: CharacterRarity): number {
   return RARITY_ORDER.indexOf(r);
 }
 
+function finishRank(f: CardFinish): number {
+  return FINISH_ORDER.indexOf(f);
+}
+
+function rollCardFinish(
+  pack: PackDefinition,
+  rarity: CharacterRarity,
+  minFinish?: CardFinish
+): CardFinish {
+  if (rarity === 'EX') return 'anomaly';
+  const rates = pack.poolRule.finishRateOverride ?? DEFAULT_FINISH_RATES;
+  const minRank = minFinish ? finishRank(minFinish) : 0;
+
+  const entries: { finish: CardFinish; weight: number }[] = (
+    ['standard', 'holo', 'gilded', 'anomaly'] as CardFinish[]
+  )
+    .filter((f) => finishRank(f) >= minRank)
+    .map((f) => ({ finish: f, weight: Math.max(0, rates[f] ?? 0) }));
+
+  const total = entries.reduce((sum, e) => sum + e.weight, 0);
+  let rolled: CardFinish = minFinish ?? 'standard';
+  if (total > 0) {
+    let r = Math.random() * total;
+    for (const e of entries) {
+      r -= e.weight;
+      if (r <= 0) {
+        rolled = e.finish;
+        break;
+      }
+    }
+  }
+  // Normalize anomaly finish on non-EX historical figures to 24K Gilded
+  return rolled === 'anomaly' ? 'gilded' : rolled;
+}
+
 function parseBirthYear(era: string): number | null {
+  const bceCentury = era.match(/前(\d+)世纪/);
+  if (bceCentury) return -(Number(bceCentury[1]) * 100 - 50);
   const bceMatch = era.match(/前(\d+)/);
   if (bceMatch) return -Number(bceMatch[1]);
-  const ceMatch = era.match(/(\d{3,4})/);
+  const ceMatch = era.match(/(\d{2,4})/);
   if (ceMatch) return Number(ceMatch[1]);
   return null;
 }
@@ -125,20 +178,18 @@ function matchesEraEpoch(era: string, epoch: 'ancient' | 'early-modern' | 'moder
 }
 
 /**
- * Two-stage rarity-preserving weighted draw:
- * 1. Roll rarity bucket strictly according to pack/global rarity rates so expanding the UR roster
- *    to 18 flagship figures preserves exact rarity probabilities without inflating UR rates.
+ * Two-stage rarity-preserving weighted draw (probability-drift immune):
+ * 1. Roll rarity tier strictly according to pack/global rarity rates across ALL rarity tiers
+ *    `>= minRarity`, so expanding the SSR pool to 35 (or having an unpopulated R tier before
+ *    Phase 3) NEVER inflates UR/SSR/EX drop probabilities!
  * 2. Roll an individual character within the chosen rarity bucket honoring domain, region, tag,
- *    and historical era boosts so every character (including all 18 URs) is obtainable naturally.
+ *    and historical era boosts so all 35 SSRs & 18 URs participate naturally in all 25 packs.
  */
-function pickWeightedCharacter(
+export function pickWeightedCharacter(
   pack: PackDefinition,
   minRarity?: CharacterRarity
 ): CharacterCardDefinition {
   const minRank = minRarity ? rarityRank(minRarity) : 0;
-  let candidates = CHARACTER_CATALOG.filter((c) => rarityRank(c.rarity) >= minRank);
-  if (candidates.length === 0) candidates = CHARACTER_CATALOG;
-
   const seriesWeights = pack.poolRule.seriesWeights ?? {};
   const rarityOverride = pack.poolRule.rarityRateOverride;
 
@@ -163,37 +214,68 @@ function pickWeightedCharacter(
     return Math.max(0.08, domainW * regionMult * tagMult * eraMult);
   };
 
-  // Group candidates by rarity bucket
+  // Group all catalog characters by rarity bucket
   const buckets = new Map<CharacterRarity, CharacterCardDefinition[]>();
-  for (const c of candidates) {
+  for (const c of CHARACTER_CATALOG) {
     const list = buckets.get(c.rarity);
     if (list) list.push(c);
     else buckets.set(c.rarity, [c]);
   }
 
-  // Stage 1: Pick rarity tier strictly preserving rarity rate distribution
-  const rarityEntries = Array.from(buckets.entries()).map(([rarity, list]) => {
+  // Stage 1: Roll rarity tier strictly preserving base/override rarity distribution
+  const eligibleTiers = RARITY_ORDER.filter((r) => rarityRank(r) >= minRank);
+  const tierEntries = eligibleTiers.map((rarity) => {
     const baseRarityW = rarityOverride
       ? Math.max(0, (rarityOverride[rarity] ?? 0) * 100)
       : RARITY_DISPLAY_META[rarity].weight;
-    const avgAffinity =
-      list.reduce((sum, c) => sum + charAffinityWeight(c), 0) / Math.max(1, list.length);
-    // Modest affinity influence on bucket so domain/anomaly packs (e.g. Sector 404) behave naturally
-    const effectiveBucketW = baseRarityW * (0.65 + 0.35 * Math.min(3.2, avgAffinity));
-    return { rarity, list, weight: effectiveBucketW };
+    // Allow anomaly-themed packs (Sector 404) a modest boost to EX without distorting N..UR rates
+    const anomalyMult =
+      rarity === 'EX' && (seriesWeights.anomaly ?? 1) > 1.5
+        ? Math.min(2.2, 0.8 + (seriesWeights.anomaly ?? 1) * 0.18)
+        : 1;
+    return { rarity, weight: baseRarityW * anomalyMult };
   });
 
-  const totalBucketW = rarityEntries.reduce((sum, e) => sum + e.weight, 0);
-  let chosenList = rarityEntries[rarityEntries.length - 1].list;
-  if (totalBucketW > 0) {
-    let roll = Math.random() * totalBucketW;
-    for (const entry of rarityEntries) {
+  const totalTierW = tierEntries.reduce((sum, e) => sum + e.weight, 0);
+  let chosenRarity: CharacterRarity = tierEntries[tierEntries.length - 1]?.rarity ?? 'N';
+  if (totalTierW > 0) {
+    let roll = Math.random() * totalTierW;
+    for (const entry of tierEntries) {
       roll -= entry.weight;
       if (roll <= 0) {
-        chosenList = entry.list;
+        chosenRarity = entry.rarity;
         break;
       }
     }
+  }
+
+  // Resolve populated bucket without inflating higher-rarity rates if a low tier (e.g. R) is empty
+  let chosenList = buckets.get(chosenRarity);
+  if (!chosenList || chosenList.length === 0) {
+    const idx = rarityRank(chosenRarity);
+    if (!minRarity) {
+      // Unconstrained roll -> step downward first so SR/SSR/UR/EX rates remain 100% invariant
+      for (let d = idx - 1; d >= 0; d--) {
+        const list = buckets.get(RARITY_ORDER[d]);
+        if (list && list.length > 0) {
+          chosenList = list;
+          break;
+        }
+      }
+    }
+    // Constrained roll (e.g. minRarity='R') -> step upward to lowest populated tier >= minRarity
+    if (!chosenList || chosenList.length === 0) {
+      for (let u = idx + 1; u < RARITY_ORDER.length; u++) {
+        const list = buckets.get(RARITY_ORDER[u]);
+        if (list && list.length > 0) {
+          chosenList = list;
+          break;
+        }
+      }
+    }
+  }
+  if (!chosenList || chosenList.length === 0) {
+    chosenList = CHARACTER_CATALOG;
   }
 
   // Stage 2: Pick character within the chosen rarity bucket by pack affinity
@@ -323,51 +405,69 @@ export function useMuseumGameState() {
         return null;
       }
 
-      const drawn: CharacterCardDefinition[] = [];
+      const drawn: { character: CharacterCardDefinition; finish: CardFinish }[] = [];
       const count = pack.cardsPerPack;
 
-      // Apply guaranteed rarity slots
-      const guarantees: CharacterRarity[] = [];
+      // Apply guaranteed rarity & finish slots
+      const guarantees: { minRarity?: CharacterRarity; minFinish?: CardFinish }[] = [];
       for (const slot of pack.poolRule.guaranteedSlots ?? []) {
         for (let k = 0; k < slot.count; k++) {
-          if (slot.minRarity) guarantees.push(slot.minRarity);
+          guarantees.push({ minRarity: slot.minRarity, minFinish: slot.minFinish });
         }
       }
 
       for (let i = 0; i < count; i++) {
-        const minR = guarantees[i];
-        drawn.push(pickWeightedCharacter(pack, minR));
+        const g = guarantees[i];
+        const character = pickWeightedCharacter(pack, g?.minRarity);
+        const finish = rollCardFinish(pack, character.rarity, g?.minFinish);
+        drawn.push({ character, finish });
       }
 
       // If showcase mode requested, guarantee target character in the climax slot!
       if (forceChar) {
-        drawn[drawn.length - 1] = forceChar;
+        drawn[drawn.length - 1] = {
+          character: forceChar,
+          finish: rollCardFinish(pack, forceChar.rarity),
+        };
       }
 
-      // Sort so highest-rarity centerpiece lands at the final climax slot (keeping forced showcase last)
+      // Sort so highest-rarity (then highest-finish) centerpiece lands at the final climax slot
       drawn.sort((a, b) => {
         if (forceChar) {
-          if (a.id === forceChar.id && b.id !== forceChar.id) return 1;
-          if (b.id === forceChar.id && a.id !== forceChar.id) return -1;
+          if (a.character.id === forceChar.id && b.character.id !== forceChar.id) return 1;
+          if (b.character.id === forceChar.id && a.character.id !== forceChar.id) return -1;
         }
-        return rarityRank(a.rarity) - rarityRank(b.rarity);
+        const rDiff = rarityRank(a.character.rarity) - rarityRank(b.character.rarity);
+        if (rDiff !== 0) return rDiff;
+        return finishRank(a.finish) - finishRank(b.finish);
       });
 
-      // Compute new/dup rewards atomically against current ownedCounts
+      // Compute new/dup rewards atomically against current ownedCounts & record finishes
       const tempCounts = { ...save.ownedCounts };
+      const tempFinishes: Record<string, CardFinish[]> = {};
+      for (const [cid, list] of Object.entries(save.ownedFinishes ?? {})) {
+        tempFinishes[cid] = [...list];
+      }
       let totalXp = 35; // base opening XP
       let totalRefund = 0;
 
-      const results: DrawnCharacterResult[] = drawn.map((char) => {
+      const results: DrawnCharacterResult[] = drawn.map(({ character: char, finish }) => {
         const prev = tempCounts[char.id] ?? 0;
         const isNew = prev === 0;
         tempCounts[char.id] = prev + 1;
+
+        const existingFinishes = tempFinishes[char.id] ?? (prev > 0 ? ['standard'] : []);
+        if (!existingFinishes.includes(finish)) {
+          existingFinishes.push(finish);
+        }
+        tempFinishes[char.id] = existingFinishes;
+
         const rMeta = RARITY_DISPLAY_META[char.rarity];
         const xpGained = isNew ? rMeta.newXp : rMeta.dupXp;
         const coinsRefunded = isNew ? 0 : rMeta.dupCoins;
         totalXp += xpGained;
         totalRefund += coinsRefunded;
-        return { character: char, isNew, xpGained, coinsRefunded };
+        return { character: char, finish, isNew, xpGained, coinsRefunded };
       });
 
       setSave((prev) => {
@@ -387,6 +487,7 @@ export function useMuseumGameState() {
           xp: prev.xp + totalXp,
           packsOpened: prev.packsOpened + 1,
           ownedCounts: tempCounts,
+          ownedFinishes: tempFinishes,
           packInventory: nextInv,
           openedPackIds: nextOpenedIds,
         };
@@ -394,7 +495,7 @@ export function useMuseumGameState() {
 
       return results;
     },
-    [save.coins, save.ownedCounts, save.packInventory]
+    [save.coins, save.ownedCounts, save.ownedFinishes, save.packInventory]
   );
 
   const refreshRotatingShelf = useCallback(() => {

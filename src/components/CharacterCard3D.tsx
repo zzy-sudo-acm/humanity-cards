@@ -5,9 +5,12 @@ import type {
   CharacterRarity,
   CharacterTalent,
 } from '../data/charactersSchema';
+import type { CardFinish } from '../types/game';
 
 export interface CharacterCard3DProps {
   character: CharacterCardDefinition;
+  /** Physical material finish (standard / holo / gilded / anomaly). UR cards always preserve flagship craft. */
+  finish?: CardFinish;
   flipped: boolean;
   onFlipChange: (flipped: boolean) => void;
   size?: 'md' | 'lg';
@@ -178,6 +181,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  */
 export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   character,
+  finish = 'standard',
   flipped,
   onFlipChange,
   size = 'lg',
@@ -190,7 +194,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   const shadowRef = useRef<HTMLDivElement>(null);
   const [rafRunning, setRafRunning] = useState(false);
 
-  const craft = useMemo(() => resolveCharacterCardCraft(character), [character]);
+  const craft = useMemo(() => resolveCharacterCardCraft(character, finish), [character, finish]);
   const rSpec = RARITY_CARD_LABEL[character.rarity];
   const thicknessPx = craft?.optical.thicknessPx ?? rSpec.thicknessPx;
   const edgePalette = craft?.optical.edgePalette ?? rSpec.edgePalette;
@@ -628,6 +632,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
         ref={sceneRef}
         data-testid={`character-card-${character.id}`}
         data-card-craft={craft?.id ?? 'standard'}
+        data-card-finish={finish}
         data-raf-active={rafRunning ? 'true' : 'false'}
         data-flipped={flipped ? 'true' : 'false'}
         className={`ur-card-scene relative ${dimsClass} cursor-grab active:cursor-grabbing`}
@@ -665,6 +670,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
           <div
             className={`ur-card-face ${frontChassisClass}`}
             style={{
+              ...craft?.chassisStyle,
               transform: `translateZ(${halfDepth.toFixed(2)}px)`,
               background: craft ? undefined : rSpec.chassisBg,
               boxShadow: frontChassisShadow,
@@ -674,7 +680,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
             <div className="ur-metal-bevel-overlay" aria-hidden="true" />
 
             <div
-              className="relative w-full h-full rounded-[12.5px] overflow-hidden bg-[#16120e] ur-recessed-plate"
+              className={`relative w-full h-full rounded-[12.5px] overflow-hidden bg-[#16120e] ur-recessed-plate ${craft?.plateClassName ?? ''}`}
               style={craft?.frontTheme?.holoStyle}
             >
               {/* Portrait Zone: crisp museum oil painting */}
@@ -779,10 +785,24 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                         {rSpec.badgeTitle}
                       </span>
                     </div>
-                    <div className="flex items-center gap-0.5 pl-1 text-[11px] text-[#ffe18c] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
-                      {Array.from({ length: rSpec.stars }).map((_, i) => (
-                        <span key={i}>★</span>
-                      ))}
+                    <div className="flex items-center gap-1.5 pl-1">
+                      <div className="flex items-center gap-0.5 text-[11px] text-[#ffe18c] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
+                        {Array.from({ length: rSpec.stars }).map((_, i) => (
+                          <span key={i}>★</span>
+                        ))}
+                      </div>
+                      {craft?.frontTheme?.finishPill && (
+                        <span
+                          className="px-1.5 py-0.2 rounded text-[8.5px] font-mono-archival font-bold tracking-wider border shadow-xs"
+                          style={{
+                            background: craft.frontTheme.finishPill.bg,
+                            color: craft.frontTheme.finishPill.color,
+                            borderColor: craft.frontTheme.finishPill.border,
+                          }}
+                        >
+                          {craft.frontTheme.finishPill.label}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -825,11 +845,17 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                       </div>
 
                       <div className="text-right shrink-0 pb-0.5">
-                        <div className="font-editorial italic font-semibold text-base sm:text-lg text-[#ffebb2] leading-none drop-shadow">
+                        <div
+                          className={`font-editorial italic font-semibold ${
+                            character.rarity !== 'UR' && character.signature.length >= 12
+                              ? 'text-[13px] sm:text-[15px]'
+                              : 'text-base sm:text-lg'
+                          } text-[#ffebb2] leading-none drop-shadow`}
+                        >
                           {character.signature}
                         </div>
                         <div className="text-[8px] font-mono-archival tracking-wider text-[#d4bc84]/82 mt-1">
-                          {rSpec.footerTag}
+                          {craft?.frontTheme?.footerTag ?? rSpec.footerTag}
                         </div>
                       </div>
                     </div>
@@ -850,6 +876,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
           <div
             className={`ur-card-face ur-card-face-back ${frontChassisClass}`}
             style={{
+              ...craft?.chassisStyle,
               transform: `rotateY(180deg) translateZ(${halfDepth.toFixed(2)}px)`,
               background: craft ? undefined : rSpec.chassisBg,
               boxShadow: backChassisShadow,
@@ -887,7 +914,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                     style={{ color: craft.backTheme.accentTextColor ?? '#8c6419' }}
                   >
                     <span className="truncate">{craft.backTheme.archiveStamp}</span>
-                    <span className="shrink-0 ml-2">UR ARCHIVE</span>
+                    <span className="shrink-0 ml-2">{character.rarity} ARCHIVE</span>
                   </div>
                 )}
                 <div className="flex items-start justify-between gap-2">
@@ -1088,7 +1115,9 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
               <div className="relative z-10 px-1.5 pb-0.5 space-y-1.5">
                 <p className="text-[10px] leading-snug text-[#3d352a] bg-[#ece4d3]/78 rounded-lg px-2.5 py-1.5 border border-[#c6b596]/55">
                   {character.bio}
-                  <span className="block italic text-[#7a5b24] mt-0.5">“{character.quote}”</span>
+                  <span className="block italic text-[#7a5b24] mt-0.5">
+                    {character.quote.startsWith('《') ? character.quote : `“${character.quote}”`}
+                  </span>
                 </p>
 
                 <div>

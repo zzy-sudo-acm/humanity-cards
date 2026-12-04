@@ -20,10 +20,24 @@ interface BondConstellationGraphProps {
 
 type NodePosMap = Record<string, { x: number; y: number }>;
 
+const GRAPH_SHORT_NAME_OVERRIDES: Record<string, string> = {
+  'CHAR-005': '伽利略',
+  'CHAR-023': '达·芬奇',
+  'CHAR-032': '冯·诺依曼',
+  'CHAR-045': '但丁',
+  'CHAR-054': '拿破仑',
+};
+
+function getGraphShortName(char: CharacterCardDefinition): string {
+  if (GRAPH_SHORT_NAME_OVERRIDES[char.id]) return GRAPH_SHORT_NAME_OVERRIDES[char.id];
+  if (char.name.length <= 5) return char.name;
+  return char.name.includes('·') ? (char.name.split('·').pop() ?? char.name) : char.name;
+}
+
 function buildDefaultPositions(): NodePosMap {
   const map: NodePosMap = {};
   for (const c of CHARACTER_CATALOG) {
-    map[c.id] = c.graphPos ? { ...c.graphPos } : { x: 500, y: 320 };
+    map[c.id] = c.graphPos ? { ...c.graphPos } : { x: 600, y: 390 };
   }
   return map;
 }
@@ -59,6 +73,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   const [positions, setPositions] = useState<NodePosMap>(() => buildDefaultPositions());
   const [selectedBondId, setSelectedBondId] = useState<string | null>(null);
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
+  const [bondCategoryFilter, setBondCategoryFilter] = useState<
+    'all' | CharacterBondDefinition['category']
+  >('all');
   const dragRef = useRef<{
     id: string;
     moved: boolean;
@@ -116,17 +133,17 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
   const clientToSvgCoords = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
-    if (!svg) return { x: 500, y: 320 };
+    if (!svg) return { x: 600, y: 390 };
     const rect = svg.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * 1000;
-    const y = ((clientY - rect.top) / rect.height) * 640;
+    const x = ((clientX - rect.left) / rect.width) * 1200;
+    const y = ((clientY - rect.top) / rect.height) * 780;
     return { x, y };
   };
 
   const handleNodePointerDown = (e: React.PointerEvent<SVGGElement>, charId: string) => {
     e.stopPropagation();
     const pt = clientToSvgCoords(e.clientX, e.clientY);
-    const cur = positions[charId] ?? { x: 500, y: 320 };
+    const cur = positions[charId] ?? { x: 600, y: 390 };
     dragRef.current = {
       id: charId,
       moved: false,
@@ -143,8 +160,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragRef.current) return;
     const pt = clientToSvgCoords(e.clientX, e.clientY);
-    const nx = Math.max(46, Math.min(954, pt.x + dragRef.current.offsetX));
-    const ny = Math.max(46, Math.min(594, pt.y + dragRef.current.offsetY));
+    const nx = Math.max(40, Math.min(1160, pt.x + dragRef.current.offsetX));
+    const ny = Math.max(40, Math.min(736, pt.y + dragRef.current.offsetY));
     const prev = positions[dragRef.current.id];
     if (prev && Math.hypot(nx - prev.x, ny - prev.y) > 3) {
       dragRef.current.moved = true;
@@ -197,8 +214,40 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
           </div>
         </div>
 
-        {/* Clickable Quick Bond Chips */}
+        {/* Category filter + scrollable compact Bond Chips */}
         <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: 'all', label: `全部羁绊 (${CHARACTER_BONDS.length})` },
+              { id: 'science', label: '科学探索' },
+              { id: 'lineage', label: '文明谱系' },
+              { id: 'philosophy', label: '思想哲学' },
+              { id: 'arts', label: '文学艺术' },
+              { id: 'rivalry', label: '宿敌交锋' },
+              { id: 'anomaly', label: '异常档案' },
+            ] as const
+          ).map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => {
+                setBondCategoryFilter(cat.id);
+                setSelectedBondId(null);
+                setSelectedCharId(null);
+              }}
+              className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border transition-colors cursor-pointer ${
+                bondCategoryFilter === cat.id
+                  ? 'bg-[#8c6014] text-[#fffaf0] border-[#8c6014]'
+                  : 'bg-[#fbf9f4] text-[#6d6252] border-[#dfd6c4] hover:border-[#b89756]'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Clickable Quick Bond Chips */}
+        <div className="flex flex-wrap items-center gap-1.5 max-h-[96px] overflow-y-auto pr-1">
           <button
             type="button"
             onClick={() => {
@@ -213,7 +262,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
           >
             全景星图
           </button>
-          {CHARACTER_BONDS.map((bond) => {
+          {CHARACTER_BONDS.filter(
+            (b) => bondCategoryFilter === 'all' || b.category === bondCategoryFilter
+          ).map((bond) => {
             const ownedCount = bond.characterIds.filter((id) => (ownedCounts[id] ?? 0) > 0).length;
             const unlocked = unlockedBondIds.has(bond.id);
             const claimed = claimedBondIds.includes(bond.id);
@@ -254,7 +305,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         <div className="lg:col-span-8 relative bg-[#faf6ed] border-b lg:border-b-0 lg:border-r border-[#e2d8c5] select-none overflow-hidden">
           <svg
             ref={svgRef}
-            viewBox="0 0 1000 640"
+            viewBox="0 0 1200 780"
             onPointerMove={handleSvgPointerMove}
             onPointerUp={handleSvgPointerUp}
             onPointerLeave={handleSvgPointerUp}
@@ -262,13 +313,13 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
               setSelectedBondId(null);
               setSelectedCharId(null);
             }}
-            className="w-full h-auto min-h-[380px] sm:min-h-[470px] block touch-none"
+            className="w-full h-auto min-h-[420px] sm:min-h-[540px] block touch-none"
           >
             <defs>
-              {/* Crisp circular portrait clip paths for all 20 character nodes */}
+              {/* Crisp circular portrait clip paths for all 57 character nodes */}
               {CHARACTER_CATALOG.map((c) => (
                 <clipPath key={`clip-${c.id}`} id={`node-clip-${c.id}`}>
-                  <circle cx="0" cy="0" r="24" />
+                  <circle cx="0" cy="0" r="18" />
                 </clipPath>
               ))}
               <filter id="gold-edge-glow" x="-20%" y="-20%" width="140%" height="140%">
@@ -282,22 +333,25 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
             {/* Subtle Sunlit Museum Architectural Celestial Grid */}
             <g opacity="0.45" pointerEvents="none">
-              <circle cx="480" cy="320" r="285" fill="none" stroke="#d5c6a8" strokeWidth="1" strokeDasharray="5 5" />
-              <circle cx="480" cy="320" r="185" fill="none" stroke="#dfd2b8" strokeWidth="0.9" />
-              <line x1="60" y1="320" x2="940" y2="320" stroke="#e5dbc6" strokeWidth="0.8" />
-              <line x1="480" y1="30" x2="480" y2="610" stroke="#e5dbc6" strokeWidth="0.8" />
+              <circle cx="590" cy="390" r="345" fill="none" stroke="#d5c6a8" strokeWidth="1" strokeDasharray="5 5" />
+              <circle cx="590" cy="390" r="225" fill="none" stroke="#dfd2b8" strokeWidth="0.9" />
+              <line x1="40" y1="382" x2="1160" y2="382" stroke="#e5dbc6" strokeWidth="0.8" />
+              <line x1="595" y1="30" x2="595" y2="750" stroke="#e5dbc6" strokeWidth="0.8" />
               {/* Subtle regional domain zone annotations */}
-              <text x="80" y="42" fill="#a8987c" fontSize="11" fontFamily="JetBrains Mono, monospace" letterSpacing="2">
-                MATHEMATICS · 数学殿堂
+              <text x="58" y="38" fill="#a8987c" fontSize="11" fontFamily="JetBrains Mono, monospace" letterSpacing="2">
+                MATHEMATICS & COMPUTING · 数学与计算
               </text>
-              <text x="680" y="42" fill="#a8987c" fontSize="11" fontFamily="JetBrains Mono, monospace" letterSpacing="2">
-                PHYSICS & COSMOS · 科学革命
+              <text x="840" y="38" fill="#a8987c" fontSize="11" fontFamily="JetBrains Mono, monospace" letterSpacing="2">
+                NATURAL SCIENCE · 自然科学
               </text>
-              <text x="72" y="618" fill="#a8987c" fontSize="11" fontFamily="JetBrains Mono, monospace" letterSpacing="2">
-                ARTS & PHILOSOPHY · 艺术与思想
+              <text x="58" y="766" fill="#a8987c" fontSize="11" fontFamily="JetBrains Mono, monospace" letterSpacing="2">
+                LITERATURE & ARTS · 文学艺术
               </text>
-              <text x="795" y="618" fill="#3a8a7e" fontSize="11" fontFamily="JetBrains Mono, monospace" letterSpacing="2">
-                SECTOR 404 · 异常档案
+              <text x="618" y="766" fill="#a8987c" fontSize="11" fontFamily="JetBrains Mono, monospace" letterSpacing="2">
+                HISTORY & THOUGHT · 历史思想
+              </text>
+              <text x="1038" y="766" fill="#3a8a7e" fontSize="10.5" fontFamily="JetBrains Mono, monospace" letterSpacing="1.6">
+                SECTOR 404
               </text>
             </g>
 
@@ -382,50 +436,52 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                     );
                   })}
 
-                  {/* Floating Bond Name Pill right on edge/cluster midpoint */}
-                  <g
-                    transform={`translate(${centroid.x.toFixed(1)}, ${centroid.y.toFixed(1)})`}
-                    className="cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedBondId(bond.id);
-                      setSelectedCharId(null);
-                    }}
-                  >
-                    <rect
-                      x="-46"
-                      y="-11"
-                      width="92"
-                      height="22"
-                      rx="11"
-                      fill={
-                        selectedBondId === bond.id
-                          ? '#211c15'
-                          : unlocked
-                            ? '#fff6d6'
-                            : '#f6f1e6'
-                      }
-                      stroke={unlocked ? bond.color : '#cfc3ac'}
-                      strokeWidth={unlocked ? 1.5 : 1}
-                    />
-                    <text
-                      x="0"
-                      y="3.5"
-                      textAnchor="middle"
-                      fontSize="9.5"
-                      fontWeight="700"
-                      fill={
-                        selectedBondId === bond.id
-                          ? '#ffefc2'
-                          : unlocked
-                            ? '#7d500a'
-                            : '#706554'
-                      }
+                  {/* Floating Bond Name Pill (shown for unlocked/selected bonds to keep 57-node map crisp) */}
+                  {(selectedBondId === bond.id || unlocked || (hasSelection && isHighlighted)) && (
+                    <g
+                      transform={`translate(${centroid.x.toFixed(1)}, ${centroid.y.toFixed(1)})`}
+                      className="cursor-pointer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedBondId(bond.id);
+                        setSelectedCharId(null);
+                      }}
                     >
-                      {unlocked ? '✦ ' : ''}
-                      {bond.name}
-                    </text>
-                  </g>
+                      <rect
+                        x="-44"
+                        y="-10"
+                        width="88"
+                        height="20"
+                        rx="10"
+                        fill={
+                          selectedBondId === bond.id
+                            ? '#211c15'
+                            : unlocked
+                              ? '#fff6d6'
+                              : '#f6f1e6'
+                        }
+                        stroke={unlocked ? bond.color : '#cfc3ac'}
+                        strokeWidth={unlocked ? 1.5 : 1}
+                      />
+                      <text
+                        x="0"
+                        y="3.2"
+                        textAnchor="middle"
+                        fontSize="8.8"
+                        fontWeight="700"
+                        fill={
+                          selectedBondId === bond.id
+                            ? '#ffefc2'
+                            : unlocked
+                              ? '#7d500a'
+                              : '#706554'
+                        }
+                      >
+                        {unlocked ? '✦ ' : ''}
+                        {bond.name}
+                      </text>
+                    </g>
+                  )}
                 </g>
               );
             })}
@@ -454,38 +510,33 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                     <circle
                       cx="0"
                       cy="0"
-                      r="33"
+                      r="25"
                       fill="none"
                       stroke={rMeta.color}
-                      strokeWidth={isSelected ? 2.5 : 1.5}
+                      strokeWidth={isSelected ? 2.4 : 1.4}
                       strokeDasharray={isSelected ? undefined : '4 4'}
-                      strokeOpacity="0.8"
+                      strokeOpacity="0.82"
                     />
                   )}
 
                   {/* Sculpted circular coin bezel */}
-                  <circle
-                    cx="0"
-                    cy="2"
-                    r="27"
-                    fill="rgba(42, 32, 18, 0.22)"
-                  />
+                  <circle cx="0" cy="1.5" r="20.5" fill="rgba(42, 32, 18, 0.2)" />
                   <circle
                     cx="0"
                     cy="0"
-                    r="27"
+                    r="20.5"
                     fill={isOwned ? rMeta.bg : '#e8e0cf'}
                     stroke={isOwned ? rMeta.color : '#b3a792'}
-                    strokeWidth={isOwned ? 3 : 1.8}
+                    strokeWidth={isOwned ? 2.5 : 1.5}
                   />
 
                   {/* Portrait inside circle clip */}
                   <image
                     href={char.portraitUrl}
-                    x="-24"
-                    y="-24"
-                    width="48"
-                    height="48"
+                    x="-18"
+                    y="-18"
+                    width="36"
+                    height="36"
                     preserveAspectRatio="xMidYMin slice"
                     clipPath={`url(#node-clip-${char.id})`}
                     style={{
@@ -497,20 +548,20 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
                   {/* Tiny rarity badge on top-right of node */}
                   <rect
-                    x="10"
-                    y="-31"
-                    width="24"
-                    height="13"
-                    rx="6.5"
+                    x="7"
+                    y="-24"
+                    width="21"
+                    height="11.5"
+                    rx="5.75"
                     fill={isOwned ? rMeta.color : '#8c8170'}
                     stroke="#fbf9f4"
-                    strokeWidth="1.2"
+                    strokeWidth="1"
                   />
                   <text
-                    x="22"
-                    y="-21.8"
+                    x="17.5"
+                    y="-15.8"
                     textAnchor="middle"
-                    fontSize="7.5"
+                    fontSize="6.8"
                     fontWeight="800"
                     fill="#ffffff"
                     fontFamily="JetBrains Mono, monospace"
@@ -520,24 +571,24 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
                   {/* Crisp nameplate pill beneath medallion */}
                   <rect
-                    x="-42"
-                    y="30"
-                    width="84"
-                    height="17"
-                    rx="8.5"
+                    x="-34"
+                    y="23"
+                    width="68"
+                    height="15"
+                    rx="7.5"
                     fill={isSelected ? '#211c15' : isOwned ? '#fbf9f4' : '#efe9dc'}
                     stroke={isSelected ? '#211c15' : isOwned ? '#d4c5a8' : '#dbd2c0'}
-                    strokeWidth="1"
+                    strokeWidth="0.9"
                   />
                   <text
                     x="0"
-                    y="41.5"
+                    y="33.2"
                     textAnchor="middle"
-                    fontSize="9.5"
+                    fontSize="8.5"
                     fontWeight="700"
                     fill={isSelected ? '#ffefc2' : isOwned ? '#1f1912' : '#857b6c'}
                   >
-                    {char.name.length > 6 ? char.name.split('·').pop() : char.name}
+                    {getGraphShortName(char)}
                   </text>
                 </g>
               );

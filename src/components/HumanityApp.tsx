@@ -3,6 +3,7 @@ import { CHARACTER_CATALOG } from '../data/charactersCatalog';
 import type { CharacterCardDefinition } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
 import { useMuseumGameState } from '../hooks/useMuseumGameState';
+import type { CardFinish } from '../types/game';
 import { CharacterCard3D } from './CharacterCard3D';
 import { CollectionVaultView } from './CollectionVaultView';
 import { UrDebugStudioModal } from './dev/UrDebugStudioModal';
@@ -32,6 +33,7 @@ export const HumanityApp: React.FC = () => {
   const [urDebugOpen, setUrDebugOpen] = useState(false);
   const [urTheaterOpen, setUrTheaterOpen] = useState(false);
   const [directReplayChar, setDirectReplayChar] = useState<CharacterCardDefinition | null>(null);
+  const [directReplayFinish, setDirectReplayFinish] = useState<CardFinish>('standard');
 
   const game = useMuseumGameState();
 
@@ -146,9 +148,9 @@ export const HumanityApp: React.FC = () => {
                   setUrDebugOpen(true);
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] border border-[#c99b3c] font-mono-archival text-[10.5px] font-bold text-[#ffebb3] cursor-pointer shadow-xs whitespace-nowrap"
-                title="打开开发模式 UR 闪卡与演出调试工坊"
+                title="打开开发模式 UR/SSR 卡牌材质与演出调试工坊"
               >
-                <span>✦ UR 调试</span>
+                <span>✦ 卡牌调试</span>
               </button>
             )}
 
@@ -212,11 +214,15 @@ export const HumanityApp: React.FC = () => {
       {activeTab === 'vault' && (
         <CollectionVaultView
           ownedCounts={game.save.ownedCounts}
+          ownedFinishes={game.save.ownedFinishes}
           unlockedBondIds={game.unlockedBondIds}
           reducedMotion={reducedMotion}
           onJumpToBondGraph={handleJumpToBondGraph}
           onJumpToDraw={() => setActiveTab('draw')}
-          onReplayCinematic={(char) => setDirectReplayChar(char)}
+          onReplayCinematic={(char, finish) => {
+            setDirectReplayChar(char);
+            setDirectReplayFinish(finish ?? 'standard');
+          }}
         />
       )}
 
@@ -279,14 +285,16 @@ export const HumanityApp: React.FC = () => {
           </div>
         </div>
       )}
-      {/* Public Museum UR Theater & Vault Cinematic Replay (works on GitHub Pages too!) */}
+      {/* Public Museum UR & SSR Theater + Vault Cinematic Replay (works on GitHub Pages too!) */}
       <UrTheaterModal
         open={urTheaterOpen}
         directPlayCharacter={directReplayChar}
+        directPlayFinish={directReplayFinish}
         reducedMotion={reducedMotion}
         onClose={() => {
           setUrTheaterOpen(false);
           setDirectReplayChar(null);
+          setDirectReplayFinish('standard');
         }}
       />
 

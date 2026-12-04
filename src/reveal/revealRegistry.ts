@@ -18,6 +18,7 @@ import { NewtonRevealStage } from './cinematics/NewtonRevealStage';
 import { PlatoRevealStage } from './cinematics/PlatoRevealStage';
 import { QinShiHuangRevealStage } from './cinematics/QinShiHuangRevealStage';
 import { ShakespeareRevealStage } from './cinematics/ShakespeareRevealStage';
+import { SsrDomainRevealStage } from './cinematics/SsrDomainRevealStage';
 import { TuringRevealStage } from './cinematics/TuringRevealStage';
 import type { RevealArchetype, RevealDirectorComponent } from './types';
 
@@ -78,6 +79,14 @@ export function resolveRevealDirector(character: CharacterCardDefinition): {
     return {
       archetype: 'generic-ur',
       Component: GenericUrRevealStage,
+    };
+  }
+
+  // 4. Configurable 4-domain Hall-of-Fame reveal for all 35 SSR characters
+  if (character.rarity === 'SSR') {
+    return {
+      archetype: 'ssr-domain',
+      Component: SsrDomainRevealStage,
     };
   }
 

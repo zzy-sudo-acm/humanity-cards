@@ -1,10 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { resolveCharacterCardCraft } from '../../cards/cardCraftRegistry';
+import { SSR_FINISH_LABELS } from '../../cards/ssr/ssrCraftFactory';
+import {
+  getSsrVisualProfile,
+  SSR_DOMAIN_META,
+  type SsrDomainTemplate,
+} from '../../cards/ssr/ssrVisualProfiles';
 import { PACKS } from '../../config/packs';
-import { UR_CHARACTER_ROSTER } from '../../data/charactersCatalog';
+import { SSR_CHARACTER_ROSTER, UR_CHARACTER_ROSTER } from '../../data/charactersCatalog';
 import type { CharacterCardDefinition } from '../../data/charactersSchema';
 import { soundEngine } from '../../engine/soundEngine';
 import { resolveRevealDirector } from '../../reveal/revealRegistry';
+import type { CardFinish } from '../../types/game';
 import { CharacterCard3D } from '../CharacterCard3D';
 
 export interface UrDebugStudioModalProps {
@@ -15,19 +22,24 @@ export interface UrDebugStudioModalProps {
   onClose: () => void;
 }
 
+type StudioTab = 'UR' | 'SSR';
 type TiltPresetId = 'free' | 'flat' | 'left' | 'right';
+type SsrFinishOption = 'standard' | 'holo' | 'gilded';
 
 const TILT_PRESETS: Record<TiltPresetId, { label: string; tilt: { rx: number; ry: number } | null }> = {
   free: { label: '自由交互', tilt: null },
   flat: { label: '平面 0°', tilt: { rx: 0, ry: 0 } },
-  left: { label: '左倾 -18° (隐藏烫金)', tilt: { rx: 5, ry: -18 } },
-  right: { label: '右倾 +18° (隐藏烫金)', tilt: { rx: 5, ry: 18 } },
+  left: { label: '左倾 -18° (光效/潜影)', tilt: { rx: 5, ry: -18 } },
+  right: { label: '右倾 +18° (光效/潜影)', tilt: { rx: 5, ry: 18 } },
 };
 
+const SSR_DOMAIN_FILTERS: ('all' | SsrDomainTemplate)[] = ['all', 'math', 'science', 'arts', 'history'];
+
 /**
- * Dev-mode exclusive UR Debug Studio (`import.meta.env.DEV` only).
- * Allows selecting any of the 18 flagship UR figures, inspecting their 3D foil craft
- * (front, back, grazing tilt latent watermark), and replaying their exclusive 4-act reveal cinematic.
+ * Dev-mode Card Craft & Cinematic Preview Studio (`import.meta.env.DEV` only).
+ * Supports inspecting ALL 18 flagship UR cards AND ALL 35 SSR Hall-of-Fame cards
+ * across all 3 material finishes (standard / holo / gilded), tilt angles, front/back,
+ * and full-screen reveal animations without needing to roll packs.
  */
 export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
   open,
@@ -36,9 +48,17 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
   onToggleReducedMotion,
   onClose,
 }) => {
+  const [studioTab, setStudioTab] = useState<StudioTab>(() => {
+    if (initialCharacterId && SSR_CHARACTER_ROSTER.some((c) => c.id === initialCharacterId)) {
+      return 'SSR';
+    }
+    return 'SSR';
+  });
+  const [ssrDomainFilter, setSsrDomainFilter] = useState<'all' | SsrDomainTemplate>('all');
   const [selectedId, setSelectedId] = useState<string>(
-    initialCharacterId || UR_CHARACTER_ROSTER[0]?.id || 'CHAR-001'
+    initialCharacterId || SSR_CHARACTER_ROSTER[0]?.id || UR_CHARACTER_ROSTER[0]?.id || 'CHAR-001'
   );
+  const [ssrFinish, setSsrFinish] = useState<SsrFinishOption>('holo');
   const [flipped, setFlipped] = useState(false);
   const [cardSize, setCardSize] = useState<'lg' | 'md'>('lg');
   const [tiltPreset, setTiltPreset] = useState<TiltPresetId>('free');
@@ -46,26 +66,49 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
   const [cinematicRunId, setCinematicRunId] = useState(1);
   const [triumphReached, setTriumphReached] = useState(false);
 
-  const selectedIndex = useMemo(() => {
-    const idx = UR_CHARACTER_ROSTER.findIndex((c) => c.id === selectedId);
-    return idx >= 0 ? idx : 0;
-  }, [selectedId]);
+  const activeRoster = useMemo(() => {
+    if (studioTab === 'UR') return UR_CHARACTER_ROSTER;
+    if (ssrDomainFilter === 'all') return SSR_CHARACTER_ROSTER;
+    return SSR_CHARACTER_ROSTER.filter((c) => c.domain === ssrDomainFilter);
+  }, [ssrDomainFilter, studioTab]);
 
-  const selectedChar: CharacterCardDefinition | undefined = UR_CHARACTER_ROSTER[selectedIndex];
+  const selectedIndex = useMemo(() => {
+    const idx = activeRoster.findIndex((c) => c.id === selectedId);
+    return idx >= 0 ? idx : 0;
+  }, [activeRoster, selectedId]);
+
+  const selectedChar: CharacterCardDefinition | undefined = activeRoster[selectedIndex];
+  const activeFinish: CardFinish = studioTab === 'SSR' ? ssrFinish : 'standard';
+
   const craftSpec = useMemo(
-    () => (selectedChar ? resolveCharacterCardCraft(selectedChar) : null),
-    [selectedChar]
+    () => (selectedChar ? resolveCharacterCardCraft(selectedChar, activeFinish) : null),
+    [activeFinish, selectedChar]
   );
   const director = useMemo(
     () => (selectedChar ? resolveRevealDirector(selectedChar) : null),
     [selectedChar]
   );
+  const ssrProfile = useMemo(
+    () => (selectedChar && selectedChar.rarity === 'SSR' ? getSsrVisualProfile(selectedChar) : null),
+    [selectedChar]
+  );
 
   if (!open || !selectedChar) return null;
 
+  const switchTab = (nextTab: StudioTab) => {
+    soundEngine.playClick();
+    soundEngine.stopCinematicAudio();
+    setStudioTab(nextTab);
+    setPlayingCinematic(false);
+    setFlipped(false);
+    const list = nextTab === 'UR' ? UR_CHARACTER_ROSTER : SSR_CHARACTER_ROSTER;
+    if (list[0]) setSelectedId(list[0].id);
+  };
+
   const selectByIndex = (nextIdx: number) => {
-    const wrapped = (nextIdx + UR_CHARACTER_ROSTER.length) % UR_CHARACTER_ROSTER.length;
-    const nextChar = UR_CHARACTER_ROSTER[wrapped];
+    if (activeRoster.length === 0) return;
+    const wrapped = (nextIdx + activeRoster.length) % activeRoster.length;
+    const nextChar = activeRoster[wrapped];
     if (!nextChar) return;
     soundEngine.stopCinematicAudio();
     setSelectedId(nextChar.id);
@@ -89,7 +132,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
     setTriumphReached(false);
   };
 
-  // Fullscreen exclusive cinematic theater overlay inside DEV studio
+  // Fullscreen exclusive/domain cinematic theater overlay inside DEV studio
   if (playingCinematic && director) {
     const DirectorComponent = director.Component;
     return (
@@ -97,12 +140,36 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
         data-testid="ur-debug-cinematic-player"
         className="fixed inset-0 z-[70] light-museum-table flex flex-col overflow-hidden"
       >
-        {/* Floating compact DEV cinema playback control strip (bottom on mobile so Skip button stays 100% clear) */}
+        {/* Floating compact DEV cinema playback control strip */}
         <div className="fixed bottom-3 left-3 right-3 sm:bottom-auto sm:top-4 sm:left-4 sm:right-auto z-[80] flex flex-wrap items-center justify-center sm:justify-start gap-1.5 px-2.5 py-1.5 rounded-2xl sm:rounded-full bg-[#15120e]/88 backdrop-blur-md border border-[#d6b15e]/45 text-[#faf3e0] shadow-lg">
           <span className="font-mono-archival text-[10px] font-bold text-[#f2cb6e] px-1.5">
-            DEV {selectedIndex + 1}/{UR_CHARACTER_ROSTER.length}
+            {studioTab} {selectedIndex + 1}/{activeRoster.length}
           </span>
           <span className="text-[11px] font-bold">{selectedChar.name}</span>
+          {studioTab === 'SSR' && (
+            <>
+              <span className="text-[#d6b15e]/40">|</span>
+              {(['standard', 'holo', 'gilded'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => {
+                    soundEngine.stopCinematicAudio();
+                    setSsrFinish(f);
+                    setTriumphReached(false);
+                    setCinematicRunId((r) => r + 1);
+                  }}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                    ssrFinish === f
+                      ? 'bg-[#e8c266] text-[#221504]'
+                      : 'bg-white/10 text-[#ebe0c8] hover:bg-white/20'
+                  }`}
+                >
+                  {SSR_FINISH_LABELS[f].shortCn}
+                </button>
+              ))}
+            </>
+          )}
           <span className="text-[#d6b15e]/40">|</span>
           <button
             type="button"
@@ -154,8 +221,9 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
         </div>
 
         <DirectorComponent
-          key={`${selectedChar.id}-${cinematicRunId}`}
+          key={`${selectedChar.id}-${activeFinish}-${cinematicRunId}`}
           character={selectedChar}
+          finish={activeFinish}
           isNew={true}
           pack={PACKS[0]}
           totalCards={5}
@@ -180,16 +248,42 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-6xl h-[90vh] max-h-[840px] rounded-[24px] bg-[#fbf9f4] border border-[#d6c8ad] shadow-[0_32px_90px_rgba(18,12,6,0.45)] flex flex-col overflow-hidden"
+        className="w-full max-w-6xl h-[92vh] max-h-[860px] rounded-[24px] bg-[#fbf9f4] border border-[#d6c8ad] shadow-[0_32px_90px_rgba(18,12,6,0.45)] flex flex-col overflow-hidden"
       >
-        {/* Top Studio Header */}
-        <div className="px-5 py-3.5 bg-[#1b1610] text-[#faf3e2] border-b border-[#3a2e1f] flex items-center justify-between gap-3 shrink-0">
+        {/* Top Studio Header with UR (18) / SSR (35) Switcher */}
+        <div className="px-5 py-3.5 bg-[#1b1610] text-[#faf3e2] border-b border-[#3a2e1f] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <span className="px-2 py-0.5 rounded bg-[#d9a432] text-[#1c1304] font-mono-archival text-[10px] font-extrabold tracking-widest">
               DEV STUDIO
             </span>
-            <h2 className="text-sm sm:text-base font-bold truncate">
-              HUMANITY · 18 位 UR 旗舰闪卡与专属演出调试工坊
+            <div className="flex items-center gap-1 bg-white/10 p-0.5 rounded-full border border-white/15">
+              <button
+                type="button"
+                data-testid="debug-tab-SSR"
+                onClick={() => switchTab('SSR')}
+                className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  studioTab === 'SSR'
+                    ? 'bg-[#e8be5c] text-[#1f1404]'
+                    : 'text-[#e8dec6] hover:bg-white/10'
+                }`}
+              >
+                SSR 殿堂 ({SSR_CHARACTER_ROSTER.length})
+              </button>
+              <button
+                type="button"
+                data-testid="debug-tab-UR"
+                onClick={() => switchTab('UR')}
+                className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  studioTab === 'UR'
+                    ? 'bg-[#e8be5c] text-[#1f1404]'
+                    : 'text-[#e8dec6] hover:bg-white/10'
+                }`}
+              >
+                UR 旗舰 ({UR_CHARACTER_ROSTER.length})
+              </button>
+            </div>
+            <h2 className="hidden md:block text-sm font-bold truncate text-[#f2e4c2]">
+              卡牌材质、视差闪光与出场演出预览工坊
             </h2>
           </div>
 
@@ -220,20 +314,52 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
           </div>
         </div>
 
-        {/* Main Body: Left Roster (18 UR) + Right Live 3D Inspector & Cinematic Launcher */}
+        {/* Main Body: Left Roster + Right Live 3D Inspector & Cinematic Launcher */}
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12">
-          {/* Left 18 UR Roster List */}
-          <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#e3d9c5] bg-[#f5f0e4] overflow-y-auto p-3">
-            <div className="px-1.5 pb-2 flex items-center justify-between text-[11px] font-mono-archival text-[#7a6b54]">
-              <span>FLAGSHIP UR ROSTER</span>
-              <span>{UR_CHARACTER_ROSTER.length} FIGURES</span>
+          {/* Left Roster List */}
+          <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#e3d9c5] bg-[#f5f0e4] flex flex-col min-h-0">
+            <div className="p-3 pb-2 border-b border-[#e3d9c5] shrink-0 space-y-2">
+              <div className="px-1 flex items-center justify-between text-[11px] font-mono-archival text-[#7a6b54]">
+                <span>{studioTab === 'SSR' ? 'SSR HALL OF FAME ROSTER' : 'FLAGSHIP UR ROSTER'}</span>
+                <span>{activeRoster.length} FIGURES</span>
+              </div>
+
+              {studioTab === 'SSR' && (
+                <div className="flex flex-wrap gap-1">
+                  {SSR_DOMAIN_FILTERS.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      data-testid={`ssr-debug-domain-${d}`}
+                      onClick={() => {
+                        setSsrDomainFilter(d);
+                        const nextList =
+                          d === 'all'
+                            ? SSR_CHARACTER_ROSTER
+                            : SSR_CHARACTER_ROSTER.filter((c) => c.domain === d);
+                        if (nextList[0] && !nextList.some((c) => c.id === selectedId)) {
+                          setSelectedId(nextList[0].id);
+                        }
+                      }}
+                      className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border cursor-pointer transition-colors ${
+                        ssrDomainFilter === d
+                          ? 'bg-[#1f1912] text-[#ffefc2] border-[#1f1912]'
+                          : 'bg-[#fbf9f4] text-[#665b4a] border-[#dfd6c4] hover:border-[#b8892e]'
+                      }`}
+                    >
+                      {d === 'all' ? '全部' : SSR_DOMAIN_META[d].label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1.5">
-              {UR_CHARACTER_ROSTER.map((char, idx) => {
+
+            <div className="overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-1.5">
+              {activeRoster.map((char, idx) => {
                 const active = char.id === selectedChar.id;
-                const hasCraft = Boolean(resolveCharacterCardCraft(char));
+                const hasCraft = Boolean(resolveCharacterCardCraft(char, activeFinish));
                 const dir = resolveRevealDirector(char);
-                const hasExclusive = dir?.archetype === 'character-exclusive';
+                const profile = char.rarity === 'SSR' ? getSsrVisualProfile(char) : null;
                 return (
                   <button
                     key={char.id}
@@ -273,7 +399,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                           active ? 'text-[#dfd0af]' : 'text-[#736654]'
                         }`}
                       >
-                        {char.urTheme || char.mottoBanner}
+                        {char.urTheme || profile?.themeTitle || char.mottoBanner}
                       </div>
                       <div className="mt-1 flex items-center gap-1 text-[9px] font-mono-archival">
                         <span
@@ -285,18 +411,18 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                               : 'bg-[#f5e3e1] text-[#a33327]'
                           }`}
                         >
-                          Craft {hasCraft ? '✓' : '×'}
+                          {profile ? SSR_DOMAIN_META[profile.domain].label.slice(0, 2) : 'Craft'} ✓
                         </span>
                         <span
                           className={`px-1.5 py-0.2 rounded ${
-                            hasExclusive
+                            dir
                               ? active
                                 ? 'bg-[#4f3b14] text-[#ffe8a6]'
                                 : 'bg-[#fff3d1] text-[#8a5b0c]'
                               : 'bg-[#f5e3e1] text-[#a33327]'
                           }`}
                         >
-                          Film {hasExclusive ? '✓' : '×'}
+                          {dir?.archetype === 'ssr-domain' ? 'SSR演出 ✓' : 'Film ✓'}
                         </span>
                       </div>
                     </div>
@@ -310,12 +436,17 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
           <div className="lg:col-span-8 flex flex-col min-h-0 overflow-y-auto light-museum-table">
             <div className="px-5 py-3.5 bg-[#fbf9f4]/90 border-b border-[#e3d9c5] flex flex-wrap items-center justify-between gap-2.5">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2 py-0.5 rounded-full bg-[#fff5d4] border border-[#ddb454] text-[#85570a] font-mono-archival text-[10px] font-extrabold">
-                    UR · {selectedChar.urTheme}
+                    {selectedChar.rarity} · {selectedChar.urTheme || ssrProfile?.themeTitle || selectedChar.epithet}
                   </span>
+                  {ssrProfile && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#f0ece2] border border-[#d6cab2] text-[#5e5242] text-[10px] font-bold">
+                      {SSR_DOMAIN_META[ssrProfile.domain].label}模板
+                    </span>
+                  )}
                   <span className="font-mono-archival text-[10.5px] text-[#7a6d58]">
-                    {selectedChar.cardCraftId} / {selectedChar.revealCinematicId}
+                    {craftSpec?.id ?? '-'}
                   </span>
                 </div>
                 <h3 className="text-lg font-bold text-[#1f1912] mt-0.5">
@@ -349,16 +480,46 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                   onClick={launchCinematic}
                   className="px-4 py-1.5 rounded-full bg-gradient-to-r from-[#f8e6b4] to-[#e8c66e] hover:from-[#faeec7] hover:to-[#f0d282] border border-[#c2912e] text-[#332104] text-xs font-extrabold shadow-xs cursor-pointer"
                 >
-                  ▶ 播放专属出场动画
+                  {studioTab === 'SSR' ? '▶ 播放 SSR 出场动画' : '▶ 播放专属出场动画'}
                 </button>
               </div>
             </div>
 
+            {/* SSR Material Finish Switcher Bar (Instant Live Preview of Standard / Holo / 24K Gilded) */}
+            {studioTab === 'SSR' && (
+              <div className="px-5 py-2.5 bg-[#f5f0e5]/90 border-b border-[#e3d9c5] flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-[#6b5d49]">
+                  SSR 动态材质版本预览：
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['standard', 'holo', 'gilded'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      data-testid={`ssr-debug-finish-${f}`}
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setSsrFinish(f);
+                      }}
+                      className={`px-3.5 py-1 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                        ssrFinish === f
+                          ? 'bg-[#1f1912] text-[#ffefc2] border-[#c99b3c] shadow-xs'
+                          : 'bg-[#fbf9f4] text-[#4d4234] border-[#d6cab2] hover:border-[#b58b35]'
+                      }`}
+                    >
+                      {SSR_FINISH_LABELS[f].cn} ({f.toUpperCase()})
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Interactive 3D Card Showcase */}
-            <div className="flex-1 flex flex-col items-center justify-center py-6 px-4">
+            <div className="flex-1 flex flex-col items-center justify-center py-3 px-4">
               <CharacterCard3D
-                key={`${selectedChar.id}-${cardSize}`}
+                key={`${selectedChar.id}-${activeFinish}-${cardSize}`}
                 character={selectedChar}
+                finish={activeFinish}
                 flipped={flipped}
                 onFlipChange={setFlipped}
                 size={cardSize}
@@ -368,7 +529,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
               />
 
               {/* Interactive Card Inspection Controls */}
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+              <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
                   data-testid="ur-debug-flip-card"
@@ -407,7 +568,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
               </div>
 
               {/* Technical Craft Telemetry Strip */}
-              <div className="mt-4 w-full max-w-xl rounded-xl bg-[#fbf9f4]/90 border border-[#dfd5c1] px-4 py-2.5 text-[11px] text-[#5e5344] grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="mt-3 w-full max-w-xl rounded-xl bg-[#fbf9f4]/90 border border-[#dfd5c1] px-4 py-2 text-[11px] text-[#5e5344] grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
                   <div className="text-[9.5px] font-mono-archival text-[#8c7b62]">工艺名录</div>
                   <div className="font-bold text-[#1f1912] truncate">
@@ -430,7 +591,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                   <div className="text-[9.5px] font-mono-archival text-[#8c7b62]">光学/厚度</div>
                   <div className="font-mono-archival font-semibold text-[#1f1912]">
                     {craftSpec
-                      ? `${craftSpec.optical.thicknessPx}px · Latent:${craftSpec.optical.hasLatentFoil ? 'ON' : 'OFF'}`
+                      ? `${craftSpec.optical.thicknessPx}px · Diff:${craftSpec.optical.diffractionStrength.toFixed(2)} · Lat:${craftSpec.optical.hasLatentFoil ? 'ON' : 'OFF'}`
                       : '-'}
                   </div>
                 </div>

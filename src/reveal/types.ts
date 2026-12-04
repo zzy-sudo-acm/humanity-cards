@@ -1,12 +1,14 @@
 import type React from 'react';
 import type { CharacterCardDefinition } from '../data/charactersSchema';
-import type { PackDefinition } from '../types/game';
+import type { CardFinish, PackDefinition } from '../types/game';
 
-export type RevealArchetype = 'character-exclusive' | 'generic-ur' | 'anomaly-ex';
+export type RevealArchetype = 'character-exclusive' | 'generic-ur' | 'ssr-domain' | 'anomaly-ex';
 
 export interface RevealStageProps {
   character: CharacterCardDefinition;
   isNew: boolean;
+  /** Rolled or previewed card material finish (standard / holo / gilded / anomaly) */
+  finish?: CardFinish;
   pack: PackDefinition;
   totalCards: number;
   runId: number;

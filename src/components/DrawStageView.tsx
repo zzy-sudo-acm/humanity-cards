@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SSR_FINISH_LABELS } from '../cards/ssr/ssrCraftFactory';
 import { PACKS, PACK_MAP, PACK_TIER_META } from '../config/packs';
 import { RARITY_DISPLAY_META } from '../data/charactersCatalog';
-import type { CharacterCardDefinition } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
 import type { DrawnCharacterResult } from '../hooks/useMuseumGameState';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
@@ -63,7 +63,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   // Pull results & flip states
   const [results, setResults] = useState<DrawnCharacterResult[]>([]);
   const [revealedMask, setRevealedMask] = useState<boolean[]>([]);
-  const [inspectResultCard, setInspectResultCard] = useState<CharacterCardDefinition | null>(null);
+  const [inspectResultItem, setInspectResultItem] = useState<DrawnCharacterResult | null>(null);
   const [inspectResultFlipped, setInspectResultFlipped] = useState(false);
   const forceNewtonNextRef = useRef(false);
   const normalExtractTimerRef = useRef<number | null>(null);
@@ -182,15 +182,16 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
 
   const revealSingleCard = (index: number) => {
     if (revealedMask[index]) {
-      setInspectResultCard(results[index].character);
+      setInspectResultItem(results[index]);
       setInspectResultFlipped(false);
       soundEngine.playClick();
       return;
     }
-    const char = results[index].character;
+    const item = results[index];
+    const char = item.character;
     soundEngine.playCardFlip();
     if (char.rarity === 'SSR' || char.rarity === 'UR' || char.rarity === 'EX') {
-      soundEngine.playRarityReveal(char.rarity, 'holo');
+      soundEngine.playRarityReveal(char.rarity, item.finish);
     }
     setRevealedMask((prev) => prev.map((v, i) => (i === index ? true : v)));
   };
@@ -371,7 +372,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                 }}
                 className="px-4 py-2 rounded-full bg-[#1f1a14]/92 hover:bg-[#33291d] border border-[#c99b3c] text-xs font-bold text-[#ffebb3] shadow-[0_4px_14px_rgba(32,24,12,0.16)] transition-all cursor-pointer"
               >
-                ▶ 群星放映室 · 赏析 18 位 UR
+                ▶ 群星放映室 · UR & SSR 赏析
               </button>
             )}
           </div>
@@ -577,10 +578,11 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
         </div>
       )}
 
-      {/* ================= VIEW 2B: MODULAR CINEMATIC REVEAL DIRECTOR (NEWTON UR / GENERIC UR / EX) ================= */}
+      {/* ================= VIEW 2B: MODULAR CINEMATIC REVEAL DIRECTOR (UR / SSR DOMAIN / EX) ================= */}
       {phase === 'cinematic-reveal' && topResult && activeRevealDirector && (
         <activeRevealDirector.Component
           character={topResult.character}
+          finish={topResult.finish}
           isNew={topResult.isNew}
           pack={selectedPack}
           totalCards={results.length}
@@ -669,13 +671,27 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                         style={{ objectPosition: c.portraitPosition || '50% 18%' }}
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-black/35" />
-                      <div className="relative z-10 p-2 flex items-center justify-between">
-                        <span
-                          className="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white"
-                          style={{ backgroundColor: rMeta.color }}
-                        >
-                          {c.rarity}
-                        </span>
+                      <div className="relative z-10 p-2 flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-1">
+                          <span
+                            className="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white"
+                            style={{ backgroundColor: rMeta.color }}
+                          >
+                            {c.rarity}
+                          </span>
+                          {(item.finish === 'holo' || item.finish === 'gilded') && c.rarity !== 'UR' && (
+                            <span
+                              className="px-1.5 py-0.5 rounded text-[9px] font-extrabold border"
+                              style={{
+                                background: SSR_FINISH_LABELS[item.finish].badgeBg,
+                                color: SSR_FINISH_LABELS[item.finish].badgeText,
+                                borderColor: SSR_FINISH_LABELS[item.finish].badgeBorder,
+                              }}
+                            >
+                              {SSR_FINISH_LABELS[item.finish].shortCn}
+                            </span>
+                          )}
+                        </div>
                         {item.isNew ? (
                           <span className="px-1.5 py-0.5 rounded bg-[#d94626] text-white text-[9.5px] font-extrabold">
                             NEW
@@ -728,14 +744,15 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
       )}
 
       {/* Quick 3D Inspect Modal from Pack Results */}
-      {inspectResultCard && (
+      {inspectResultItem && (
         <div
-          onClick={() => setInspectResultCard(null)}
+          onClick={() => setInspectResultItem(null)}
           className="fixed inset-0 z-50 bg-[#e6dfd0]/86 backdrop-blur-md flex flex-col items-center justify-center p-4"
         >
           <div onClick={(e) => e.stopPropagation()} className="flex flex-col items-center">
             <CharacterCard3D
-              character={inspectResultCard}
+              character={inspectResultItem.character}
+              finish={inspectResultItem.finish}
               flipped={inspectResultFlipped}
               onFlipChange={setInspectResultFlipped}
               size="lg"
@@ -755,7 +772,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setInspectResultCard(null)}
+                onClick={() => setInspectResultItem(null)}
                 className="px-5 py-2 rounded-full bg-[#fbf9f4] border border-[#d6cab2] text-[#42382b] text-xs font-bold cursor-pointer"
               >
                 关闭

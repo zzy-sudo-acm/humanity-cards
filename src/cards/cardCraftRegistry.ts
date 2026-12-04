@@ -1,5 +1,6 @@
 import React from 'react';
 import type { CharacterCardDefinition } from '../data/charactersSchema';
+import type { CardFinish } from '../types/game';
 import { ARISTOTLE_UR_CRAFT } from './crafts/AristotleURCraft';
 import { BACH_UR_CRAFT } from './crafts/BachURCraft';
 import { BUDDHA_UR_CRAFT } from './crafts/BuddhaURCraft';
@@ -18,6 +19,7 @@ import { PLATO_UR_CRAFT } from './crafts/PlatoURCraft';
 import { QINSHIHUANG_UR_CRAFT } from './crafts/QinShiHuangURCraft';
 import { SHAKESPEARE_UR_CRAFT } from './crafts/ShakespeareURCraft';
 import { TURING_UR_CRAFT } from './crafts/TuringURCraft';
+import { buildSsrCharacterCraft } from './ssr/ssrCraftFactory';
 
 export interface CardOpticalProfile {
   /** Weight of micro-diffraction prismatic sheen outside the protected portrait mask */
@@ -73,10 +75,19 @@ export interface CardCraftFrontTheme {
   nameplateBorder?: string;
   /** Optional bespoke diffraction/foil CSS variable overrides */
   holoStyle?: React.CSSProperties;
+  /** Optional footer edition label override (e.g. GALLERY EDITION / PRISMATIC HOLO / 24K GILDED) */
+  footerTag?: string;
+  /** Optional compact finish pill rendered beside rarity crest for holo / gilded editions */
+  finishPill?: {
+    label: string;
+    bg: string;
+    color: string;
+    border: string;
+  };
 }
 
 /**
- * Extensible craft specification interface for flagship UR collectible cards.
+ * Extensible craft specification interface for flagship UR and domain-templated SSR collectible cards.
  * Future UR characters can register their own bespoke foil engraving, latent watermark,
  * metallic frame finish, and optical weighting here without altering CharacterCard3D core.
  */
@@ -84,6 +95,10 @@ export interface CharacterCardCraftSpec {
   id: string;
   label: string;
   chassisClassName: string;
+  /** Optional extra CSS classes applied to the recessed front plate (e.g. SSR finish optical mode) */
+  plateClassName?: string;
+  /** Optional CSS custom properties injected on the front/back chassis */
+  chassisStyle?: React.CSSProperties;
   chassisShadow: string;
   backChassisShadow: string;
   optical: CardOpticalProfile;
@@ -123,8 +138,16 @@ export function registerCharacterCardCraft(spec: CharacterCardCraftSpec): void {
 }
 
 export function resolveCharacterCardCraft(
-  character: CharacterCardDefinition
+  character: CharacterCardDefinition,
+  finish?: CardFinish
 ): CharacterCardCraftSpec | null {
-  if (!character.cardCraftId) return null;
-  return CRAFT_REGISTRY[character.cardCraftId] ?? null;
+  // 1. Flagship bespoke UR crafts (all 18 UR cards preserved 100% intact)
+  if (character.cardCraftId && CRAFT_REGISTRY[character.cardCraftId]) {
+    return CRAFT_REGISTRY[character.cardCraftId];
+  }
+  // 2. Reusable 4-domain configurable SSR Hall-of-Fame crafts with 3-tier finish optics
+  if (character.rarity === 'SSR') {
+    return buildSsrCharacterCraft(character, finish);
+  }
+  return null;
 }

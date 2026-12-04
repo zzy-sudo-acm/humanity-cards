@@ -1,4 +1,6 @@
+import type { SsrDomainTemplate } from '../cards/ssr/ssrVisualProfiles';
 import type { CardFinish, Rarity } from '../types/game';
+import { playSsrDomainAudioCue, type SsrAudioCue } from './ssrSoundThemes';
 import {
   playUrThemeAudioCue,
   type UrAudioCue,
@@ -320,6 +322,24 @@ class SoundEngine {
     if (!ctx) return;
     const bus = this.ensureCinematicBus(ctx);
     playUrThemeAudioCue(theme, cue, {
+      tone: (freq, startOffset, duration, type, peakGain, endFreq, attackSec) => {
+        this.playTone(ctx, freq, startOffset, duration, type, peakGain, endFreq, bus, attackSec);
+      },
+      noise: (duration, centerFreq, q, peakGain, startOffset = 0) => {
+        this.playFilteredNoise(ctx, duration, centerFreq, q, peakGain, startOffset, bus);
+      },
+    });
+  }
+
+  public playSsrDomainCue(
+    domain: SsrDomainTemplate,
+    cue: SsrAudioCue,
+    finish: CardFinish = 'standard'
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const bus = this.ensureCinematicBus(ctx);
+    playSsrDomainAudioCue(domain, cue, finish, {
       tone: (freq, startOffset, duration, type, peakGain, endFreq, attackSec) => {
         this.playTone(ctx, freq, startOffset, duration, type, peakGain, endFreq, bus, attackSec);
       },

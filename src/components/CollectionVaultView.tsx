@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { SSR_FINISH_LABELS } from '../cards/ssr/ssrCraftFactory';
 import {
   CHARACTER_BONDS,
   CHARACTER_CATALOG,
@@ -7,16 +8,18 @@ import {
 } from '../data/charactersCatalog';
 import type { CharacterCardDefinition, CharacterRarity } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
-import { CharacterCard3D } from './CharacterCard3D';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
+import type { CardFinish } from '../types/game';
+import { CharacterCard3D } from './CharacterCard3D';
 
 interface CollectionVaultViewProps {
   ownedCounts: Record<string, number>;
+  ownedFinishes?: Record<string, CardFinish[]>;
   unlockedBondIds: Set<string>;
   reducedMotion?: boolean;
   onJumpToBondGraph: (characterId: string) => void;
   onJumpToDraw: () => void;
-  onReplayCinematic?: (character: CharacterCardDefinition) => void;
+  onReplayCinematic?: (character: CharacterCardDefinition, finish?: CardFinish) => void;
 }
 
 const RARITY_FILTERS: ('all' | CharacterRarity)[] = ['all', 'UR', 'SSR', 'SR', 'R', 'N', 'EX'];
@@ -31,6 +34,7 @@ const DOMAIN_FILTERS: ('all' | CharacterCardDefinition['domain'])[] = [
 
 export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
   ownedCounts,
+  ownedFinishes = {},
   unlockedBondIds,
   reducedMotion = false,
   onJumpToBondGraph,
@@ -41,6 +45,7 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
   const [domainFilter, setDomainFilter] = useState<'all' | CharacterCardDefinition['domain']>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'owned' | 'missing'>('all');
   const [inspectChar, setInspectChar] = useState<CharacterCardDefinition | null>(null);
+  const [inspectFinish, setInspectFinish] = useState<CardFinish>('standard');
   const [inspectFlipped, setInspectFlipped] = useState(false);
 
   const uniqueOwnedCount = useMemo(
@@ -64,8 +69,23 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
     return CHARACTER_BONDS.filter((b) => b.characterIds.includes(inspectChar.id));
   }, [inspectChar]);
 
+  const getCharFinishes = (charId: string): CardFinish[] => {
+    const raw = ownedFinishes[charId];
+    if (raw && raw.length > 0) return raw;
+    return (ownedCounts[charId] ?? 0) > 0 ? ['standard'] : [];
+  };
+
+  const getBestFinish = (charId: string): CardFinish => {
+    const list = getCharFinishes(charId);
+    if (list.includes('gilded')) return 'gilded';
+    if (list.includes('holo')) return 'holo';
+    if (list.includes('anomaly')) return 'anomaly';
+    return 'standard';
+  };
+
   const openCard = (char: CharacterCardDefinition) => {
     setInspectChar(char);
+    setInspectFinish(getBestFinish(char.id));
     setInspectFlipped(false);
     soundEngine.playClick();
   };
@@ -104,6 +124,7 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
             <div className="mt-2 flex items-center justify-between text-[10.5px] font-mono-archival text-[#7a6e5b]">
               {(['UR', 'SSR', 'SR', 'R', 'N', 'EX'] as CharacterRarity[]).map((r) => {
                 const total = CHARACTER_CATALOG.filter((c) => c.rarity === r).length;
+                if (total === 0) return null;
                 const have = CHARACTER_CATALOG.filter(
                   (c) => c.rarity === r && (ownedCounts[c.id] ?? 0) > 0
                 ).length;
@@ -266,16 +287,34 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                   )}
 
                   {/* Top badges */}
-                  <div className="relative z-10 p-2 flex items-center justify-between">
-                    <span
-                      className="px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wider shadow-sm"
-                      style={{
-                        backgroundColor: rMeta.color,
-                        color: '#ffffff',
-                      }}
-                    >
-                      {char.rarity}
-                    </span>
+                  <div className="relative z-10 p-2 flex items-center justify-between gap-1">
+                    <div className="flex items-center gap-1">
+                      <span
+                        className="px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wider shadow-sm"
+                        style={{
+                          backgroundColor: rMeta.color,
+                          color: '#ffffff',
+                        }}
+                      >
+                        {char.rarity}
+                      </span>
+                      {char.rarity === 'SSR' && (() => {
+                        const best = getBestFinish(char.id);
+                        if (best !== 'holo' && best !== 'gilded') return null;
+                        return (
+                          <span
+                            className="px-1.5 py-0.5 rounded text-[9px] font-extrabold border"
+                            style={{
+                              background: SSR_FINISH_LABELS[best].badgeBg,
+                              color: SSR_FINISH_LABELS[best].badgeText,
+                              borderColor: SSR_FINISH_LABELS[best].badgeBorder,
+                            }}
+                          >
+                            {SSR_FINISH_LABELS[best].shortCn}
+                          </span>
+                        );
+                      })()}
+                    </div>
                     <span className="px-1.5 py-0.5 rounded bg-black/55 text-[#f7eedc] font-mono-archival text-[10px] font-bold">
                       ×{count}
                     </span>
@@ -350,13 +389,44 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
               <div className="md:col-span-7 light-museum-table py-8 px-4 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-[#e2d8c5]">
                 <CharacterCard3D
                   character={inspectChar}
+                  finish={inspectFinish}
                   flipped={inspectFlipped}
                   onFlipChange={setInspectFlipped}
                   size="lg"
                   reducedMotion={reducedMotion}
                   entryGlint={!reducedMotion}
                 />
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                {inspectChar.rarity === 'SSR' && (
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+                    {(['standard', 'holo', 'gilded'] as const).map((f) => {
+                      const unlocked = getCharFinishes(inspectChar.id).includes(f);
+                      const active = inspectFinish === f;
+                      return (
+                        <button
+                          key={f}
+                          type="button"
+                          disabled={!unlocked}
+                          onClick={() => {
+                            soundEngine.playClick();
+                            setInspectFinish(f);
+                          }}
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold border transition-all ${
+                            active
+                              ? 'bg-[#211c15] text-[#ffefc2] border-[#c99b3c] cursor-pointer'
+                              : unlocked
+                                ? 'bg-[#fbf9f4] text-[#4a4033] border-[#d6cab2] hover:border-[#b58b35] cursor-pointer'
+                                : 'bg-[#efeae0] text-[#a39887] border-[#e2d8c5] cursor-not-allowed'
+                          }`}
+                          title={unlocked ? `切换查看${SSR_FINISH_LABELS[f].cn}` : `尚未抽到此材质版本`}
+                        >
+                          {unlocked ? '✦ ' : '🔒 '}
+                          {SSR_FINISH_LABELS[f].cn}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -367,22 +437,30 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                   >
                     {inspectFlipped ? '翻回正面 · 肖像闪卡' : '翻到背面 · 五维突破与天赋'}
                   </button>
-                  {onReplayCinematic &&
-                    resolveRevealDirector(inspectChar)?.archetype === 'character-exclusive' && (
+                  {onReplayCinematic && (() => {
+                    const dir = resolveRevealDirector(inspectChar);
+                    if (dir?.archetype !== 'character-exclusive' && dir?.archetype !== 'ssr-domain') {
+                      return null;
+                    }
+                    return (
                       <button
                         type="button"
                         data-testid="btn-vault-replay-cinematic"
                         onClick={() => {
                           const target = inspectChar;
+                          const targetFinish = inspectFinish;
                           soundEngine.playClick();
                           setInspectChar(null);
-                          onReplayCinematic(target);
+                          onReplayCinematic(target, targetFinish);
                         }}
                         className="px-5 py-2 rounded-full bg-gradient-to-r from-[#f8e6b4] to-[#e9c86f] hover:from-[#faeec7] hover:to-[#f0d384] border border-[#c99b3c] text-[#3a2505] text-xs font-bold shadow-xs cursor-pointer"
                       >
-                        ▶ 重映专属出场演出
+                        {dir.archetype === 'character-exclusive'
+                          ? '▶ 重映专属出场演出'
+                          : '▶ 重映 SSR 殿堂演出'}
                       </button>
-                    )}
+                    );
+                  })()}
                 </div>
               </div>
 
