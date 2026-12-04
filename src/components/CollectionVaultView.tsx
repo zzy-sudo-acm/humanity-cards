@@ -8,6 +8,7 @@ import {
 import type { CharacterCardDefinition, CharacterRarity } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
 import { CharacterCard3D } from './CharacterCard3D';
+import { resolveRevealDirector } from '../reveal/revealRegistry';
 
 interface CollectionVaultViewProps {
   ownedCounts: Record<string, number>;
@@ -15,6 +16,7 @@ interface CollectionVaultViewProps {
   reducedMotion?: boolean;
   onJumpToBondGraph: (characterId: string) => void;
   onJumpToDraw: () => void;
+  onReplayCinematic?: (character: CharacterCardDefinition) => void;
 }
 
 const RARITY_FILTERS: ('all' | CharacterRarity)[] = ['all', 'UR', 'SSR', 'SR', 'R', 'N', 'EX'];
@@ -33,6 +35,7 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
   reducedMotion = false,
   onJumpToBondGraph,
   onJumpToDraw,
+  onReplayCinematic,
 }) => {
   const [rarityFilter, setRarityFilter] = useState<'all' | CharacterRarity>('all');
   const [domainFilter, setDomainFilter] = useState<'all' | CharacterCardDefinition['domain']>('all');
@@ -353,16 +356,34 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                   reducedMotion={reducedMotion}
                   entryGlint={!reducedMotion}
                 />
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playCardFlip();
-                    setInspectFlipped((f) => !f);
-                  }}
-                  className="mt-6 px-5 py-2 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs font-bold shadow-sm cursor-pointer"
-                >
-                  {inspectFlipped ? '翻回正面 · 肖像闪卡' : '翻到背面 · 五维突破与天赋'}
-                </button>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playCardFlip();
+                      setInspectFlipped((f) => !f);
+                    }}
+                    className="px-5 py-2 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs font-bold shadow-sm cursor-pointer"
+                  >
+                    {inspectFlipped ? '翻回正面 · 肖像闪卡' : '翻到背面 · 五维突破与天赋'}
+                  </button>
+                  {onReplayCinematic &&
+                    resolveRevealDirector(inspectChar)?.archetype === 'character-exclusive' && (
+                      <button
+                        type="button"
+                        data-testid="btn-vault-replay-cinematic"
+                        onClick={() => {
+                          const target = inspectChar;
+                          soundEngine.playClick();
+                          setInspectChar(null);
+                          onReplayCinematic(target);
+                        }}
+                        className="px-5 py-2 rounded-full bg-gradient-to-r from-[#f8e6b4] to-[#e9c86f] hover:from-[#faeec7] hover:to-[#f0d384] border border-[#c99b3c] text-[#3a2505] text-xs font-bold shadow-xs cursor-pointer"
+                      >
+                        ▶ 重映专属出场演出
+                      </button>
+                    )}
+                </div>
               </div>
 
               <div className="md:col-span-5 p-6 flex flex-col justify-between bg-[#fbf9f4]">

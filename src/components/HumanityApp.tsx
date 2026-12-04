@@ -8,6 +8,7 @@ import { CollectionVaultView } from './CollectionVaultView';
 import { UrDebugStudioModal } from './dev/UrDebugStudioModal';
 import { DrawStageView } from './DrawStageView';
 import { HonorsAndBondsView } from './HonorsAndBondsView';
+import { UrTheaterModal } from './UrTheaterModal';
 
 type PrimaryTab = 'draw' | 'vault' | 'honors';
 
@@ -29,6 +30,8 @@ export const HumanityApp: React.FC = () => {
   const [globalInspectChar, setGlobalInspectChar] = useState<CharacterCardDefinition | null>(null);
   const [globalInspectFlipped, setGlobalInspectFlipped] = useState(false);
   const [urDebugOpen, setUrDebugOpen] = useState(false);
+  const [urTheaterOpen, setUrTheaterOpen] = useState(false);
+  const [directReplayChar, setDirectReplayChar] = useState<CharacterCardDefinition | null>(null);
 
   const game = useMuseumGameState();
 
@@ -201,6 +204,7 @@ export const HumanityApp: React.FC = () => {
           onRefreshRotating={game.refreshRotatingShelf}
           onClaimStipend={game.claimFreeStipend}
           onJumpToVault={() => setActiveTab('vault')}
+          onOpenUrTheater={() => setUrTheaterOpen(true)}
         />
       )}
 
@@ -212,6 +216,7 @@ export const HumanityApp: React.FC = () => {
           reducedMotion={reducedMotion}
           onJumpToBondGraph={handleJumpToBondGraph}
           onJumpToDraw={() => setActiveTab('draw')}
+          onReplayCinematic={(char) => setDirectReplayChar(char)}
         />
       )}
 
@@ -274,6 +279,17 @@ export const HumanityApp: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Public Museum UR Theater & Vault Cinematic Replay (works on GitHub Pages too!) */}
+      <UrTheaterModal
+        open={urTheaterOpen}
+        directPlayCharacter={directReplayChar}
+        reducedMotion={reducedMotion}
+        onClose={() => {
+          setUrTheaterOpen(false);
+          setDirectReplayChar(null);
+        }}
+      />
+
       {/* Dev-Mode Exclusive UR Craft & Cinematic Debug Studio */}
       {import.meta.env.DEV && (
         <UrDebugStudioModal

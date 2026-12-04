@@ -30,6 +30,7 @@ interface DrawStageViewProps {
   onRefreshRotating: () => void;
   onClaimStipend: () => void;
   onJumpToVault: () => void;
+  onOpenUrTheater?: () => void;
 }
 
 export const DrawStageView: React.FC<DrawStageViewProps> = ({
@@ -42,6 +43,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   onRefreshRotating,
   onClaimStipend,
   onJumpToVault,
+  onOpenUrTheater,
 }) => {
   const [shelfTab, setShelfTab] = useState<ShelfTab>('permanent');
   const [packDrawerOpen, setPackDrawerOpen] = useState(false);
@@ -358,6 +360,20 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
             >
               ✦ 试看牛顿 UR 演出
             </button>
+
+            {onOpenUrTheater && (
+              <button
+                type="button"
+                data-testid="btn-open-ur-theater"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onOpenUrTheater();
+                }}
+                className="px-4 py-2 rounded-full bg-[#1f1a14]/92 hover:bg-[#33291d] border border-[#c99b3c] text-xs font-bold text-[#ffebb3] shadow-[0_4px_14px_rgba(32,24,12,0.16)] transition-all cursor-pointer"
+              >
+                ▶ 群星放映室 · 赏析 18 位 UR
+              </button>
+            )}
           </div>
         </div>
       )}
