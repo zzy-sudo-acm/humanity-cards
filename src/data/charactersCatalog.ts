@@ -6,6 +6,9 @@ import {
 } from './charactersSchema';
 import { NEW_SSR_CHARACTERS } from './ssrExpansionCatalog';
 import { STANDARD_BENCHMARK_CHARACTERS } from './standardCatalog';
+import { STANDARD_SR_FIGURES } from './standardSrFigures';
+import { STANDARD_R_FIGURES } from './standardRFigures';
+import { STANDARD_N_FIGURES } from './standardNFigures';
 
 export const RARITY_DISPLAY_META: Record<
   CharacterRarity,
@@ -16,8 +19,6 @@ export const RARITY_DISPLAY_META: Record<
     bg: string;
     border: string;
     weight: number;
-    dupCoins: number;
-    dupXp: number;
     newXp: number;
   }
 > = {
@@ -28,8 +29,6 @@ export const RARITY_DISPLAY_META: Record<
     bg: '#f2ede2',
     border: '#d6ccb8',
     weight: 42,
-    dupCoins: 20,
-    dupXp: 15,
     newXp: 40,
   },
   R: {
@@ -39,8 +38,6 @@ export const RARITY_DISPLAY_META: Record<
     bg: '#eaf4fa',
     border: '#a5cde3',
     weight: 30,
-    dupCoins: 35,
-    dupXp: 25,
     newXp: 70,
   },
   SR: {
@@ -50,8 +47,6 @@ export const RARITY_DISPLAY_META: Record<
     bg: '#f3edfc',
     border: '#c7b0eb',
     weight: 18,
-    dupCoins: 65,
-    dupXp: 45,
     newXp: 120,
   },
   SSR: {
@@ -61,8 +56,6 @@ export const RARITY_DISPLAY_META: Record<
     bg: '#fdf4df',
     border: '#e5be6b',
     weight: 7,
-    dupCoins: 130,
-    dupXp: 85,
     newXp: 220,
   },
   UR: {
@@ -72,8 +65,6 @@ export const RARITY_DISPLAY_META: Record<
     bg: '#fff7d6',
     border: '#d9a432',
     weight: 2.2,
-    dupCoins: 260,
-    dupXp: 160,
     newXp: 420,
   },
   EX: {
@@ -83,8 +74,6 @@ export const RARITY_DISPLAY_META: Record<
     bg: '#e5faf6',
     border: '#5cd9c4',
     weight: 0.8,
-    dupCoins: 280,
-    dupXp: 180,
     newXp: 450,
   },
 };
@@ -1313,7 +1302,7 @@ export const CHARACTER_CATALOG: CharacterCardDefinition[] = [
     number: 18,
     name: '阿达·洛芙莱斯',
     englishName: 'Ada Lovelace',
-    rarity: 'N',
+    rarity: 'R',
     score: 84,
     era: '1815 — 1852',
     bornSummary: '1815年12月10日生于伦敦 · 1852年逝世 · 享年 36 岁',
@@ -1355,6 +1344,9 @@ export const CHARACTER_CATALOG: CharacterCardDefinition[] = [
   // STANDARD POOL BENCHMARKS (SR 祖冲之 / R 王羲之 / N 徐霞客 — 批量扩卡模板基准)
   // =========================================================================
   ...STANDARD_BENCHMARK_CHARACTERS,
+  ...STANDARD_SR_FIGURES,
+  ...STANDARD_R_FIGURES,
+  ...STANDARD_N_FIGURES,
 
   // =========================================================================
   // EX · 第404区异常档案彩蛋 (2 — 独立异常体系，保持不变)
@@ -1985,6 +1977,78 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     rewardCoins: 480,
     rewardXp: 320,
     color: '#7d2f24',
+  },
+  {
+    id: 'bond-riemann-hilbert-godel',
+    name: '开放问题与证明边界',
+    englishName: 'PROBLEMS & PROOFS',
+    category: 'science',
+    characterIds: ['CHAR-031', 'CHAR-066', 'CHAR-068'],
+    edges: [['CHAR-031', 'CHAR-066'], ['CHAR-066', 'CHAR-068']],
+    lore: '学术传承。希尔伯特第八问题包含黎曼假设，体现了他用明确难题组织研究的方式。哥德尔的不完备性定理则为希尔伯特纲领的一部分设定了限制。这两条联系分属数论研究和数学基础。',
+    rewardCoins: 210,
+    rewardXp: 160,
+    color: '#365e9c',
+  },
+  {
+    id: 'bond-boole-shannon-turing',
+    name: '逻辑、电路与可计算性',
+    englishName: 'LOGIC IN MACHINES',
+    category: 'science',
+    characterIds: ['CHAR-097', 'CHAR-033', 'CHAR-007'],
+    edges: [['CHAR-097', 'CHAR-033'], ['CHAR-033', 'CHAR-007']],
+    lore: '思想传承与历史交往。布尔以代数表达逻辑，香农用布尔关系描述继电器电路；图灵用抽象机器说明可计算性。香农和图灵二战期间在贝尔实验室有交流。',
+    rewardCoins: 210,
+    rewardXp: 160,
+    color: '#387597',
+  },
+  {
+    id: 'bond-fourier-laplace-lagrange',
+    name: '1795 年的巴黎课堂',
+    englishName: 'PARIS LECTURES OF 1795',
+    category: 'lineage',
+    characterIds: ['CHAR-063', 'CHAR-062', 'CHAR-061'],
+    edges: [['CHAR-061', 'CHAR-063'], ['CHAR-062', 'CHAR-063']],
+    lore: '实际授课关系。傅里叶在 1795 年进入巴黎高等师范学校学习，拉格朗日与拉普拉斯均在该校授课。三人的后续研究分别以热传导、天体力学及分析力学著称。',
+    rewardCoins: 190,
+    rewardXp: 150,
+    color: '#8564a0',
+  },
+  {
+    id: 'bond-quantum-formalisms',
+    name: '量子理论的两种表述',
+    englishName: 'QUANTUM FORMALISMS',
+    category: 'science',
+    characterIds: ['CHAR-040', 'CHAR-009', 'CHAR-074', 'CHAR-075'],
+    edges: [['CHAR-040', 'CHAR-075'], ['CHAR-009', 'CHAR-074'], ['CHAR-074', 'CHAR-075']],
+    lore: '学术传承与实际合作。普朗克的量子假设是理论背景，玻尔与海森堡在哥本哈根有合作与讨论。海森堡的矩阵力学与薛定谔的波动力学是两种不同表述，后来被证明在适当条件下等价。',
+    rewardCoins: 260,
+    rewardXp: 185,
+    color: '#486f97',
+  },
+  {
+    id: 'bond-chinese-counting-methods',
+    name: '算经中的方法传承',
+    englishName: 'COUNTING METHODS THROUGH TIME',
+    category: 'lineage',
+    characterIds: ['CHAR-099', 'CHAR-056', 'CHAR-100'],
+    edges: [['CHAR-099', 'CHAR-056'], ['CHAR-056', 'CHAR-100']],
+    lore: '跨时代的算学传统。刘徽注解《九章算术》并以割圆逼近圆周率，祖冲之将精度推进到新的水平。秦九韶在《数书九章》中讨论历算、测量与方程等问题；三人分属不同时代。',
+    rewardCoins: 175,
+    rewardXp: 145,
+    color: '#5e7862',
+  },
+  {
+    id: 'bond-high-tang-poetry',
+    name: '盛唐诗人的三种目光',
+    englishName: 'VOICES OF THE HIGH TANG',
+    category: 'arts',
+    characterIds: ['CHAR-081', 'CHAR-082', 'CHAR-172'],
+    edges: [['CHAR-081', 'CHAR-082'], ['CHAR-082', 'CHAR-172']],
+    lore: '历史交往与同代文学。李白和杜甫在 744 年相识，杜甫多次写诗忆及李白。王维以山水诗与他们并列为盛唐代表，图中的第二条连线表示同代文学脉络。',
+    rewardCoins: 180,
+    rewardXp: 145,
+    color: '#9c583e',
   },
 ];
 

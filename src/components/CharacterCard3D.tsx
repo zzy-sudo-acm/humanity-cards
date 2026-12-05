@@ -697,6 +697,15 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                 }}
               />
 
+              {character.portraitCaption && (
+                <span
+                  data-testid="portrait-caption"
+                  className="absolute z-20 bottom-[38%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[#292117]/80 px-1.5 py-0.5 text-[9px] text-[#fbf1dc] pointer-events-none"
+                >
+                  {character.portraitCaption}
+                </span>
+              )}
+
               {/* Gallery vignette framing portrait & legibility backing for nameplate */}
               <div
                 className="absolute inset-0 pointer-events-none"
@@ -1205,7 +1214,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                 <p className="text-[10px] leading-snug text-[#3d352a] bg-[#ece4d3]/78 rounded-lg px-2.5 py-1.5 border border-[#c6b596]/55">
                   {character.bio}
                   <span className="block italic text-[#7a5b24] mt-0.5">
-                    {character.quote.startsWith('《') ? character.quote : `“${character.quote}”`}
+                    {character.quoteIsSourceNote || character.quote.startsWith('《') ? character.quote : `“${character.quote}”`}
                   </span>
                 </p>
 

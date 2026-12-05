@@ -187,7 +187,9 @@ export const PACKS: PackDefinition[] = [
     cost: 140,
     cardsPerPack: 5,
     poolRule: {
-      seriesWeights: { relics: 4.8, moments: 4.2, history: 0.9, science: 0.5, arts: 0.4, math: 0.3, anomaly: 0.2 },
+      seriesWeights: { relics: 4.8, moments: 4.2, history: 2.8, science: 0.5, arts: 0.4, math: 0.3, anomaly: 0.2 },
+      tagKeywords: ['君主', '航海', '使节', '史学家', '制度建设'],
+      tagBoost: 3.2,
       guaranteedSlots: [{ count: 1, minRarity: 'R' }],
     },
     visual: {

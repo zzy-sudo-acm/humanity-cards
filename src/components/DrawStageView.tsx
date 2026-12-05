@@ -7,7 +7,7 @@ import {
 import { PACKS, PACK_MAP, PACK_TIER_META } from '../config/packs';
 import { RARITY_DISPLAY_META } from '../data/charactersCatalog';
 import { soundEngine } from '../engine/soundEngine';
-import type { DrawnCharacterResult } from '../hooks/useMuseumGameState';
+import type { DrawnCharacterResult, PackAccess, PackBlock, PackOpening, PackQuote } from '../hooks/useMuseumGameState';
 import { resolveLowTierFlipEffect } from '../reveal/lowTierFlipMeta';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
 import type { PackDefinition, PackId } from '../types/game';
@@ -22,13 +22,22 @@ import {
 type ShelfTab = 'permanent' | 'rotating' | 'inventory' | 'all';
 type DrawFlowPhase = 'sealed' | 'normal-extracting' | 'cinematic-reveal' | 'pack-results';
 
+const PACK_BLOCK_COPY: Record<Exclude<PackBlock, 'unavailable'>, string> = {
+  complete: '200 位人物已全部集齐，馆藏币与礼匣库存已保留。',
+  guarantee: '剩余人物无法满足此包保底，馆藏币与礼匣库存已保留。',
+  capacity: '符合此包条件的未收藏人物不足，礼匣库存已保留。可换其他卡包。',
+  funds: '馆藏币不足，可换价格更低的卡包。',
+  changed: '可抽张数、价格或库存已更新，请确认后再拆。',
+};
+
 interface DrawStageViewProps {
   coins: number;
   rotatingShelfIds: PackId[];
   packInventory: Partial<Record<PackId, number>>;
   reducedMotion?: boolean;
-  canOpenPack: (packId: PackId) => { ok: boolean; usesInventory: boolean; cost: number };
-  onOpenPack: (packId: PackId) => Promise<DrawnCharacterResult[] | null>;
+  canOpenPack: (packId: PackId) => PackAccess;
+  stipendAvailable: boolean;
+  onOpenPack: (packId: PackId, quote: PackQuote) => Promise<PackOpening>;
   onRefreshRotating: () => void;
   onClaimStipend: () => void;
   onJumpToVault: () => void;
@@ -42,6 +51,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   packInventory,
   reducedMotion = false,
   canOpenPack,
+  stipendAvailable,
   onOpenPack,
   onRefreshRotating,
   onClaimStipend,
@@ -54,6 +64,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   const [selectedPackId, setSelectedPackId] = useState<PackId>('domain-math-science');
 
   const [phase, setPhase] = useState<DrawFlowPhase>('sealed');
+  const [openNotice, setOpenNotice] = useState('');
   const [runId, setRunId] = useState(0);
   const [packResetKey, setPackResetKey] = useState(0);
   const [demoRip, setDemoRip] = useState<{ id: number; direction: TearDirection } | null>(null);
@@ -116,6 +127,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     const idx = list.indexOf(selectedPackId);
     const nextIdx = idx < 0 ? 0 : (idx + delta + list.length) % list.length;
     setSelectedPackId(list[nextIdx]);
+    setOpenNotice('');
     setPackResetKey((k) => k + 1);
   };
 
@@ -135,15 +147,28 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   }, [clearNormalTimer]);
 
   const handleTearComplete = useCallback(async () => {
-    if (openingRef.current) return;
+    if (openingRef.current || !affordInfo.ok) return;
     openingRef.current = true;
-    const drawn = await onOpenPack(selectedPackId);
-    openingRef.current = false;
+    setOpenNotice('');
+    let outcome: PackOpening;
+    try {
+      outcome = await onOpenPack(selectedPackId, affordInfo);
+    } catch {
+      if (mountedRef.current) {
+        setOpenNotice('馆藏进度暂时无法保存，请重试。');
+        setPackResetKey((k) => k + 1);
+      }
+      return;
+    } finally {
+      openingRef.current = false;
+    }
     if (!mountedRef.current) return;
-    if (!drawn || drawn.length === 0) {
+    if ('reason' in outcome) {
+      setOpenNotice(outcome.reason === 'unavailable' ? '卡包已下架或库存已用完。' : PACK_BLOCK_COPY[outcome.reason]);
       setPackResetKey((k) => k + 1);
       return;
     }
+    const drawn = outcome.cards;
 
     clearNormalTimer();
     const nextRun = Date.now();
@@ -170,7 +195,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
         reducedMotion ? 360 : 1180
       );
     }
-  }, [clearNormalTimer, onOpenPack, reducedMotion, selectedPackId]);
+  }, [affordInfo, clearNormalTimer, onOpenPack, reducedMotion, selectedPackId]);
 
   const handleResetToSealed = useCallback(() => {
     clearNormalTimer();
@@ -332,7 +357,9 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
               <div className="text-[12px] text-[#857967] tracking-[0.06em]">
                 {affordInfo.ok ? (
                   <>
-                    滑动顶部封口撕开 ·{' '}
+                    {affordInfo.count < selectedPack.cardsPerPack
+                      ? `本包仅剩 ${affordInfo.count} 张可抽 · 实付 ${affordInfo.cost} 币 · `
+                      : '滑动顶部封口撕开 · '}
                     <button
                       type="button"
                       data-testid="btn-open-selected-pack"
@@ -342,7 +369,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                       点击直接拆包
                     </button>
                   </>
-                ) : affordInfo.cost > 0 ? (
+                ) : affordInfo.reason === 'funds' && stipendAvailable ? (
                   <button
                     type="button"
                     onClick={onClaimStipend}
@@ -351,8 +378,11 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                     馆藏币不足 · 点击免费领取 +600 币津贴
                   </button>
                 ) : (
-                  <span className="text-[#7a44ad] font-medium">{selectedPack.obtainHint}</span>
+                  <span className="text-[#7a44ad] font-medium" role="status">
+                    {affordInfo.reason === 'unavailable' ? selectedPack.obtainHint : PACK_BLOCK_COPY[affordInfo.reason]}
+                  </span>
                 )}
+                {openNotice && <p className="mt-2 font-medium text-[#a04733]" role="status">{openNotice}</p>}
               </div>
             </div>
           </div>
@@ -424,13 +454,15 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
               </div>
 
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClaimStipend}
-                  className="px-3 py-1.5 rounded-full bg-[#fbf9f4] hover:bg-[#efe7d5] border border-[#d6c9ae] text-xs font-semibold text-[#8a6118] cursor-pointer"
-                >
-                  🪙 免费领 +600 币
-                </button>
+                {stipendAvailable && (
+                  <button
+                    type="button"
+                    onClick={onClaimStipend}
+                    className="px-3 py-1.5 rounded-full bg-[#fbf9f4] hover:bg-[#efe7d5] border border-[#d6c9ae] text-xs font-semibold text-[#8a6118] cursor-pointer"
+                  >
+                    🪙 免费领 +600 币
+                  </button>
+                )}
                 <button
                   type="button"
                   data-testid="close-pack-drawer"
@@ -495,6 +527,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                         if (openingRef.current) return;
                         soundEngine.playClick();
                         setSelectedPackId(p.id);
+                        setOpenNotice('');
                         setPackResetKey((k) => k + 1);
                         setPackDrawerOpen(false);
                       }}
@@ -612,7 +645,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
         <activeRevealDirector.Component
           character={topResult.character}
           finish={topResult.finish}
-          isNew={topResult.isNew}
+          isNew
           pack={selectedPack}
           totalCards={results.length}
           runId={runId}
@@ -752,15 +785,9 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                             </span>
                           )}
                         </div>
-                        {item.isNew ? (
-                          <span className="px-1.5 py-0.5 rounded bg-[#d94626] text-white text-[9.5px] font-extrabold">
-                            NEW
-                          </span>
-                        ) : (
-                          <span className="px-1.5 py-0.5 rounded bg-black/60 text-[#f2d079] text-[9.5px] font-bold">
-                            +{item.coinsRefunded}币
-                          </span>
-                        )}
+                        <span className="px-1.5 py-0.5 rounded bg-[#d94626] text-white text-[9.5px] font-extrabold">
+                          NEW
+                        </span>
                       </div>
                       <div
                         className={`absolute inset-x-0 bottom-0 z-10 ${

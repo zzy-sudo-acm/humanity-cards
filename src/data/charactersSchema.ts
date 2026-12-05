@@ -38,9 +38,11 @@ export interface CharacterCardDefinition {
   signature: string;
   portraitUrl: string;
   portraitPosition?: string;
+  portraitCaption?: string;
   formulaWatermark?: string;
   bio: string;
   quote: string;
+  quoteIsSourceNote?: boolean;
   milestones: [CharacterMilestone, CharacterMilestone, CharacterMilestone];
   stats: [
     CharacterStatAxis,

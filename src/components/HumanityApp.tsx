@@ -202,6 +202,7 @@ export const HumanityApp: React.FC = () => {
           packInventory={game.save.packInventory}
           reducedMotion={reducedMotion}
           canOpenPack={game.canOpenPack}
+          stipendAvailable={game.stipendAvailable}
           onOpenPack={game.openPack}
           onRefreshRotating={game.refreshRotatingShelf}
           onClaimStipend={game.claimFreeStipend}

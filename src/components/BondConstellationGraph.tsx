@@ -22,7 +22,7 @@ type NodePosMap = Record<string, { x: number; y: number }>;
 
 const GRAPH_SHORT_NAME_OVERRIDES: Record<string, string> = {
   'CHAR-005': '伽利略',
-  'CHAR-023': '达·芬奇',
+  'CHAR-003': '达·芬奇',
   'CHAR-032': '冯·诺依曼',
   'CHAR-045': '但丁',
   'CHAR-054': '拿破仑',
@@ -34,13 +34,42 @@ function getGraphShortName(char: CharacterCardDefinition): string {
   return char.name.includes('·') ? (char.name.split('·').pop() ?? char.name) : char.name;
 }
 
-function buildDefaultPositions(): NodePosMap {
+export function buildDefaultPositions(): NodePosMap {
   const map: NodePosMap = {};
+  const occupied: { x: number; y: number }[] = [];
   for (const c of CHARACTER_CATALOG) {
-    map[c.id] = c.graphPos ? { ...c.graphPos } : { x: 600, y: 390 };
+    if (!c.graphPos) continue;
+    map[c.id] = { ...c.graphPos };
+    occupied.push(c.graphPos);
+  }
+
+  const anchors = {
+    math: { x: 240, y: 185 },
+    science: { x: 925, y: 195 },
+    arts: { x: 260, y: 585 },
+    history: { x: 910, y: 590 },
+    anomaly: { x: 1070, y: 700 },
+  };
+  const grid = Array.from({ length: 28 * 17 }, (_, i) => ({
+    x: 55 + (i % 28) * 40,
+    y: 48 + Math.floor(i / 28) * 40,
+  })).filter(({ x, y }) => !occupied.some((p) => Math.abs(p.x - x) < 35 && Math.abs(p.y - y) < 35));
+  const candidates = Object.fromEntries(Object.entries(anchors).map(([domain, anchor]) => [
+    domain,
+    [...grid].sort((a, b) => Math.hypot(a.x - anchor.x, a.y - anchor.y) - Math.hypot(b.x - anchor.x, b.y - anchor.y)),
+  ])) as Record<CharacterCardDefinition['domain'], typeof grid>;
+  const taken = new Set<(typeof grid)[number]>();
+  for (const c of CHARACTER_CATALOG) {
+    if (map[c.id]) continue;
+    const point = candidates[c.domain].find((candidate) => !taken.has(candidate));
+    if (!point) throw new Error('Bond constellation has no free positions');
+    map[c.id] = point;
+    taken.add(point);
   }
   return map;
 }
+
+const DEFAULT_POSITIONS = buildDefaultPositions();
 
 function quadCurvePath(a: { x: number; y: number }, b: { x: number; y: number }, bend = 16): string {
   const mx = (a.x + b.x) / 2;
@@ -57,7 +86,7 @@ function quadCurvePath(a: { x: number; y: number }, b: { x: number; y: number },
 
 /**
  * Interactive Museum Bond Constellation Graph (人物羁绊连线星图):
- * - Draggable circular portrait medallion nodes for all 20 characters
+ * - Draggable circular medallions for the full collection
  * - Live curved SVG Bezier connection lines showing Unlocked (flowing gold), Partial (dashed bronze), and Undiscovered (dotted ink) bonds
  * - Click any node or bond edge/pill to spotlight its connected subgraph, read historical lore, and claim bond rewards!
  */
@@ -70,7 +99,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   onInspectCharacter,
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
-  const [positions, setPositions] = useState<NodePosMap>(() => buildDefaultPositions());
+  const [positions, setPositions] = useState<NodePosMap>(DEFAULT_POSITIONS);
   const [selectedBondId, setSelectedBondId] = useState<string | null>(null);
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [bondCategoryFilter, setBondCategoryFilter] = useState<
@@ -81,6 +110,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     moved: boolean;
     offsetX: number;
     offsetY: number;
+    startX: number;
+    startY: number;
   } | null>(null);
 
   useEffect(() => {
@@ -132,12 +163,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   const hasSelection = Boolean(selectedBond || selectedCharId);
 
   const clientToSvgCoords = (clientX: number, clientY: number) => {
-    const svg = svgRef.current;
-    if (!svg) return { x: 600, y: 390 };
-    const rect = svg.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * 1200;
-    const y = ((clientY - rect.top) / rect.height) * 780;
-    return { x, y };
+    const matrix = svgRef.current?.getScreenCTM();
+    return matrix ? new DOMPoint(clientX, clientY).matrixTransform(matrix.inverse()) : { x: 600, y: 390 };
   };
 
   const handleNodePointerDown = (e: React.PointerEvent<SVGGElement>, charId: string) => {
@@ -149,6 +176,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       moved: false,
       offsetX: cur.x - pt.x,
       offsetY: cur.y - pt.y,
+      startX: cur.x,
+      startY: cur.y,
     };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -162,10 +191,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     const pt = clientToSvgCoords(e.clientX, e.clientY);
     const nx = Math.max(40, Math.min(1160, pt.x + dragRef.current.offsetX));
     const ny = Math.max(40, Math.min(736, pt.y + dragRef.current.offsetY));
-    const prev = positions[dragRef.current.id];
-    if (prev && Math.hypot(nx - prev.x, ny - prev.y) > 3) {
-      dragRef.current.moved = true;
-    }
+    if (Math.hypot(nx - dragRef.current.startX, ny - dragRef.current.startY) <= 3 && !dragRef.current.moved) return;
+    dragRef.current.moved = true;
     const id = dragRef.current.id;
     setPositions((old) => ({ ...old, [id]: { x: nx, y: ny } }));
   };
@@ -206,7 +233,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => setPositions(buildDefaultPositions())}
+              onClick={() => setPositions(DEFAULT_POSITIONS)}
               className="ml-2 px-3 py-1 rounded-full bg-[#fbf9f4] hover:bg-[#ece4d3] border border-[#d6cab2] text-[#4a4033] font-semibold cursor-pointer"
             >
               重置星图布局
@@ -316,12 +343,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
             className="w-full h-auto min-h-[420px] sm:min-h-[540px] block touch-none"
           >
             <defs>
-              {/* Crisp circular portrait clip paths for all 57 character nodes */}
-              {CHARACTER_CATALOG.map((c) => (
-                <clipPath key={`clip-${c.id}`} id={`node-clip-${c.id}`}>
-                  <circle cx="0" cy="0" r="18" />
-                </clipPath>
-              ))}
+              <clipPath id="museum-node-portrait">
+                <circle cx="0" cy="0" r="18" />
+              </clipPath>
               <filter id="gold-edge-glow" x="-20%" y="-20%" width="140%" height="140%">
                 <feGaussianBlur stdDeviation="3.2" result="blur" />
                 <feMerge>
@@ -494,17 +518,20 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
               const rMeta = RARITY_DISPLAY_META[char.rarity];
               const isHighlighted = !hasSelection || highlightedCharSet.has(char.id);
               const isSelected = selectedCharId === char.id;
+              const showLabel = Boolean(char.graphPos || (hasSelection && isHighlighted));
+              const showPortrait = showLabel || isOwned;
 
               return (
                 <g
                   key={char.id}
                   data-testid={`graph-node-${char.id}`}
-                  transform={`translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})`}
+                  transform={`translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})${showLabel ? '' : ' scale(0.72)'}`}
                   onPointerDown={(e) => handleNodePointerDown(e, char.id)}
                   onClick={(e) => e.stopPropagation()}
                   className="cursor-grab active:cursor-grabbing"
                   style={{ opacity: isHighlighted ? 1 : 0.28, transition: 'opacity 220ms ease' }}
                 >
+                  <title>{char.name}</title>
                   {/* Selection / UR halo ring */}
                   {(isSelected || (isOwned && (char.rarity === 'UR' || char.rarity === 'EX'))) && (
                     <circle
@@ -531,20 +558,22 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                   />
 
                   {/* Portrait inside circle clip */}
-                  <image
+                  {showPortrait ? <image
                     href={char.portraitUrl}
                     x="-18"
                     y="-18"
                     width="36"
                     height="36"
                     preserveAspectRatio="xMidYMin slice"
-                    clipPath={`url(#node-clip-${char.id})`}
+                    clipPath="url(#museum-node-portrait)"
                     style={{
                       filter: isOwned
                         ? 'contrast(1.06) saturate(1.08)'
                         : 'grayscale(100%) contrast(0.75) brightness(0.72) opacity(0.42)',
                     }}
-                  />
+                  /> : (
+                    <text textAnchor="middle" y="5" fontSize="15" fill="#746654">{char.name[0]}</text>
+                  )}
 
                   {/* Tiny rarity badge on top-right of node */}
                   <rect
@@ -570,26 +599,30 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                   </text>
 
                   {/* Crisp nameplate pill beneath medallion */}
-                  <rect
-                    x="-34"
-                    y="23"
-                    width="68"
-                    height="15"
-                    rx="7.5"
-                    fill={isSelected ? '#211c15' : isOwned ? '#fbf9f4' : '#efe9dc'}
-                    stroke={isSelected ? '#211c15' : isOwned ? '#d4c5a8' : '#dbd2c0'}
-                    strokeWidth="0.9"
-                  />
-                  <text
-                    x="0"
-                    y="33.2"
-                    textAnchor="middle"
-                    fontSize="8.5"
-                    fontWeight="700"
-                    fill={isSelected ? '#ffefc2' : isOwned ? '#1f1912' : '#857b6c'}
-                  >
-                    {getGraphShortName(char)}
-                  </text>
+                  {showLabel && (
+                    <>
+                      <rect
+                        x="-34"
+                        y="23"
+                        width="68"
+                        height="15"
+                        rx="7.5"
+                        fill={isSelected ? '#211c15' : isOwned ? '#fbf9f4' : '#efe9dc'}
+                        stroke={isSelected ? '#211c15' : isOwned ? '#d4c5a8' : '#dbd2c0'}
+                        strokeWidth="0.9"
+                      />
+                      <text
+                        x="0"
+                        y="33.2"
+                        textAnchor="middle"
+                        fontSize="8.5"
+                        fontWeight="700"
+                        fill={isSelected ? '#ffefc2' : isOwned ? '#1f1912' : '#857b6c'}
+                      >
+                        {getGraphShortName(char)}
+                      </text>
+                    </>
+                  )}
                 </g>
               );
             })}

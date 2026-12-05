@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { SSR_FINISH_LABELS } from '../cards/ssr/ssrCraftFactory';
 import {
   getStandardThumbnailStyle,
@@ -50,6 +50,8 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<'all' | 'owned' | 'missing'>('all');
   const [inspectChar, setInspectChar] = useState<CharacterCardDefinition | null>(null);
   const [inspectFinish, setInspectFinish] = useState<CardFinish>('standard');
+  const [search, setSearch] = useState('');
+  const query = useDeferredValue(search).normalize('NFKD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
   const [inspectFlipped, setInspectFlipped] = useState(false);
 
   const uniqueOwnedCount = useMemo(
@@ -64,9 +66,12 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
       const owned = (ownedCounts[c.id] ?? 0) > 0;
       if (statusFilter === 'owned' && !owned) return false;
       if (statusFilter === 'missing' && owned) return false;
-      return true;
+      if (!query) return true;
+      const searchable = `${c.name} ${c.englishName} ${c.id} ${c.tags.join(' ')}`
+        .normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+      return query.split(/\s+/).every((term) => searchable.includes(term));
     });
-  }, [domainFilter, ownedCounts, rarityFilter, statusFilter]);
+  }, [domainFilter, ownedCounts, query, rarityFilter, statusFilter]);
 
   const inspectBonds = useMemo(() => {
     if (!inspectChar) return [];
@@ -144,6 +149,14 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
 
         {/* Clean Multi-Axis Filter Row */}
         <div className="mt-5 pt-4 border-t border-[#e8e0cf] flex flex-wrap items-center justify-between gap-3">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label="搜索馆藏人物"
+            placeholder="搜索人物姓名或档案编号"
+            className="w-full sm:w-56 px-3 py-1.5 rounded-full border border-[#dcd1bc] bg-[#fbf9f4] text-xs text-[#4a4033]"
+          />
           {/* Rarity Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
             {RARITY_FILTERS.map((r) => {
@@ -210,6 +223,9 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
 
       {/* ================= CARD GALLERY GRID ================= */}
       <section className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5">
+        {filteredCharacters.length === 0 && (
+          <p className="col-span-full p-5 text-center text-xs text-[#786c5a]" role="status">没有符合搜索或筛选条件的人物。</p>
+        )}
         {filteredCharacters.map((char) => {
           const count = ownedCounts[char.id] ?? 0;
           const isOwned = count > 0;
@@ -229,6 +245,8 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                 <div className="relative aspect-[3/4.1] rounded-[11px] overflow-hidden bg-[#e7dfd0] flex flex-col items-center justify-center">
                   <img
                     src={char.portraitUrl}
+                    loading="lazy"
+                    decoding="async"
                     alt="未收录档案剪影"
                     className="absolute inset-0 w-full h-full object-cover object-top grayscale brightness-[0.34] contrast-125 opacity-35 blur-[1.5px]"
                   />
@@ -285,6 +303,8 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                 <div className="relative w-full h-full rounded-[8.5px] overflow-hidden bg-[#181410]">
                   <img
                     src={char.portraitUrl}
+                    loading="lazy"
+                    decoding="async"
                     alt={char.name}
                     className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     style={{
@@ -438,7 +458,8 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                   reducedMotion={reducedMotion}
                   entryGlint={!reducedMotion}
                 />
-                {inspectChar.rarity === 'SSR' && (
+                {(inspectChar.rarity === 'SSR' ||
+                  (isStandardTierRarity(inspectChar.rarity) && getCharFinishes(inspectChar.id).length > 1)) && (
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
                     {(['standard', 'holo', 'gilded'] as const).map((f) => {
                       const unlocked = getCharFinishes(inspectChar.id).includes(f);
@@ -459,7 +480,7 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                                 ? 'bg-[#fbf9f4] text-[#4a4033] border-[#d6cab2] hover:border-[#b58b35] cursor-pointer'
                                 : 'bg-[#efeae0] text-[#a39887] border-[#e2d8c5] cursor-not-allowed'
                           }`}
-                          title={unlocked ? `切换查看${SSR_FINISH_LABELS[f].cn}` : `尚未抽到此材质版本`}
+                          title={unlocked ? `切换查看${SSR_FINISH_LABELS[f].cn}` : '馆藏中没有此材质版本'}
                         >
                           {unlocked ? '✦ ' : '🔒 '}
                           {SSR_FINISH_LABELS[f].cn}
@@ -516,7 +537,7 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
 
                   <div className="mt-4 flex items-center gap-2 text-xs">
                     <span className="px-2.5 py-1 rounded-lg bg-[#f4efe4] border border-[#e2d8c5] font-semibold text-[#3d3326]">
-                      馆藏份数：×{ownedCounts[inspectChar.id] ?? 0}
+                      已收录
                     </span>
                     <span className="px-2.5 py-1 rounded-lg bg-[#f4efe4] border border-[#e2d8c5] font-semibold text-[#8c6014]">
                       综合评分：{inspectChar.score}
