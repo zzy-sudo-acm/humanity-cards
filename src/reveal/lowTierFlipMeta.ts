@@ -6,6 +6,7 @@ export interface LowTierFlipEffectSpec {
   cardAnimClass: string;
   overlayKind: LowTierFlipOverlayKind;
   audioTier: 'SR' | 'R' | 'N' | null;
+  completionAnimation: string;
   summary: string;
 }
 
@@ -27,6 +28,7 @@ export function resolveLowTierFlipEffect(
       cardAnimClass: reducedMotion ? '' : 'std-flip-reveal-sr',
       overlayKind: reducedMotion ? 'none' : 'sr-sheen',
       audioTier: 'SR',
+      completionAnimation: 'stdFlipSheenSweep',
       summary: '短暂银紫流光 + 轻光晕（非全屏演出）',
     };
   }
@@ -35,6 +37,7 @@ export function resolveLowTierFlipEffect(
       cardAnimClass: reducedMotion ? '' : 'std-flip-reveal-r',
       overlayKind: reducedMotion ? 'none' : 'r-flash',
       audioTier: 'R',
+      completionAnimation: 'stdFlipGlintR',
       summary: '基础蓝白翻牌微光（克制清晰）',
     };
   }
@@ -43,6 +46,7 @@ export function resolveLowTierFlipEffect(
       cardAnimClass: reducedMotion ? '' : 'std-flip-reveal-n',
       overlayKind: 'none',
       audioTier: 'N',
+      completionAnimation: 'stdFlipSettleN',
       summary: '自然档案纸质翻牌（无额外光效）',
     };
   }
@@ -50,6 +54,7 @@ export function resolveLowTierFlipEffect(
     cardAnimClass: '',
     overlayKind: 'none',
     audioTier: null,
+    completionAnimation: '',
     summary: '高等级独立演出体系',
   };
 }

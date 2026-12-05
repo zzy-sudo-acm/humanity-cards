@@ -9,20 +9,15 @@ import { CollectionVaultView } from './CollectionVaultView';
 import { UrDebugStudioModal } from './dev/UrDebugStudioModal';
 import { DrawStageView } from './DrawStageView';
 import { HonorsAndBondsView } from './HonorsAndBondsView';
+import { MuseumSettings } from './MuseumSettings';
 import { UrTheaterModal } from './UrTheaterModal';
 
 type PrimaryTab = 'draw' | 'vault' | 'honors';
 
-/**
- * HUMANITY — 人类群星闪耀时
- * Clean, Sunlit 3-Tab Museum Collectible Game UI:
- * 1. 抽卡展台 (Main Draw Screen — 25 Sculpted 3D Packs, Bidirectional Tear, Seamless Extraction & 6.5s UR Supernova)
- * 2. 人物藏馆 (Collection Vault — 20 Iconic Characters, 3D Inspection & Limit-Break Pentagon Radar)
- * 3. 荣誉与星图 (Curator Level, Achievements Ledger & Interactive Connected-Graph Bond Constellation Map)
- */
 export const HumanityApp: React.FC = () => {
   const [activeTab, setActiveTab] = useState<PrimaryTab>('draw');
   const [muted, setMuted] = useState(false);
+  const [saveRevision, setSaveRevision] = useState(0);
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -52,13 +47,19 @@ export const HumanityApp: React.FC = () => {
   const handleJumpToBondGraph = (characterId: string) => {
     setFocusedBondCharId(characterId);
     setActiveTab('honors');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
   };
 
   const handleOpenGlobalCard = (char: CharacterCardDefinition) => {
     setGlobalInspectChar(char);
     setGlobalInspectFlipped(false);
     soundEngine.playClick();
+  };
+
+  const handleSaveReplaced = () => {
+    setSaveRevision((value) => value + 1);
+    setFocusedBondCharId(null);
+    setGlobalInspectChar(null);
   };
 
   return (
@@ -121,14 +122,17 @@ export const HumanityApp: React.FC = () => {
             <button
               type="button"
               data-testid="nav-honors"
-              onClick={() => setActiveTab('honors')}
+              onClick={() => {
+                setFocusedBondCharId(null);
+                setActiveTab('honors');
+              }}
               className={`relative px-2.5 max-[359px]:px-1.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
                 activeTab === 'honors'
                   ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
                   : 'text-[#665b4c] hover:text-[#1f1912]'
               }`}
             >
-              <span>星图与成就</span>
+              <span>荣誉殿堂</span>
               {game.totalHonorsBadgeCount > 0 && (
                 <span className="inline-flex items-center justify-center min-w-[16px] h-[16px] px-1 rounded-full bg-[#cf3e26] text-white font-mono-archival text-[9.5px] font-extrabold">
                   {game.totalHonorsBadgeCount}
@@ -139,57 +143,26 @@ export const HumanityApp: React.FC = () => {
 
           {/* Compact Quiet HUD */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {import.meta.env.DEV && (
-              <button
-                type="button"
-                data-testid="btn-open-ur-debug-studio"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setUrDebugOpen(true);
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] border border-[#c99b3c] font-mono-archival text-[10.5px] font-bold text-[#ffebb3] cursor-pointer shadow-xs whitespace-nowrap"
-                title="打开开发模式 UR/SSR 卡牌材质与演出调试工坊"
-              >
-                <span>✦ 卡牌调试</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('honors')}
-              className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-[#fbf9f4]/80 hover:bg-[#fbf9f4] border border-[#dfd5c1] font-mono-archival text-[11px] font-bold text-[#8c6114] cursor-pointer"
-              title="查看馆长等级"
-            >
-              Lv.{game.levelInfo.current.level}
-            </button>
-
             <div className="px-2 sm:px-2.5 py-1 rounded-full bg-[#fbf9f4]/80 border border-[#dfd5c1] font-mono-archival text-[10.5px] sm:text-[11px] font-extrabold text-[#7d540d] whitespace-nowrap">
               🪙 {game.save.coins}
             </div>
-
-            <button
-              type="button"
-              data-testid="btn-toggle-reduced-motion"
-              onClick={() => setReducedMotion((r) => !r)}
-              className={`hidden sm:flex w-7 h-7 rounded-full border text-xs items-center justify-center cursor-pointer transition-colors ${
-                reducedMotion
-                  ? 'bg-[#1f1a14] border-[#1f1a14] text-[#faf5ea]'
-                  : 'bg-[#fbf9f4]/80 hover:bg-[#fbf9f4] border-[#dfd5c1] text-[#6d614f]'
-              }`}
-              title={reducedMotion ? '已开启减少动态效果（点击恢复完整演出）' : '切换减少动态效果'}
-              aria-label="切换减少动态效果"
-            >
-              {reducedMotion ? '◎' : '✦'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMuted((m) => !m)}
-              className="w-7 h-7 rounded-full bg-[#fbf9f4]/80 hover:bg-[#fbf9f4] border border-[#dfd5c1] text-xs flex items-center justify-center cursor-pointer shrink-0"
-              title={muted ? '开启音效' : '静音'}
-            >
-              {muted ? '🔇' : '🔊'}
-            </button>
+            <MuseumSettings
+              muted={muted}
+              reducedMotion={reducedMotion}
+              onToggleSound={() => setMuted((value) => !value)}
+              onToggleMotion={() => setReducedMotion((value) => !value)}
+              onExportSave={game.exportSaveJson}
+              onImportSave={async (raw) => {
+                const ok = await game.importSaveJson(raw);
+                if (ok) handleSaveReplaced();
+                return ok;
+              }}
+              onResetSave={async () => {
+                await game.resetAllSave();
+                handleSaveReplaced();
+              }}
+              onOpenDebug={import.meta.env.DEV ? () => setUrDebugOpen(true) : undefined}
+            />
           </div>
         </div>
       </header>
@@ -197,6 +170,7 @@ export const HumanityApp: React.FC = () => {
       {/* ================= VIEW 1: MAIN DRAW STAGE ================= */}
       {activeTab === 'draw' && (
         <DrawStageView
+          key={saveRevision}
           coins={game.save.coins}
           rotatingShelfIds={game.save.rotatingShelfIds}
           packInventory={game.save.packInventory}
@@ -219,9 +193,9 @@ export const HumanityApp: React.FC = () => {
       {/* ================= VIEW 2: CHARACTER COLLECTION VAULT ================= */}
       {activeTab === 'vault' && (
         <CollectionVaultView
+          key={saveRevision}
           ownedCounts={game.save.ownedCounts}
           ownedFinishes={game.save.ownedFinishes}
-          unlockedBondIds={game.unlockedBondIds}
           reducedMotion={reducedMotion}
           onJumpToBondGraph={handleJumpToBondGraph}
           onJumpToDraw={() => setActiveTab('draw')}
@@ -235,6 +209,7 @@ export const HumanityApp: React.FC = () => {
       {/* ================= VIEW 3: HONORS, LEVEL & CONNECTED BOND CONSTELLATION ================= */}
       {activeTab === 'honors' && (
         <HonorsAndBondsView
+          key={`${saveRevision}-${focusedBondCharId ?? ''}`}
           xp={game.save.xp}
           levelInfo={game.levelInfo}
           metrics={game.metrics}
@@ -248,9 +223,6 @@ export const HumanityApp: React.FC = () => {
           onClaimBond={game.claimBondReward}
           onClaimAchievement={game.claimAchievementReward}
           onInspectCharacter={handleOpenGlobalCard}
-          onExportSave={game.exportSaveJson}
-          onImportSave={game.importSaveJson}
-          onResetSave={game.resetAllSave}
         />
       )}
 
@@ -309,7 +281,6 @@ export const HumanityApp: React.FC = () => {
         <UrDebugStudioModal
           open={urDebugOpen}
           reducedMotion={reducedMotion}
-          onToggleReducedMotion={() => setReducedMotion((r) => !r)}
           onClose={() => setUrDebugOpen(false)}
         />
       )}

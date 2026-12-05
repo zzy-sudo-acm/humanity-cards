@@ -29,7 +29,6 @@ export interface UrDebugStudioModalProps {
   open: boolean;
   initialCharacterId?: string;
   reducedMotion: boolean;
-  onToggleReducedMotion: () => void;
   onClose: () => void;
 }
 
@@ -57,7 +56,6 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
   open,
   initialCharacterId,
   reducedMotion,
-  onToggleReducedMotion,
   onClose,
 }) => {
   const [studioTab, setStudioTab] = useState<StudioTab>(() => {
@@ -237,14 +235,6 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
           </button>
           <button
             type="button"
-            onClick={onToggleReducedMotion}
-            className="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[10.5px] cursor-pointer"
-            title="切换减少动态效果"
-          >
-            {reducedMotion ? '◎ 减弱动效' : '✦ 完整动效'}
-          </button>
-          <button
-            type="button"
             data-testid="ur-debug-exit-cinema"
             onClick={exitCinematic}
             className="px-2.5 py-0.5 rounded-full bg-[#9c2c20] hover:bg-[#b83728] text-white text-[10.5px] font-bold cursor-pointer"
@@ -336,17 +326,6 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onToggleReducedMotion}
-              className={`px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
-                reducedMotion
-                  ? 'bg-[#e6be5c] text-[#1c1304] border-[#e6be5c]'
-                  : 'bg-white/10 text-[#efe3c8] border-white/20 hover:bg-white/20'
-              }`}
-            >
-              {reducedMotion ? '◎ 减弱动态：开' : '✦ 减弱动态：关'}
-            </button>
             <button
               type="button"
               data-testid="ur-debug-close"

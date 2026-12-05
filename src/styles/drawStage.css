@@ -1,47 +1,30 @@
-@keyframes pack-card-turn {
-  0% {
-    transform: translateY(16%) rotateZ(-6deg) rotateY(-180deg);
-  }
-  30% {
-    transform: translateY(-5%) rotateZ(-3deg) rotateY(-148deg);
-  }
-  72% {
-    transform: translateY(-3%) rotateZ(1deg) rotateY(-14deg);
-  }
-  100% {
-    transform: translateY(0) rotateZ(0) rotateY(0);
-  }
+.draw-cinematic [data-testid="btn-skip-reveal"] { display: none; }
+
+.draw-cinematic-controls {
+  position: fixed;
+  z-index: 60;
+  top: 4.25rem;
+  right: clamp(.5rem, 3vw, 2rem);
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  border-radius: .625rem;
+  padding: .125rem .25rem .125rem .625rem;
+  background: #282119;
+  color: #fff6e4;
 }
 
-@keyframes pack-card-appear {
-  from { opacity: 0.4; }
-  to { opacity: 1; }
+.draw-cinematic-button {
+  min-height: 2.75rem;
+  padding: .25rem .5rem;
+  border-radius: .375rem;
+  color: #fff6e4;
+  font-size: .75rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.pack-turn-card {
-  transform-style: preserve-3d;
-  animation: pack-card-turn 490ms cubic-bezier(0.35, 0, 0.24, 1) both;
-}
+.draw-cinematic-button:hover { background: #ffffff1c; }
 
-.pack-turn-front,
-.pack-turn-back {
-  backface-visibility: hidden;
-}
-
-.pack-turn-back {
-  transform: rotateY(180deg);
-}
-
-.pack-turn-front :is(.std-flip-sheen-sr, .std-flip-flash-r) {
-  animation-delay: 185ms;
-}
-
-.pack-turn-reduced {
-  animation: pack-card-appear 120ms ease-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pack-turn-card {
-    animation: pack-card-appear 120ms ease-out both;
-  }
-}
+.draw-reveal-stage { position: relative; }

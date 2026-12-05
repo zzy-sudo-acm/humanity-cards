@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { resolveCharacterCardCraft } from '../cards/cardCraftRegistry';
 import type {
   CharacterCardDefinition,
@@ -6,6 +6,7 @@ import type {
   CharacterTalent,
 } from '../data/charactersSchema';
 import type { CardFinish } from '../types/game';
+import type { LowTierFlipOverlayKind } from '../reveal/lowTierFlipMeta';
 
 export interface CharacterCard3DProps {
   character: CharacterCardDefinition;
@@ -19,6 +20,8 @@ export interface CharacterCard3DProps {
   entryGlint?: boolean;
   /** Optional debug/inspection tilt angle lock (e.g. to inspect angle-gated latent foil) */
   forcedTilt?: { rx: number; ry: number } | null;
+  thumbnail?: boolean;
+  revealOverlay?: LowTierFlipOverlayKind;
 }
 
 function getStatTierStyle(value: number): {
@@ -188,6 +191,8 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   reducedMotion = false,
   entryGlint = false,
   forcedTilt = null,
+  thumbnail = false,
+  revealOverlay = 'none',
 }) => {
   const sceneRef = useRef<HTMLDivElement>(null);
   const rotatorRef = useRef<HTMLDivElement>(null);
@@ -309,6 +314,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   }, []);
 
   const wakeLoop = useCallback(() => {
+    if (thumbnail) return;
     const s = springRef.current;
     if (!s.inViewport || !s.tabVisible) return;
     if (reducedMotion) {
@@ -369,7 +375,6 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
 
       const settled =
         !cur.dragging &&
-        !cur.hovering &&
         Math.abs(cur.tx - cur.rx) < 0.045 &&
         Math.abs(cur.ty - cur.ry) < 0.045 &&
         Math.abs(cur.vx) < 0.16 &&
@@ -399,7 +404,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
     };
 
     s.rafId = requestAnimationFrame(step);
-  }, [reducedMotion, syncCssVars]);
+  }, [reducedMotion, syncCssVars, thumbnail]);
 
   // Sync flip target and wake spring loop
   useEffect(() => {
@@ -425,6 +430,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
 
   // Initial sync & unhurried entrance grazing glint (catches gold bezel + hidden Principia foil as card settles!)
   useEffect(() => {
+    if (thumbnail) return;
     syncCssVars();
     if (!entryGlint || reducedMotion) return;
     springRef.current.rx = 7.5;
@@ -439,10 +445,11 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
       wakeLoop();
     }, 620);
     return () => window.clearTimeout(timer);
-  }, [entryGlint, reducedMotion, syncCssVars, wakeLoop]);
+  }, [entryGlint, reducedMotion, syncCssVars, thumbnail, wakeLoop]);
 
   // Pause rAF when card leaves viewport or tab is hidden (zero background CPU waste!)
   useEffect(() => {
+    if (thumbnail) return;
     const el = sceneRef.current;
     let observer: IntersectionObserver | null = null;
     if (el && typeof IntersectionObserver !== 'undefined') {
@@ -471,7 +478,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
       document.removeEventListener('visibilitychange', onVisChange);
       stopLoop();
     };
-  }, [stopLoop, wakeLoop]);
+  }, [stopLoop, thumbnail, wakeLoop]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = sceneRef.current?.getBoundingClientRect();
@@ -581,7 +588,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   const rCx = 122;
   const rCy = 84;
   const rBase = 29;
-  const radarDataPoints = character.stats.map((a, idx) => {
+  const radarDataPoints = thumbnail ? [] : character.stats.map((a, idx) => {
     const ratio = a.value <= 100 ? a.value / 100 : 1 + ((a.value - 100) / 100) * 1.95;
     return polarPoint(rCx, rCy, rBase * Math.min(1.78, ratio), idx, 5);
   });
@@ -590,13 +597,13 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   const dimsClass =
     size === 'md'
       ? 'w-[286px] h-[420px]'
-      : 'w-[306px] sm:w-[356px] h-[448px] sm:h-[518px]';
+      : 'w-[min(306px,calc(100vw-1.75rem))] aspect-[306/448] sm:w-[356px] sm:h-[518px]';
   const shadowClass =
     size === 'md'
       ? 'w-[274px] h-[406px]'
-      : 'w-[298px] sm:w-[346px] h-[438px] sm:h-[500px]';
+      : 'w-[min(298px,calc(100vw-2rem))] aspect-[298/438] sm:w-[346px] sm:h-[500px]';
 
-  const idSuffix = character.id.replace(/[^a-zA-Z0-9]/g, '');
+  const idSuffix = useId().replace(/[^a-zA-Z0-9]/g, '');
 
   // Rounded physical 3D gilded edge core slices between front (+halfDepth) and back (-halfDepth)
   const edgeSliceOffsets = useMemo(() => {
@@ -618,7 +625,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
   return (
     <div className="relative flex items-center justify-center">
       {/* Grounded museum table cast shadow */}
-      <div
+      {!thumbnail && <div
         ref={shadowRef}
         className={`absolute ${shadowClass} rounded-[24px] pointer-events-none transition-opacity duration-200`}
         style={{
@@ -626,35 +633,35 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
             'radial-gradient(ellipse at 50% 50%, rgba(36, 26, 12, 0.36) 0%, rgba(36, 26, 12, 0.16) 56%, transparent 78%)',
           filter: 'blur(22px)',
         }}
-      />
+      />}
 
       <div
         ref={sceneRef}
-        data-testid={`character-card-${character.id}`}
+        data-testid={thumbnail ? undefined : `character-card-${character.id}`}
         data-card-craft={craft?.id ?? 'standard'}
         data-card-finish={finish}
         data-raf-active={rafRunning ? 'true' : 'false'}
         data-flipped={flipped ? 'true' : 'false'}
-        className={`ur-card-scene relative ${dimsClass} cursor-grab active:cursor-grabbing`}
-        onPointerEnter={handlePointerEnter}
-        onPointerMove={handlePointerMove}
-        onPointerDown={handlePointerDown}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerCancel}
-        onPointerLeave={handlePointerLeave}
-        role="button"
-        tabIndex={0}
-        aria-label={`${character.name} ${character.rarity} 人物闪卡（拖动体验3D闪光与隐藏烫金，点击或横滑翻转查看背面属性）`}
-        onKeyDown={(e) => {
+        className={thumbnail ? 'relative w-[356px] h-[518px]' : `ur-card-scene relative ${dimsClass} cursor-grab active:cursor-grabbing`}
+        onPointerEnter={thumbnail ? undefined : handlePointerEnter}
+        onPointerMove={thumbnail ? undefined : handlePointerMove}
+        onPointerDown={thumbnail ? undefined : handlePointerDown}
+        onPointerUp={thumbnail ? undefined : handlePointerUp}
+        onPointerCancel={thumbnail ? undefined : handlePointerCancel}
+        onPointerLeave={thumbnail ? undefined : handlePointerLeave}
+        role={thumbnail ? undefined : 'button'}
+        tabIndex={thumbnail ? undefined : 0}
+        aria-label={thumbnail ? undefined : `${character.name} ${character.rarity} 人物闪卡（拖动体验3D闪光与隐藏烫金，点击或横滑翻转查看背面属性）`}
+        onKeyDown={thumbnail ? undefined : (e) => {
           if (e.key === ' ' || e.key === 'Enter') {
             e.preventDefault();
             onFlipChange(!flipped);
           }
         }}
       >
-        <div ref={rotatorRef} className="ur-card-rotator rounded-[18px]">
+        <div ref={rotatorRef} className={thumbnail ? 'relative size-full' : 'ur-card-rotator rounded-[18px]'}>
           {/* ================= PHYSICAL 3D GILDED CARDSTOCK THICKNESS LAYERS ================= */}
-          {edgeSliceOffsets.map((z, idx) => (
+          {!thumbnail && edgeSliceOffsets.map((z, idx) => (
             <div
               key={idx}
               aria-hidden="true"
@@ -671,7 +678,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
             className={`ur-card-face ${frontChassisClass}`}
             style={{
               ...craft?.chassisStyle,
-              transform: `translateZ(${halfDepth.toFixed(2)}px)`,
+              transform: thumbnail ? undefined : `translateZ(${halfDepth.toFixed(2)}px)`,
               background: craft ? undefined : rSpec.chassisBg,
               boxShadow: frontChassisShadow,
             }}
@@ -688,6 +695,8 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                 src={character.portraitUrl}
                 alt={`${character.name} (${character.englishName})`}
                 draggable={false}
+                loading={thumbnail ? 'lazy' : undefined}
+                decoding={thumbnail ? 'async' : undefined}
                 className="absolute inset-0 w-full h-full object-cover scale-[1.03]"
                 style={{
                   objectPosition: character.portraitPosition || '50% 20%',
@@ -774,6 +783,8 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
               <div className="ur-diamond-sparkles-deep z-20" aria-hidden="true" />
               <div className="ur-specular-flash z-30" aria-hidden="true" />
               <div className="ur-studio-glare z-30" aria-hidden="true" />
+              {revealOverlay === 'sr-sheen' && <div className="std-flip-sheen-sr" aria-hidden="true" />}
+              {revealOverlay === 'r-flash' && <div className="std-flip-flash-r" aria-hidden="true" />}
 
               {/* Floating Top Crest & Bottom Luxury Nameplate (z-40 — crisp readability at all angles) */}
               <div className="relative z-40 flex flex-col justify-between h-full p-4">
@@ -971,7 +982,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
           </div>
 
           {/* ================= BACK FACE (WARM LINEN DOSSIER — LAYOUT PRESERVED) ================= */}
-          <div
+          {!thumbnail && <div
             className={`ur-card-face ur-card-face-back ${frontChassisClass}`}
             style={{
               ...craft?.chassisStyle,
@@ -1078,13 +1089,17 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
               </div>
 
               {/* 5-Axis Limit-Break Color-Tiered Pentagon Radar */}
-              <div className="relative z-10 flex items-center justify-center">
+              <div className={
+                craft?.backTheme?.archiveStamp
+                  ? 'relative z-10 flex min-h-0 basis-[134px] items-center justify-center sm:basis-[142px]'
+                  : 'relative z-10 flex min-h-0 basis-[146px] items-center justify-center sm:basis-[152px]'
+              }>
                 <svg
                   viewBox="0 0 244 164"
                   className={
                     craft?.backTheme?.archiveStamp
-                      ? 'w-[232px] sm:w-[252px] h-[134px] sm:h-[142px] overflow-visible'
-                      : 'w-[238px] sm:w-[264px] h-[146px] sm:h-[152px] overflow-visible'
+                      ? 'h-full w-[232px] overflow-visible sm:w-[252px]'
+                      : 'h-full w-[238px] overflow-visible sm:w-[264px]'
                   }
                 >
                   <defs>
@@ -1258,9 +1273,25 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
 
               <div className="ur-back-pearl-sheen z-20" aria-hidden="true" />
             </div>
-          </div>
+          </div>}
         </div>
       </div>
     </div>
   );
 };
+
+export const CharacterCardThumbnail = React.memo(function CharacterCardThumbnail({
+  character,
+  finish,
+}: {
+  character: CharacterCardDefinition;
+  finish: CardFinish;
+}) {
+  return (
+    <div className="card-thumbnail" aria-hidden="true" inert>
+      <div className="card-thumbnail-face">
+        <CharacterCard3D character={character} finish={finish} flipped={false} onFlipChange={() => {}} thumbnail />
+      </div>
+    </div>
+  );
+});

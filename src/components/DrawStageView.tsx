@@ -1,18 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SSR_FINISH_LABELS } from '../cards/ssr/ssrCraftFactory';
-import {
-  getStandardThumbnailStyle,
-  isStandardTierRarity,
-} from '../cards/standard/standardTierProfiles';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { PACKS, PACK_MAP, PACK_TIER_META } from '../config/packs';
-import { RARITY_DISPLAY_META } from '../data/charactersCatalog';
 import { soundEngine } from '../engine/soundEngine';
 import type { DrawnCharacterResult, PackAccess, PackBlock, PackOpening, PackQuote } from '../hooks/useMuseumGameState';
 import { resolveLowTierFlipEffect } from '../reveal/lowTierFlipMeta';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
+import { initialPackReveal, packRevealReducer } from '../reveal/packRevealFlow';
+import { UrExtractionOverlay } from '../reveal/cinematics/shared/UrCinematicShell';
 import type { PackDefinition, PackId } from '../types/game';
 import '../styles/drawStage.css';
-import { CharacterCard3D } from './CharacterCard3D';
+import { CharacterCard3D, CharacterCardThumbnail } from './CharacterCard3D';
+import { MuseumDialog } from './MuseumDialog';
 import {
   getPackShimmerMeta,
   TactilePack3D,
@@ -21,7 +18,6 @@ import {
 } from './TactilePack3D';
 
 type ShelfTab = 'permanent' | 'rotating' | 'inventory' | 'all';
-type DrawFlowPhase = 'sealed' | 'normal-extracting' | 'card-reveal' | 'cinematic-reveal' | 'pack-results';
 
 const PACK_BLOCK_COPY: Record<Exclude<PackBlock, 'unavailable'>, string> = {
   complete: '200 位人物已全部集齐，馆藏币与礼匣库存已保留。',
@@ -64,9 +60,20 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   const [packDrawerOpen, setPackDrawerOpen] = useState(false);
   const [selectedPackId, setSelectedPackId] = useState<PackId>('domain-math-science');
 
-  const [phase, setPhase] = useState<DrawFlowPhase>('sealed');
+  const [flow, dispatch] = useReducer(packRevealReducer, initialPackReveal);
+  const { phase, runId } = flow;
+  const packFlow = 'cards' in flow ? flow : null;
+  const results = packFlow?.cards;
+  const revealIndex = packFlow?.index ?? 0;
+  const currentReveal = results?.[revealIndex];
+  const playing = phase === 'performing';
+  const Director = playing ? currentReveal?.director?.Component : undefined;
+  const lowTierFlip = playing && currentReveal && !Director
+    ? resolveLowTierFlipEffect(currentReveal.character.rarity, reducedMotion)
+    : null;
+  const hasNextCard = !!results && revealIndex + 1 < results.length;
+  const cardEvent = { runId, index: revealIndex };
   const [openNotice, setOpenNotice] = useState('');
-  const [runId, setRunId] = useState(0);
   const [packResetKey, setPackResetKey] = useState(0);
   const [demoRip, setDemoRip] = useState<{ id: number; direction: TearDirection } | null>(null);
   const [tearStatus, setTearStatus] = useState<TearStatusSnapshot>({
@@ -76,14 +83,14 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     isTearing: false,
   });
 
-  const [results, setResults] = useState<DrawnCharacterResult[]>([]);
-  const [revealIndex, setRevealIndex] = useState(0);
+  const [revealFlipped, setRevealFlipped] = useState(false);
   const [inspectResultItem, setInspectResultItem] = useState<DrawnCharacterResult | null>(null);
   const [inspectResultFlipped, setInspectResultFlipped] = useState(false);
   const openingRef = useRef(false);
   const mountedRef = useRef(false);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
-  const normalExtractTimerRef = useRef<number | null>(null);
+  const revealProgressRef = useRef<HTMLParagraphElement>(null);
+  const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const selectedPack: PackDefinition = PACK_MAP[selectedPackId] ?? PACKS[0];
   const affordInfo = canOpenPack(selectedPack.id);
@@ -135,125 +142,94 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     selectPack(list[nextIdx]);
   };
 
-  const clearNormalTimer = useCallback(() => {
-    if (normalExtractTimerRef.current !== null) {
-      window.clearTimeout(normalExtractTimerRef.current);
-      normalExtractTimerRef.current = null;
-    }
-  }, []);
-
   useEffect(() => {
     mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      clearNormalTimer();
-    };
-  }, [clearNormalTimer]);
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const handleTearComplete = useCallback(async () => {
-    if (openingRef.current || !affordInfo.ok) return;
+    if (openingRef.current || phase !== 'sealed' || !affordInfo.ok) return;
     openingRef.current = true;
+    dispatch({ type: 'open' });
     setOpenNotice('');
-    let outcome: PackOpening;
     try {
-      outcome = await onOpenPack(selectedPackId, affordInfo);
-    } catch {
-      if (mountedRef.current) {
-        setOpenNotice('馆藏进度暂时无法保存，请重试。');
-        setPackResetKey((k) => k + 1);
+      const outcome = await onOpenPack(selectedPackId, affordInfo);
+      if (!mountedRef.current) return;
+      if ('reason' in outcome) {
+        setOpenNotice(outcome.reason === 'unavailable' ? '卡包已下架或库存已用完。' : PACK_BLOCK_COPY[outcome.reason]);
+        setPackResetKey((key) => key + 1);
+        dispatch({ type: 'open-failed' });
+        return;
       }
-      return;
+
+      for (const { character } of outcome.cards) {
+        const portrait = new Image();
+        portrait.src = character.portraitUrl;
+      }
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      setPackDrawerOpen(false);
+      dispatch({
+        type: 'opened',
+        reducedMotion,
+        cards: outcome.cards.map((card) => ({
+          ...card,
+          director: resolveRevealDirector(card.character),
+        })),
+      });
+    } catch {
+      if (!mountedRef.current) return;
+      setOpenNotice('馆藏进度暂时无法保存，请重试。');
+      setPackResetKey((key) => key + 1);
+      dispatch({ type: 'open-failed' });
     } finally {
       openingRef.current = false;
     }
-    if (!mountedRef.current) return;
-    if ('reason' in outcome) {
-      setOpenNotice(outcome.reason === 'unavailable' ? '卡包已下架或库存已用完。' : PACK_BLOCK_COPY[outcome.reason]);
-      setPackResetKey((k) => k + 1);
-      return;
-    }
-    const drawn = outcome.cards;
+  }, [affordInfo, onOpenPack, phase, reducedMotion, selectedPackId]);
 
-    clearNormalTimer();
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    setRunId((previous) => previous + 1);
-    setResults(drawn);
-    setRevealIndex(0);
-
-    const topItem = drawn[drawn.length - 1];
-    const director = resolveRevealDirector(topItem.character);
-
-    if (director && drawn.length === 1) {
-      setPhase('cinematic-reveal');
-    } else {
-      for (const item of drawn) {
-        const portrait = new Image();
-        portrait.src = item.character.portraitUrl;
-      }
-      setPhase('normal-extracting');
-      soundEngine.playCardExtractSlide();
-      normalExtractTimerRef.current = window.setTimeout(
-        () => {
-          setPhase('card-reveal');
-          normalExtractTimerRef.current = null;
-        },
-        reducedMotion ? 360 : 1180
-      );
-    }
-  }, [affordInfo, clearNormalTimer, onOpenPack, reducedMotion, selectedPackId]);
-
-  const handleResetToSealed = useCallback(() => {
-    clearNormalTimer();
-    soundEngine.stopCinematicAudio();
-    setPhase('sealed');
+  const handleResetToSealed = () => {
+    dispatch({ type: 'reset' });
     window.scrollTo({ top: 0, behavior: 'instant' });
     setDemoRip(null);
-    setPackResetKey((k) => k + 1);
+    setPackResetKey((key) => key + 1);
     setTearStatus({ progress: 0, direction: null, tornOff: false, isTearing: false });
-  }, [clearNormalTimer]);
+  };
 
   const triggerAutoRip = () => {
     if (openingRef.current || !affordInfo.ok) return;
-    setDemoRip((prev) => ({
-      id: (prev?.id ?? 0) + 1,
-      direction: (prev?.id ?? 0) % 2 === 0 ? 'ltr' : 'rtl',
+    setDemoRip((previous) => ({
+      id: (previous?.id ?? 0) + 1,
+      direction: (previous?.id ?? 0) % 2 === 0 ? 'ltr' : 'rtl',
     }));
   };
 
-  const topResult = results.length > 0 ? results[results.length - 1] : null;
-  const activeRevealDirector = useMemo(
-    () => (topResult ? resolveRevealDirector(topResult.character) : null),
-    [topResult]
-  );
-  const currentReveal = results[revealIndex];
-  const sequenceLength = results.length - Number(Boolean(activeRevealDirector));
-  const finishCardSequence = useCallback(() => {
-    setPhase(activeRevealDirector ? 'cinematic-reveal' : 'pack-results');
-  }, [activeRevealDirector]);
+  useEffect(() => {
+    if (phase === 'extracting' || (playing && !Director)) {
+      return () => soundEngine.stopCinematicAudio();
+    }
+  }, [Director, phase, playing]);
 
   useEffect(() => {
-    if (phase !== 'card-reveal' || !currentReveal) return;
-    const cue = window.setTimeout(() => {
-      const rarity = currentReveal.character.rarity;
-      soundEngine.playCardFlip();
-      if (isStandardTierRarity(rarity)) {
-        soundEngine.playLowTierFlipCue(rarity);
-      } else {
-        soundEngine.playRarityReveal(rarity, currentReveal.finish);
-      }
-    }, reducedMotion ? 0 : 185);
-    const next = window.setTimeout(() => {
-      if (revealIndex + 1 >= sequenceLength) {
-        finishCardSequence();
-      } else {
-        setRevealIndex((index) => index + 1);
-      }
-    }, 1000);
-    return () => {
-      window.clearTimeout(cue);
-      window.clearTimeout(next);
-    };
-  }, [currentReveal, finishCardSequence, phase, reducedMotion, revealIndex, sequenceLength]);
+    if (!reducedMotion) return;
+    if (phase === 'extracting') dispatch({ type: 'extracted', runId, reducedMotion: true });
+    if (playing && !Director) dispatch({ type: 'finished', runId, index: revealIndex });
+  }, [Director, phase, playing, reducedMotion, revealIndex, runId]);
+
+  useEffect(() => {
+    if (phase === 'inspecting') revealProgressRef.current?.focus({ preventScroll: true });
+    if (phase === 'results') resultsHeadingRef.current?.focus({ preventScroll: true });
+  }, [phase, revealIndex]);
+
+  const finishPerformance = () => dispatch({ type: 'finished', ...cardEvent });
+  const skipPerformance = (remaining: boolean) => dispatch({ type: 'skip', remaining, ...cardEvent });
+  const nextCard = () => {
+    setRevealFlipped(false);
+    dispatch({ type: 'next', reducedMotion, ...cardEvent });
+  };
+
+  const setCardSide = (flipped: boolean) => {
+    soundEngine.playCardFlip();
+    setRevealFlipped(flipped);
+  };
 
   return (
     <section
@@ -262,7 +238,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
       className="relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-center"
     >
       {/* ================= VIEW 1: PURE MINIMALIST SEALED PACK TABLETOP ================= */}
-      {phase === 'sealed' && (
+      {(phase === 'sealed' || phase === 'opening') && (
         <div className="relative z-30 flex-1 w-full flex flex-col items-center justify-between px-4 pt-4 pb-7 sm:pt-6 sm:pb-9">
           <div className="text-center select-none">
             <h1 ref={stageHeadingRef} tabIndex={-1} className="text-3xl sm:text-[42px] font-extrabold tracking-[0.06em] text-[#1e1913] leading-tight focus:outline-none">
@@ -488,7 +464,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
       )}
 
       {/* ================= FLOATING PACK BOUTIQUE DRAWER ================= */}
-      {phase === 'sealed' && packDrawerOpen && (
+      {(phase === 'sealed' || phase === 'opening') && packDrawerOpen && (
         <div
           data-testid="pack-boutique-drawer"
           onClick={() => setPackDrawerOpen(false)}
@@ -562,7 +538,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
             <div className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {shelfPacks.length === 0 ? (
                 <div className="sm:col-span-2 py-12 text-center text-xs text-[#7a6f5e]">
-                  当前暂无待拆礼匣，前往「星图与成就」升级或点亮羁绊即可免费获赠限定卡包！
+                  当前暂无待拆礼匣，前往「荣誉殿堂」升级或点亮羁绊即可免费获赠限定卡包！
                 </div>
               ) : (
                 shelfPacks.map((p) => {
@@ -652,304 +628,179 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
         </div>
       )}
 
-      {/* ================= VIEW 2A: STANDARD PACK NEUTRAL EXTRACTION ================= */}
-      {phase === 'normal-extracting' && (
-        <div className="relative z-30 flex flex-col items-center justify-center w-full max-w-2xl mx-auto px-4">
-          <div className="mb-7 px-4 py-1.5 rounded-full text-xs font-semibold border bg-[#fbf7ec] text-[#7c5c22] border-[#dfd0ae]">
-            正在从「{selectedPack.name}」中抽出 {results.length} 位历史人物……
-          </div>
-          <div className="relative flex items-center justify-center min-h-[430px] w-full">
-            <div
-              key={`norm-slide-${runId}`}
-              className="ur-card-slide-out absolute z-20 w-[230px] h-[330px] sm:w-[258px] sm:h-[370px] rounded-[18px] p-[5px]"
-              style={{
-                background: 'linear-gradient(135deg, #f7f1e3 0%, #d4c4a2 50%, #a89675 100%)',
-                boxShadow: '0 18px 40px rgba(42,32,18,0.32)',
-              }}
-            >
-              <div className="relative w-full h-full rounded-[13px] overflow-hidden bg-gradient-to-b from-[#faf5ea] to-[#ebe1cd] flex flex-col items-center justify-center p-5">
-                <div className="absolute inset-3 rounded-[9px] border border-[#9c8256]/40" />
-                <svg viewBox="0 0 128 128" className="w-22 h-22 relative z-10">
-                  <circle cx="64" cy="64" r="44" fill="none" stroke="#a88c58" strokeWidth="1.5" strokeDasharray="4 4" />
-                  <polygon
-                    points="64,16 72,54 112,64 72,74 64,112 56,74 16,64 56,54"
-                    fill="rgba(168,140,88,0.16)"
-                    stroke="#8c6e38"
-                    strokeWidth="1.6"
-                  />
-                </svg>
-                <div className="relative z-10 mt-4 font-display text-sm sm:text-base tracking-[0.26em] font-bold text-[#5e4b2c]">
-                  HUMANITY
-                </div>
-              </div>
-            </div>
-            <div className="relative z-30 ur-pack-recede pointer-events-none">
-              <TactilePack3D pack={selectedPack} size="md" displayOnly hidePeekingEdge />
-            </div>
-          </div>
+      {phase === 'extracting' && results && (
+        <div
+          onAnimationStart={(event) => {
+            if (event.animationName === 'urCardSlideFromPack') soundEngine.playCardExtractSlide();
+          }}
+          onAnimationEnd={(event) => {
+            if (event.animationName === 'urPackRecede') dispatch({ type: 'extracted', runId, reducedMotion });
+          }}
+        >
+          <UrExtractionOverlay
+            pack={selectedPack}
+            totalCards={results.length}
+            runId={runId}
+            isBreached={false}
+            breachAccentHex="#b58b35"
+            breachGlowRgba="rgba(181,139,53,0.2)"
+          />
         </div>
       )}
 
-      {/* ================= VIEW 2B: SEQUENTIAL CARD REVEAL ================= */}
-      {phase === 'card-reveal' && currentReveal && (
-        <div
-          data-testid="pack-card-sequence"
-          className="relative z-30 mx-auto flex w-full max-w-lg flex-col items-center px-4 py-6 text-center"
-        >
-          <h2 className="text-lg font-bold text-[#302519]">{selectedPack.name}</h2>
-          <p
-            role="status"
-            data-testid="pack-reveal-progress"
-            className="mt-1 font-mono-archival text-sm tabular-nums text-[#705d3b]"
-          >
-            第 {revealIndex + 1} / {results.length} 张
-            <span className="sr-only">，{currentReveal.character.name}</span>
-          </p>
-
-          <div className="relative my-5 w-[min(58vw,14.5rem)] [perspective:850px]">
-            {revealIndex + 1 < results.length && (
-              <div aria-hidden="true" className="absolute inset-x-1.5 bottom-0 top-3 translate-y-1.5 rotate-2 rounded-xl border border-[#aa8549] bg-[#c8a773] shadow-[0_12px_22px_rgba(48,36,16,0.19)]" />
-            )}
-            <div
-              key={currentReveal.character.id}
-              data-testid="current-reveal-card"
-              data-character-id={currentReveal.character.id}
-              className={`pack-turn-card relative aspect-[3/4.1] w-full ${reducedMotion ? 'pack-turn-reduced' : ''}`}
-            >
-              <div aria-hidden="true" className="pack-turn-back absolute inset-0 flex flex-col items-center justify-center rounded-xl border-2 border-[#b58b35] bg-[#302419] text-[#e6cb8d] shadow-[0_10px_24px_rgba(48,36,16,0.23)]">
-                <div className="absolute inset-2 rounded-lg border border-[#aa8549]" />
-                <span className="font-display text-3xl">✦</span>
-                <span className="mt-2 font-display text-xs tracking-[0.2em]">HUMANITY</span>
-              </div>
-              <div className="pack-turn-front relative rounded-xl shadow-[0_10px_24px_rgba(48,36,16,0.23)]">
-                <PackResultFace item={currentReveal} overlay={resolveLowTierFlipEffect(currentReveal.character.rarity, reducedMotion).overlayKind} />
-              </div>
+      {currentReveal && results && (playing || phase === 'inspecting') && (
+        <>
+          {Director && (
+            <div className="draw-cinematic" inert>
+              <Director
+                key={`${runId}-${revealIndex}`}
+                character={currentReveal.character}
+                finish={currentReveal.finish}
+                isNew
+                pack={selectedPack}
+                totalCards={results.length}
+                runId={runId}
+                reducedMotion={reducedMotion}
+                onReachedTriumph={finishPerformance}
+                onViewAllResults={finishPerformance}
+                onDrawAgain={finishPerformance}
+              />
             </div>
-          </div>
+          )}
 
-          <button
-            type="button"
-            onClick={finishCardSequence}
-            className="min-h-11 rounded-full border border-[#d6cab2] bg-[#fbf9f4] px-5 text-xs font-semibold text-[#5c4933] hover:bg-[#efe8d8] cursor-pointer"
+          <div
+            data-testid="pack-card-sequence"
+            className={Director ? 'draw-reveal-controls' : 'draw-reveal-stage mx-auto flex w-full flex-col items-center px-1 py-5 text-center sm:px-4'}
           >
-            跳过逐张揭晓
-          </button>
-        </div>
-      )}
-
-      {/* ================= VIEW 2C: MODULAR CINEMATIC REVEAL DIRECTOR (UR / SSR DOMAIN / EX) ================= */}
-      {phase === 'cinematic-reveal' && topResult && activeRevealDirector && (
-        <activeRevealDirector.Component
-          character={topResult.character}
-          finish={topResult.finish}
-          isNew
-          pack={selectedPack}
-          totalCards={results.length}
-          runId={runId}
-          reducedMotion={reducedMotion}
-          onReachedTriumph={() => {}}
-          onViewAllResults={() => setPhase('pack-results')}
-          onDrawAgain={handleResetToSealed}
-        />
-      )}
-
-      {/* ================= VIEW 3: MULTI-CARD PACK RESULTS TRAY ================= */}
-      {phase === 'pack-results' && (
-        <div
-          data-testid="pack-results-tray"
-          className="relative z-30 max-w-6xl w-full mx-auto px-4 sm:px-6 py-7 flex flex-col items-center"
-        >
-          <div className="text-center mb-6">
-            <div className="font-mono-archival text-[10.5px] tracking-[0.22em] uppercase text-[#946b20] font-semibold">
-              PACK OPENED · {selectedPack.name}
-            </div>
-            <h2 className="text-2xl font-bold text-[#1f1912] mt-1">
-              本包收获 {results.length} 位历史人物
-            </h2>
-            <p className="text-xs text-[#6d6253] mt-1">点击卡牌查看 3D 卡面与档案。</p>
-          </div>
-
-          <div className="w-full grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
-            {results.map((item, idx) => (
-              <button
-                key={item.character.id}
-                type="button"
-                data-testid={`result-card-${idx}`}
-                data-rarity={item.character.rarity}
-                onClick={() => {
-                  setInspectResultItem(item);
-                  setInspectResultFlipped(false);
-                  soundEngine.playClick();
-                }}
-                className="relative rounded-[16px] bg-[#fbf9f4] border border-[#ddd2bc] hover:border-[#b8892e] p-2 text-left transition-all hover:-translate-y-1 hover:shadow-lg cursor-pointer"
+            <div className={Director ? 'draw-cinematic-controls' : 'contents'}>
+              <p
+                ref={revealProgressRef}
+                role="status"
+                tabIndex={-1}
+                data-testid="pack-reveal-progress"
+                className="text-sm font-bold tabular-nums"
               >
-                <PackResultFace item={item} />
-              </button>
-            ))}
-          </div>
+                <span className="sr-only">揭晓进度 </span>{revealIndex + 1} / {results.length}
+              </p>
+              {Director && (
+                <div className="flex flex-wrap justify-end gap-1">
+                  <button type="button" className="draw-cinematic-button" onClick={() => skipPerformance(false)}>跳过当前演出</button>
+                  {hasNextCard && <button type="button" className="draw-cinematic-button" onClick={() => skipPerformance(true)}>跳过剩余演出</button>}
+                </div>
+              )}
+            </div>
 
-          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              data-testid="btn-draw-again"
-              onClick={handleResetToSealed}
-              className="px-6 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-sm font-bold shadow-sm cursor-pointer"
-            >
-              再拆一包
-            </button>
-            <button
-              type="button"
-              onClick={onJumpToVault}
-              className="px-5 py-2.5 rounded-full bg-[#fbf9f4] hover:bg-[#efe8d8] border border-[#d6cab2] text-[#42382b] text-sm font-semibold cursor-pointer"
-            >
-              前往人物藏馆 →
-            </button>
+            {!Director && (
+              <>
+                <div
+                  key={`${runId}-${revealIndex}`}
+                  data-testid="current-reveal-card"
+                  data-character-id={currentReveal.character.id}
+                  className={`mt-4 rounded-[18px] ${lowTierFlip?.cardAnimClass ?? ''}`}
+                  inert={playing}
+                  onAnimationStart={(event) => {
+                    if (event.target !== event.currentTarget || !event.animationName.startsWith('stdFlipSettle')) return;
+                    soundEngine.playCardFlip(true);
+                    if (lowTierFlip?.audioTier) soundEngine.playLowTierFlipCue(lowTierFlip.audioTier, true);
+                  }}
+                  onAnimationEnd={(event) => {
+                    if (event.animationName === lowTierFlip?.completionAnimation) finishPerformance();
+                  }}
+                >
+                  <CharacterCard3D
+                    character={currentReveal.character}
+                    finish={currentReveal.finish}
+                    flipped={revealFlipped}
+                    onFlipChange={setCardSide}
+                    reducedMotion={reducedMotion}
+                    entryGlint={!!currentReveal.director && !reducedMotion && !packFlow?.skipRemaining}
+                    revealOverlay={lowTierFlip?.overlayKind}
+                  />
+                </div>
+                <div className="mt-5 flex min-h-11 flex-wrap items-center justify-center gap-2">
+                  {playing ? (
+                    <button type="button" className="museum-button" onClick={() => skipPerformance(false)}>跳过当前演出</button>
+                  ) : (
+                    <button type="button" className="museum-button" onClick={() => setCardSide(!revealFlipped)}>
+                      {revealFlipped ? '翻回正面' : '翻看背面'}
+                    </button>
+                  )}
+                  {phase === 'inspecting' && (
+                    <button
+                      key={revealIndex}
+                      type="button"
+                      className="museum-button museum-button-primary"
+                      data-testid="btn-next-reveal"
+                      onClick={(event) => {
+                        if (event.detail <= 1) nextCard();
+                      }}
+                    >
+                      {hasNextCard ? '下一张' : '查看结果'}
+                    </button>
+                  )}
+                  {hasNextCard && !packFlow?.skipRemaining && (
+                    <button type="button" className="museum-button" onClick={() => skipPerformance(true)}>跳过剩余演出</button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {phase === 'results' && results && (
+        <div data-testid="pack-results-tray" className="mx-auto flex w-full max-w-5xl flex-col items-center px-4 py-7 sm:px-8">
+          <h2 ref={resultsHeadingRef} tabIndex={-1} className="text-2xl font-bold">本包收获 {results.length} 张卡牌</h2>
+          <p className="mt-1 text-sm text-[#65543b]">{selectedPack.name}</p>
+          <ul className={`mt-6 grid w-full justify-items-center gap-4 ${results.length === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'}`}>
+            {results.map((item, index) => (
+              <li key={item.character.id} className="w-full max-w-44">
+                <button
+                  type="button"
+                  data-testid={`result-card-${index}`}
+                  data-rarity={item.character.rarity}
+                  aria-label={`查看 ${item.character.name} 卡牌`}
+                  onClick={() => {
+                    setInspectResultItem(item);
+                    setInspectResultFlipped(false);
+                    soundEngine.playClick();
+                  }}
+                  className="block w-full cursor-pointer rounded-lg"
+                >
+                  <CharacterCardThumbnail character={item.character} finish={item.finish} />
+                </button>
+                <p className="mt-2 text-center text-xs text-[#65543b]">+{item.xpGained} XP</p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <button type="button" className="museum-button museum-button-primary" data-testid="btn-draw-again" onClick={handleResetToSealed}>再拆一包</button>
+            <button type="button" className="museum-button" onClick={onJumpToVault}>前往人物藏馆</button>
           </div>
         </div>
       )}
 
-      {/* Quick 3D Inspect Modal from Pack Results */}
       {inspectResultItem && (
-        <div
-          onClick={() => setInspectResultItem(null)}
-          className="fixed inset-0 z-50 bg-[#e6dfd0]/86 backdrop-blur-md flex flex-col items-center justify-center p-4"
-        >
-          <div onClick={(e) => e.stopPropagation()} className="flex flex-col items-center">
+        <MuseumDialog label={inspectResultItem.character.name} onClose={() => setInspectResultItem(null)}>
+          <div className="flex flex-col items-center px-1.5 pb-4 pt-12 min-[375px]:px-4 sm:px-10">
             <CharacterCard3D
               character={inspectResultItem.character}
               finish={inspectResultItem.finish}
               flipped={inspectResultFlipped}
               onFlipChange={setInspectResultFlipped}
-              size="lg"
               reducedMotion={reducedMotion}
               entryGlint={!reducedMotion}
             />
-            <div className="mt-6 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playCardFlip();
-                  setInspectResultFlipped((f) => !f);
-                }}
-                className="px-5 py-2 rounded-full bg-[#1f1a14] text-[#faf5ea] text-xs font-bold cursor-pointer"
-              >
-                {inspectResultFlipped ? '翻回正面' : '翻看五维与档案'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setInspectResultItem(null)}
-                className="px-5 py-2 rounded-full bg-[#fbf9f4] border border-[#d6cab2] text-[#42382b] text-xs font-bold cursor-pointer"
-              >
-                关闭
-              </button>
-            </div>
+            <button type="button" className="museum-button museum-button-primary mt-5" onClick={() => {
+              soundEngine.playCardFlip();
+              setInspectResultFlipped((flipped) => !flipped);
+            }}>
+              {inspectResultFlipped ? '翻回正面' : '翻看背面'}
+            </button>
           </div>
-        </div>
+        </MuseumDialog>
       )}
     </section>
   );
 };
-
-function PackResultFace({
-  item,
-  overlay,
-}: {
-  item: DrawnCharacterResult;
-  overlay?: ReturnType<typeof resolveLowTierFlipEffect>['overlayKind'];
-}) {
-  const c = item.character;
-  const rMeta = RARITY_DISPLAY_META[c.rarity];
-  const stdThumb = isStandardTierRarity(c.rarity) ? getStandardThumbnailStyle(c.rarity) : null;
-
-  return (
-    <div
-      className="relative aspect-[3/4.1] rounded-[11px] p-[3px] overflow-hidden w-full"
-      style={{
-        background:
-          c.rarity === 'UR'
-            ? 'linear-gradient(130deg, #8a5c14, #f5d27a, #fff6cf, #c28824)'
-            : stdThumb
-              ? stdThumb.frameBackground
-              : `linear-gradient(135deg, ${rMeta.color}, ${rMeta.border}, ${rMeta.color})`,
-      }}
-    >
-      <div className="relative w-full h-full rounded-[8.5px] overflow-hidden bg-[#181410]">
-        <img
-          src={c.portraitUrl}
-          alt={c.name}
-          className="absolute inset-0 w-full h-full object-cover"
-          style={{
-            objectPosition: c.portraitPosition || '50% 18%',
-            filter: stdThumb?.isArchivalPaper
-              ? 'contrast(1.03) saturate(0.92) sepia(0.05)'
-              : undefined,
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background: stdThumb?.isArchivalPaper
-              ? 'linear-gradient(180deg, rgba(28,22,15,0.22) 0%, transparent 24%, transparent 56%, rgba(28,22,15,0.45) 100%)'
-              : 'linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.15) 45%, rgba(0,0,0,0.9) 100%)',
-          }}
-        />
-        {overlay === 'sr-sheen' && (
-          <div className="std-flip-sheen-sr" aria-hidden="true" />
-        )}
-        {overlay === 'r-flash' && (
-          <div className="std-flip-flash-r" aria-hidden="true" />
-        )}
-        <div className="relative z-10 p-2 flex items-center justify-between gap-1">
-          <div className="flex items-center gap-1">
-            <span
-              className="px-1.5 py-0.5 rounded text-[10px] font-extrabold"
-              style={{
-                background: stdThumb ? stdThumb.badgeBg : rMeta.color,
-                color: stdThumb ? stdThumb.badgeText : '#ffffff',
-              }}
-            >
-              {c.rarity}
-            </span>
-            {(item.finish === 'holo' || item.finish === 'gilded') && c.rarity === 'SSR' && (
-              <span
-                className="px-1.5 py-0.5 rounded text-[9px] font-extrabold border"
-                style={{
-                  background: SSR_FINISH_LABELS[item.finish].badgeBg,
-                  color: SSR_FINISH_LABELS[item.finish].badgeText,
-                  borderColor: SSR_FINISH_LABELS[item.finish].badgeBorder,
-                }}
-              >
-                {SSR_FINISH_LABELS[item.finish].shortCn}
-              </span>
-            )}
-          </div>
-          <span className="px-1.5 py-0.5 rounded bg-[#d94626] text-white text-[9.5px] font-extrabold">
-            NEW
-          </span>
-        </div>
-        <div
-          className={`absolute inset-x-0 bottom-0 z-10 ${
-            stdThumb?.isArchivalPaper
-              ? 'm-1.5 px-2 py-1.5 rounded-md bg-[#f7f1e5]/95 border border-[#8f7f67]/45'
-              : 'p-2.5'
-          }`}
-        >
-          <div
-            className={`text-sm font-bold truncate ${
-              stdThumb?.isArchivalPaper ? 'text-[#221c15]' : 'text-[#fbf5e8]'
-            }`}
-          >
-            {c.name}
-          </div>
-          <div
-            className={`text-[10px] truncate ${
-              stdThumb?.isArchivalPaper ? 'text-[#6e604c]' : 'text-[#e0d4be]'
-            }`}
-          >
-            +{item.xpGained} XP
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}

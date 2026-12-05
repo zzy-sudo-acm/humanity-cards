@@ -21,13 +21,7 @@ class SoundEngine {
   public configure(muted: boolean, volume: number): void {
     this.muted = muted;
     this.volume = Math.max(0, Math.min(1, volume));
-    if (this.muted && this.cinematicBus && this.ctx) {
-      try {
-        this.cinematicBus.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.04);
-      } catch {
-        // ignore
-      }
-    }
+    if (this.muted) this.stopCinematicAudio();
   }
 
   private ensureContext(): AudioContext | null {
@@ -172,69 +166,32 @@ class SoundEngine {
     }
   }
 
-  public playCardFlip(): void {
+  public playCardFlip(cinematic = false): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    this.playFilteredNoise(ctx, 0.11, 1450, 1.5, 0.2);
-    this.playTone(ctx, 250, 0.01, 0.075, 'sine', 0.1, 390);
+    const bus = cinematic ? this.ensureCinematicBus(ctx) : undefined;
+    this.playFilteredNoise(ctx, 0.11, 1450, 1.5, 0.2, 0, bus);
+    this.playTone(ctx, 250, 0.01, 0.075, 'sine', 0.1, 390, bus);
   }
 
   /**
    * Restrained flip accent for low-tier SR / R / N pulls in the pack results tray.
    * Keeps audio clearly tiered below SSR/UR fanfares (N plays pure cardstock flip only).
    */
-  public playLowTierFlipCue(rarity: 'SR' | 'R' | 'N'): void {
+  public playLowTierFlipCue(rarity: 'SR' | 'R' | 'N', cinematic = false): void {
     if (rarity === 'N') return;
     const ctx = this.ensureContext();
     if (!ctx) return;
+    const bus = cinematic ? this.ensureCinematicBus(ctx) : undefined;
     if (rarity === 'R') {
-      this.playTone(ctx, 523.25, 0.02, 0.15, 'sine', 0.065);
-      this.playTone(ctx, 659.25, 0.07, 0.19, 'sine', 0.055);
+      this.playTone(ctx, 523.25, 0.02, 0.15, 'sine', 0.065, undefined, bus);
+      this.playTone(ctx, 659.25, 0.07, 0.19, 'sine', 0.055, undefined, bus);
       return;
     }
     // SR: airy three-note silver chime (brief, never competes with SSR)
     [587.33, 783.99, 1174.66].forEach((freq, idx) => {
-      this.playTone(ctx, freq, 0.02 + idx * 0.05, 0.3, idx === 2 ? 'sine' : 'triangle', 0.075);
+      this.playTone(ctx, freq, 0.02 + idx * 0.05, 0.3, idx === 2 ? 'sine' : 'triangle', 0.075, undefined, bus);
     });
-  }
-
-  public playRarityReveal(rarity: Rarity, finish: CardFinish): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-
-    if (rarity === 'N') {
-      this.playTone(ctx, 392, 0, 0.18, 'triangle', 0.14);
-    } else if (rarity === 'R') {
-      this.playTone(ctx, 440, 0, 0.24, 'triangle', 0.15);
-      this.playTone(ctx, 659.25, 0.06, 0.32, 'sine', 0.14);
-    } else if (rarity === 'SR') {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
-        this.playTone(ctx, f, idx * 0.055, 0.48, 'triangle', 0.14);
-      });
-    } else if (rarity === 'SSR') {
-      this.playTone(ctx, 146.83, 0, 1.15, 'triangle', 0.2);
-      [293.66, 440, 587.33, 739.99, 880, 1174.66].forEach((f, idx) => {
-        this.playTone(ctx, f, 0.03 + idx * 0.06, 1.0, 'sine', 0.13);
-      });
-    } else if (rarity === 'UR') {
-      this.playTone(ctx, 110, 0, 2.0, 'sine', 0.22);
-      this.playTone(ctx, 220, 0.05, 1.7, 'triangle', 0.16);
-      [329.63, 440, 554.37, 659.25, 880, 1108.73, 1318.51].forEach((f, idx) => {
-        this.playTone(ctx, f, 0.1 + idx * 0.075, 1.35, 'sine', 0.12);
-      });
-    } else if (rarity === 'EX') {
-      this.playFilteredNoise(ctx, 0.3, 4200, 0.9, 0.28, 0);
-      this.playTone(ctx, 880, 0.02, 0.22, 'sawtooth', 0.11, 95);
-      this.playTone(ctx, 92.5, 0.18, 1.3, 'sawtooth', 0.12, 65);
-    }
-
-    if (finish === 'holo') {
-      this.playTone(ctx, 1567.98, 0.18, 0.38, 'sine', 0.07, 2093);
-    } else if (finish === 'gilded') {
-      this.playTone(ctx, 1318.51, 0.16, 0.55, 'triangle', 0.09, 1760);
-    } else if (finish === 'anomaly') {
-      this.playTone(ctx, 1480, 0.14, 0.45, 'sawtooth', 0.05, 740);
-    }
   }
 
   /** Phase 0 (0.0s): Neutral cardstock sliding smoothly out of torn foil mouth */

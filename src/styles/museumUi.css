@@ -1,0 +1,138 @@
+.museum-button,
+.museum-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  border-radius: .5rem;
+  font-size: .8125rem;
+  font-weight: 650;
+  transition: background-color .15s, color .15s;
+}
+
+.museum-button {
+  padding: .5rem 1rem;
+  background: #f8f3e9;
+  color: #4d4030;
+}
+
+.museum-button:hover,
+.museum-icon-button:hover { background: #eae0ce; }
+.museum-button[aria-pressed="true"],
+.museum-button-primary { background: #282119; color: #fff7e7; }
+.museum-button[aria-pressed="true"]:hover,
+.museum-button-primary:hover { background: #423424; }
+.museum-button:disabled { opacity: .55; cursor: default; }
+
+.museum-icon-button { width: 2.75rem; color: #4d4030; }
+
+.museum-dialog {
+  margin: auto;
+  max-width: calc(100% - 1rem);
+  max-height: calc(100dvh - 1rem);
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  border-radius: 1rem;
+  background: #fbf9f3;
+  color: #282119;
+  box-shadow: 0 20px 64px #2a1d1740;
+}
+
+.museum-dialog::backdrop { background: #3428199c; }
+
+.card-thumbnail {
+  display: block;
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 356 / 518;
+  overflow: clip;
+  border-radius: .55rem;
+  box-shadow: 0 5px 11px #30241624;
+}
+
+.card-thumbnail-face {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 356px;
+  height: 518px;
+  transform-origin: top left;
+  transform: scale(tan(atan2(100cqw, 356px)));
+}
+
+.card-thumbnail-face *,
+.card-thumbnail-face *::before,
+.card-thumbnail-face *::after { animation: none !important; }
+
+.museum-progress {
+  display: block;
+  height: .25rem;
+  width: 100%;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: .5rem;
+  background: #e5dac5;
+}
+
+.museum-progress::-webkit-progress-bar { background: #e5dac5; }
+.museum-progress::-webkit-progress-value { background: #a77c31; }
+.museum-progress::-moz-progress-bar { background: #a77c31; }
+
+.museum-tab {
+  border-bottom: 2px solid transparent;
+  min-height: 2.75rem;
+  padding: .25rem .75rem;
+  color: #6a5c47;
+  font-size: .875rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.museum-tab:hover,
+.museum-tab[aria-selected="true"],
+.museum-tab[aria-pressed="true"] { color: #302519; }
+
+.museum-tab[aria-selected="true"],
+.museum-tab[aria-pressed="true"] { border-color: #a77c31; font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .museum-button, .museum-icon-button { transition: none; }
+}
+
+
+.honors-badge:hover { background: #eee6d680; }
+
+.honors-medal {
+  display: inline-grid;
+  place-items: center;
+  width: clamp(3.35rem, 11vw, 4.6rem);
+  aspect-ratio: 1;
+  border: 1px solid #b8afa1;
+  border-radius: 50%;
+  background: #e5e0d6;
+  color: #6f6558;
+  box-shadow: inset 0 0 0 4px #eeeae2, inset 0 0 0 5px #cfc6b9;
+}
+
+.honors-medal-unlocked {
+  border-color: #a9813b;
+  background: linear-gradient(155deg, #f4e3b9, #d6b16a);
+  color: #5a3c16;
+  box-shadow: inset 0 0 0 4px #edd39b, inset 0 0 0 5px #b88840, 0 4px 8px #4a351721;
+}
+
+
+.museum-settings-panel {
+  position: fixed;
+  inset: 3.5rem max(.75rem, calc((100% - 80rem) / 2 + 1rem)) auto auto;
+  margin: 0;
+  width: min(17rem, 100vw - 1.5rem);
+}
+
+.museum-settings-row {
+  justify-content: flex-start;
+  background: transparent;
+}
