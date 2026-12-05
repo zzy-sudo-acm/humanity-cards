@@ -5,6 +5,7 @@ import {
   type CharacterRarity,
 } from './charactersSchema';
 import { NEW_SSR_CHARACTERS } from './ssrExpansionCatalog';
+import { STANDARD_BENCHMARK_CHARACTERS } from './standardCatalog';
 
 export const RARITY_DISPLAY_META: Record<
   CharacterRarity,
@@ -97,7 +98,7 @@ export const DOMAIN_LABELS: Record<CharacterCardDefinition['domain'], string> = 
 };
 
 /**
- * Curated Civilization Catalog (57 Figures — 18 Flagship UR + 35 SSR + 1 SR + 0 R + 1 N + 2 EX)
+ * Curated Civilization Catalog (60 Figures — 18 Flagship UR + 35 SSR + 2 SR + 1 R + 2 N + 2 EX)
  * Every figure has ONE fixed rarity, museum-grade artwork (strictly aniconic sacred illumination
  * for Prophet Muhammad), 5-axis limit-break stats, milestones, and Constellation Graph coordinates.
  */
@@ -1351,6 +1352,11 @@ export const CHARACTER_CATALOG: CharacterCardDefinition[] = [
   },
 
   // =========================================================================
+  // STANDARD POOL BENCHMARKS (SR 祖冲之 / R 王羲之 / N 徐霞客 — 批量扩卡模板基准)
+  // =========================================================================
+  ...STANDARD_BENCHMARK_CHARACTERS,
+
+  // =========================================================================
   // EX · 第404区异常档案彩蛋 (2 — 独立异常体系，保持不变)
   // =========================================================================
   {
@@ -1446,6 +1452,16 @@ export const UR_CHARACTER_ROSTER: CharacterCardDefinition[] = CHARACTER_CATALOG.
 export const SSR_CHARACTER_ROSTER: CharacterCardDefinition[] = CHARACTER_CATALOG.filter(
   (c) => c.rarity === 'SSR'
 );
+
+const STANDARD_RARITY_SORT: Record<string, number> = { SR: 0, R: 1, N: 2 };
+
+export const STANDARD_CHARACTER_ROSTER: CharacterCardDefinition[] = CHARACTER_CATALOG.filter(
+  (c) => c.rarity === 'SR' || c.rarity === 'R' || c.rarity === 'N'
+).sort((a, b) => {
+  const diff = (STANDARD_RARITY_SORT[a.rarity] ?? 9) - (STANDARD_RARITY_SORT[b.rarity] ?? 9);
+  if (diff !== 0) return diff;
+  return b.number - a.number;
+});
 
 export const CHARACTER_MAP: Record<string, CharacterCardDefinition> = CHARACTER_CATALOG.reduce(
   (acc, c) => {

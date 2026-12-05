@@ -179,6 +179,25 @@ class SoundEngine {
     this.playTone(ctx, 250, 0.01, 0.075, 'sine', 0.1, 390);
   }
 
+  /**
+   * Restrained flip accent for low-tier SR / R / N pulls in the pack results tray.
+   * Keeps audio clearly tiered below SSR/UR fanfares (N plays pure cardstock flip only).
+   */
+  public playLowTierFlipCue(rarity: 'SR' | 'R' | 'N'): void {
+    if (rarity === 'N') return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (rarity === 'R') {
+      this.playTone(ctx, 523.25, 0.02, 0.15, 'sine', 0.065);
+      this.playTone(ctx, 659.25, 0.07, 0.19, 'sine', 0.055);
+      return;
+    }
+    // SR: airy three-note silver chime (brief, never competes with SSR)
+    [587.33, 783.99, 1174.66].forEach((freq, idx) => {
+      this.playTone(ctx, freq, 0.02 + idx * 0.05, 0.3, idx === 2 ? 'sine' : 'triangle', 0.075);
+    });
+  }
+
   public playRarityReveal(rarity: Rarity, finish: CardFinish): void {
     const ctx = this.ensureContext();
     if (!ctx) return;

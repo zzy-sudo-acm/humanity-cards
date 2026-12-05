@@ -90,5 +90,7 @@ export function resolveRevealDirector(character: CharacterCardDefinition): {
     };
   }
 
+  // 5. SR / R / N intentionally do NOT launch a fullscreen cinematic reveal;
+  //    they use lightweight in-tray flip highlights via `src/reveal/lowTierFlipMeta.ts`.
   return null;
 }

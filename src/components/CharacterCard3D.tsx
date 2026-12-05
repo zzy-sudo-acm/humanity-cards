@@ -119,8 +119,8 @@ const RARITY_CARD_LABEL: Record<
   SR: {
     badgeTitle: '传奇先驱',
     stars: 3,
-    foilPower: 0.54,
-    footerTag: 'HOLO FOIL',
+    foilPower: 0.42,
+    footerTag: 'SILVER FOIL',
     chassisBg:
       'linear-gradient(124deg, #4b3275 0%, #a98be0 26%, #f0e6ff 46%, #7452b0 68%, #bfa5f0 86%, #3f2863 100%)',
     shadowGlow:
@@ -129,10 +129,10 @@ const RARITY_CARD_LABEL: Record<
     edgePalette: { base: '#6b4ba3', highlight: '#cdb8f5', shadow: '#352254' },
   },
   R: {
-    badgeTitle: '文明灯塔',
+    badgeTitle: '文明典藏',
     stars: 2,
-    foilPower: 0.28,
-    footerTag: 'SATIN EDITION',
+    foilPower: 0.24,
+    footerTag: 'CURATED EDITION',
     chassisBg:
       'linear-gradient(124deg, #274f6e 0%, #7cb3d9 28%, #e4f3ff 48%, #3c7299 70%, #8ec2e6 88%, #21445e 100%)',
     shadowGlow:
@@ -141,16 +141,16 @@ const RARITY_CARD_LABEL: Record<
     edgePalette: { base: '#3d6f94', highlight: '#b8dcf5', shadow: '#1d394f' },
   },
   N: {
-    badgeTitle: '星火先贤',
+    badgeTitle: '星火档案',
     stars: 1,
-    foilPower: 0.08,
-    footerTag: 'ARCHIVE PRINT',
+    foilPower: 0.06,
+    footerTag: 'ARCHIVE CATALOG',
     chassisBg:
       'linear-gradient(124deg, #73695a 0%, #cfc5b4 30%, #f5f0e6 50%, #9c917f 74%, #d6cbb8 90%, #635a4c 100%)',
     shadowGlow:
       '0 16px 32px rgba(44, 36, 24, 0.18), 0 0 0 1px rgba(138, 126, 106, 0.38)',
-    thicknessPx: 2.5,
-    edgePalette: { base: '#8d8270', highlight: '#dfd6c6', shadow: '#4f483d' },
+    thicknessPx: 2.4,
+    edgePalette: { base: '#bfb39e', highlight: '#ebe4d4', shadow: '#857966' },
   },
 };
 
@@ -691,7 +691,9 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                 className="absolute inset-0 w-full h-full object-cover scale-[1.03]"
                 style={{
                   objectPosition: character.portraitPosition || '50% 20%',
-                  filter: 'contrast(1.11) saturate(1.1) brightness(1.0)',
+                  filter:
+                    craft?.frontTheme?.portraitFilter ??
+                    'contrast(1.11) saturate(1.1) brightness(1.0)',
                 }}
               />
 
@@ -699,7 +701,9 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
               <div
                 className="absolute inset-0 pointer-events-none"
                 style={{
-                  background: `
+                  background:
+                    craft?.frontTheme?.vignetteBackground ??
+                    `
                     radial-gradient(ellipse 86% 66% at 50% 34%, transparent 48%, rgba(11, 8, 5, 0.56) 100%),
                     linear-gradient(180deg, rgba(11, 8, 5, 0.42) 0%, transparent 19%, transparent 56%, rgba(11, 8, 5, 0.84) 82%, rgba(7, 5, 3, 0.96) 100%)
                   `,
@@ -767,30 +771,68 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex flex-col gap-1">
                     <div
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border shadow-[0_6px_18px_rgba(0,0,0,0.48)]"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border"
                       style={{
                         background:
                           craft?.frontTheme?.badgeBg ??
                           'linear-gradient(135deg, rgba(28, 19, 7, 0.9), rgba(66, 46, 14, 0.85))',
                         borderColor: craft?.frontTheme?.badgeBorder ?? 'rgba(248, 214, 122, 0.86)',
                         boxShadow:
+                          craft?.frontTheme?.badgeBoxShadow ??
                           '0 6px 18px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255, 246, 210, 0.42)',
                       }}
                     >
-                      <span className="font-display font-extrabold text-base leading-none tracking-wider text-gold-foil">
+                      <span
+                        className={`font-display font-extrabold text-base leading-none tracking-wider ${
+                          craft?.frontTheme?.badgeTextClass ?? 'text-gold-foil'
+                        }`}
+                        style={
+                          craft?.frontTheme?.badgeTextColor
+                            ? { color: craft.frontTheme.badgeTextColor }
+                            : undefined
+                        }
+                      >
                         {character.rarity}
                       </span>
-                      <span className="h-3 w-[1px] bg-[#f5d484]/45" />
-                      <span className="text-[10px] font-medium tracking-[0.14em] text-[#fff0c6]">
+                      <span
+                        className="h-3 w-[1px]"
+                        style={{
+                          backgroundColor:
+                            craft?.frontTheme?.badgeDividerColor ?? 'rgba(245, 212, 132, 0.45)',
+                        }}
+                      />
+                      <span
+                        className="text-[10px] font-medium tracking-[0.14em]"
+                        style={{ color: craft?.frontTheme?.badgeSubtitleColor ?? '#fff0c6' }}
+                      >
                         {rSpec.badgeTitle}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 pl-1">
-                      <div className="flex items-center gap-0.5 text-[11px] text-[#ffe18c] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
+                      <div
+                        className="flex items-center gap-0.5 text-[11px] text-[#ffe18c] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
+                        style={
+                          craft?.frontTheme?.starColor
+                            ? { color: craft.frontTheme.starColor }
+                            : undefined
+                        }
+                      >
                         {Array.from({ length: rSpec.stars }).map((_, i) => (
                           <span key={i}>★</span>
                         ))}
                       </div>
+                      {craft?.frontTheme?.domainChip && (
+                        <span
+                          className="px-1.5 py-0.2 rounded text-[8.5px] font-semibold tracking-wider border shadow-xs backdrop-blur-[3px]"
+                          style={{
+                            background: craft.frontTheme.domainChip.bg,
+                            color: craft.frontTheme.domainChip.color,
+                            borderColor: craft.frontTheme.domainChip.border,
+                          }}
+                        >
+                          {craft.frontTheme.domainChip.label}
+                        </span>
+                      )}
                       {craft?.frontTheme?.finishPill && (
                         <span
                           className="px-1.5 py-0.2 rounded text-[8.5px] font-mono-archival font-bold tracking-wider border shadow-xs"
@@ -806,11 +848,23 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                     </div>
                   </div>
 
-                  <div className="text-right px-2.5 py-1 rounded-md bg-black/58 backdrop-blur-[4px] border border-[#f5d584]/42 shadow-[inset_0_1px_0_rgba(255,244,204,0.18)]">
-                    <div className="font-mono-archival text-[10px] font-semibold tracking-[0.16em] text-[#f7e2aa]">
+                  <div
+                    className="text-right px-2.5 py-1 rounded-md backdrop-blur-[4px] border shadow-[inset_0_1px_0_rgba(255,244,204,0.18)]"
+                    style={{
+                      backgroundColor: craft?.frontTheme?.serialBoxBg ?? 'rgba(0, 0, 0, 0.58)',
+                      borderColor: craft?.frontTheme?.serialBoxBorder ?? 'rgba(245, 213, 132, 0.42)',
+                    }}
+                  >
+                    <div
+                      className="font-mono-archival text-[10px] font-semibold tracking-[0.16em]"
+                      style={{ color: craft?.frontTheme?.serialTitleColor ?? '#f7e2aa' }}
+                    >
                       NO. {String(character.number).padStart(3, '0')}
                     </div>
-                    <div className="font-mono-archival text-[9px] tracking-[0.1em] text-[#dfd5c2]">
+                    <div
+                      className="font-mono-archival text-[9px] tracking-[0.1em]"
+                      style={{ color: craft?.frontTheme?.serialEraColor ?? '#dfd5c2' }}
+                    >
                       {character.era}
                     </div>
                   </div>
@@ -818,14 +872,21 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
 
                 <div className="mt-auto">
                   <div
-                    className="rounded-xl px-3.5 py-3 bg-[#0f0c08]/80 backdrop-blur-[7px] border shadow-[0_14px_30px_rgba(0,0,0,0.68),inset_0_1px_0_rgba(255,244,204,0.22)]"
+                    className="rounded-xl px-3.5 py-3 backdrop-blur-[7px] border"
                     style={{
+                      backgroundColor: craft?.frontTheme?.nameplateBg ?? 'rgba(15, 12, 8, 0.8)',
                       borderColor: craft?.frontTheme?.nameplateBorder ?? 'rgba(240, 202, 114, 0.52)',
+                      boxShadow:
+                        craft?.frontTheme?.nameplateShadow ??
+                        '0 14px 30px rgba(0,0,0,0.68), inset 0 1px 0 rgba(255,244,204,0.22)',
                     }}
                   >
                     <div className="flex items-end justify-between gap-2">
                       <div>
-                        <div className="font-mono-archival text-[8.5px] tracking-[0.2em] text-[#e8c673] uppercase whitespace-nowrap">
+                        <div
+                          className="font-mono-archival text-[8.5px] tracking-[0.2em] uppercase whitespace-nowrap"
+                          style={{ color: craft?.frontTheme?.mottoColor ?? '#e8c673' }}
+                        >
                           {character.mottoBanner}
                         </div>
                         <h2
@@ -835,11 +896,23 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                               : character.name.length >= 7
                                 ? 'text-[19.5px] sm:text-[22px]'
                                 : 'text-[25px] sm:text-[28px]'
-                          } font-bold leading-tight tracking-[0.05em] text-gold-foil mt-0.5 whitespace-nowrap`}
+                          } font-bold leading-tight tracking-[0.05em] ${
+                            craft?.frontTheme?.nameTextClass ?? 'text-gold-foil'
+                          } mt-0.5 whitespace-nowrap`}
+                          style={
+                            craft?.frontTheme?.nameTextColor
+                              ? { color: craft.frontTheme.nameTextColor }
+                              : undefined
+                          }
                         >
                           {character.name}
                         </h2>
-                        <div className="font-editorial italic text-xs sm:text-[13px] text-[#efe0bc]/92 tracking-[0.06em]">
+                        <div
+                          className="font-editorial italic text-xs sm:text-[13px] tracking-[0.06em]"
+                          style={{
+                            color: craft?.frontTheme?.englishColor ?? 'rgba(239, 224, 188, 0.92)',
+                          }}
+                        >
                           {character.englishName}
                         </div>
                       </div>
@@ -850,19 +923,35 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                             character.rarity !== 'UR' && character.signature.length >= 12
                               ? 'text-[13px] sm:text-[15px]'
                               : 'text-base sm:text-lg'
-                          } text-[#ffebb2] leading-none drop-shadow`}
+                          } leading-none drop-shadow`}
+                          style={{ color: craft?.frontTheme?.signatureColor ?? '#ffebb2' }}
                         >
                           {character.signature}
                         </div>
-                        <div className="text-[8px] font-mono-archival tracking-wider text-[#d4bc84]/82 mt-1">
+                        <div
+                          className="text-[8px] font-mono-archival tracking-wider mt-1"
+                          style={{
+                            color: craft?.frontTheme?.footerTagColor ?? 'rgba(212, 188, 132, 0.82)',
+                          }}
+                        >
                           {craft?.frontTheme?.footerTag ?? rSpec.footerTag}
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-2 pt-2 border-t border-[#f0ca72]/25 flex items-center justify-between gap-2 text-[11px] text-[#ede3cf]">
+                    <div
+                      className="mt-2 pt-2 border-t flex items-center justify-between gap-2 text-[11px]"
+                      style={{
+                        borderColor:
+                          craft?.frontTheme?.epithetDividerColor ?? 'rgba(240, 202, 114, 0.25)',
+                        color: craft?.frontTheme?.epithetColor ?? '#ede3cf',
+                      }}
+                    >
                       <span className="truncate">{character.epithet}</span>
-                      <span className="shrink-0 font-mono-archival text-[10px] text-[#f3d182]">
+                      <span
+                        className="shrink-0 font-mono-archival text-[10px]"
+                        style={{ color: craft?.frontTheme?.scoreColor ?? '#f3d182' }}
+                      >
                         评分 {character.score}
                       </span>
                     </div>

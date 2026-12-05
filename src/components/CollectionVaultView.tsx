@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { SSR_FINISH_LABELS } from '../cards/ssr/ssrCraftFactory';
 import {
+  getStandardThumbnailStyle,
+  isStandardTierRarity,
+} from '../cards/standard/standardTierProfiles';
+import {
   CHARACTER_BONDS,
   CHARACTER_CATALOG,
   DOMAIN_LABELS,
@@ -253,6 +257,10 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
             );
           }
 
+          const stdThumb = isStandardTierRarity(char.rarity)
+            ? getStandardThumbnailStyle(char.rarity)
+            : null;
+
           return (
             <div
               key={char.id}
@@ -269,7 +277,9 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                       ? 'linear-gradient(130deg, #8a5c14, #f5d27a, #fff6cf, #c28824, #f7d982)'
                       : char.rarity === 'EX'
                         ? 'linear-gradient(130deg, #0e7d6e, #5df5d8, #ff4f8b, #9a6bff)'
-                        : `linear-gradient(135deg, ${rMeta.color}, ${rMeta.border}, ${rMeta.color})`,
+                        : stdThumb
+                          ? stdThumb.frameBackground
+                          : `linear-gradient(135deg, ${rMeta.color}, ${rMeta.border}, ${rMeta.color})`,
                 }}
               >
                 <div className="relative w-full h-full rounded-[8.5px] overflow-hidden bg-[#181410]">
@@ -277,9 +287,21 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                     src={char.portraitUrl}
                     alt={char.name}
                     className="absolute inset-0 w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    style={{ objectPosition: char.portraitPosition || '50% 18%' }}
+                    style={{
+                      objectPosition: char.portraitPosition || '50% 18%',
+                      filter: stdThumb?.isArchivalPaper
+                        ? 'contrast(1.03) saturate(0.92) sepia(0.05)'
+                        : undefined,
+                    }}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-black/35" />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: stdThumb?.isArchivalPaper
+                        ? 'linear-gradient(180deg, rgba(28,22,15,0.22) 0%, transparent 24%, transparent 56%, rgba(28,22,15,0.45) 100%)'
+                        : 'linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.15) 45%, rgba(0,0,0,0.9) 100%)',
+                    }}
+                  />
 
                   {/* Subtle shimmer overlay on high-tier cards */}
                   {(char.rarity === 'UR' || char.rarity === 'SSR' || char.rarity === 'EX') && (
@@ -292,8 +314,8 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                       <span
                         className="px-2 py-0.5 rounded text-[10px] font-extrabold tracking-wider shadow-sm"
                         style={{
-                          backgroundColor: rMeta.color,
-                          color: '#ffffff',
+                          background: stdThumb ? stdThumb.badgeBg : rMeta.color,
+                          color: stdThumb ? stdThumb.badgeText : '#ffffff',
                         }}
                       >
                         {char.rarity}
@@ -321,14 +343,34 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
                   </div>
 
                   {/* Bottom Nameplate */}
-                  <div className="absolute inset-x-0 bottom-0 p-2.5 z-10">
-                    <div className="text-[9.5px] font-mono-archival text-[#f0d594]/90">
+                  <div
+                    className={`absolute inset-x-0 bottom-0 z-10 ${
+                      stdThumb?.isArchivalPaper
+                        ? 'm-1.5 px-2 py-1.5 rounded-md bg-[#f7f1e5]/95 border border-[#8f7f67]/45'
+                        : 'p-2.5'
+                    }`}
+                  >
+                    <div
+                      className={`text-[9.5px] font-mono-archival ${
+                        stdThumb?.isArchivalPaper ? 'text-[#73644e]' : 'text-[#f0d594]/90'
+                      }`}
+                    >
                       NO.{String(char.number).padStart(3, '0')} · 评分 {char.score}
                     </div>
-                    <div className="text-sm font-bold text-[#fbf5e8] leading-tight mt-0.5 truncate">
+                    <div
+                      className={`text-sm font-bold leading-tight mt-0.5 truncate ${
+                        stdThumb?.isArchivalPaper ? 'text-[#221c15]' : 'text-[#fbf5e8]'
+                      }`}
+                    >
                       {char.name}
                     </div>
-                    <div className="text-[10px] text-[#d6cbb6] truncate">{char.epithet}</div>
+                    <div
+                      className={`text-[10px] truncate ${
+                        stdThumb?.isArchivalPaper ? 'text-[#5c5040]' : 'text-[#d6cbb6]'
+                      }`}
+                    >
+                      {char.epithet}
+                    </div>
                   </div>
                 </div>
               </div>

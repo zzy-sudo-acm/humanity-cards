@@ -1,9 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SSR_FINISH_LABELS } from '../cards/ssr/ssrCraftFactory';
+import {
+  getStandardThumbnailStyle,
+  isStandardTierRarity,
+} from '../cards/standard/standardTierProfiles';
 import { PACKS, PACK_MAP, PACK_TIER_META } from '../config/packs';
 import { RARITY_DISPLAY_META } from '../data/charactersCatalog';
 import { soundEngine } from '../engine/soundEngine';
 import type { DrawnCharacterResult } from '../hooks/useMuseumGameState';
+import { resolveLowTierFlipEffect } from '../reveal/lowTierFlipMeta';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
 import type { PackDefinition, PackId } from '../types/game';
 import { CharacterCard3D } from './CharacterCard3D';
@@ -62,6 +67,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   // Pull results & flip states
   const [results, setResults] = useState<DrawnCharacterResult[]>([]);
   const [revealedMask, setRevealedMask] = useState<boolean[]>([]);
+  const [freshFlipMask, setFreshFlipMask] = useState<boolean[]>([]);
   const [inspectResultItem, setInspectResultItem] = useState<DrawnCharacterResult | null>(null);
   const [inspectResultFlipped, setInspectResultFlipped] = useState(false);
   const openingRef = useRef(false);
@@ -144,6 +150,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     setRunId(nextRun);
     setResults(drawn);
     setRevealedMask(drawn.map(() => false));
+    setFreshFlipMask(drawn.map(() => false));
 
     const topItem = drawn[drawn.length - 1];
     const director = resolveRevealDirector(topItem.character);
@@ -199,12 +206,22 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     soundEngine.playCardFlip();
     if (char.rarity === 'SSR' || char.rarity === 'UR' || char.rarity === 'EX') {
       soundEngine.playRarityReveal(char.rarity, item.finish);
+    } else if (isStandardTierRarity(char.rarity)) {
+      soundEngine.playLowTierFlipCue(char.rarity);
     }
     setRevealedMask((prev) => prev.map((v, i) => (i === index ? true : v)));
+    setFreshFlipMask((prev) => prev.map((v, i) => (i === index ? true : v)));
   };
 
   const revealAllCards = () => {
     soundEngine.playCardFlip();
+    const unrevealedItems = results.filter((_, idx) => !revealedMask[idx]);
+    if (unrevealedItems.some((item) => item.character.rarity === 'SR')) {
+      soundEngine.playLowTierFlipCue('SR');
+    } else if (unrevealedItems.some((item) => item.character.rarity === 'R')) {
+      soundEngine.playLowTierFlipCue('R');
+    }
+    setFreshFlipMask(results.map((_, idx) => !revealedMask[idx]));
     setRevealedMask(results.map(() => true));
   };
 
@@ -658,13 +675,21 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                 );
               }
 
+              const stdThumb = isStandardTierRarity(c.rarity)
+                ? getStandardThumbnailStyle(c.rarity)
+                : null;
+              const flipFx = freshFlipMask[idx]
+                ? resolveLowTierFlipEffect(c.rarity, reducedMotion)
+                : null;
+
               return (
                 <button
                   key={`${c.id}-${idx}`}
                   type="button"
                   data-testid={`result-card-${idx}`}
+                  data-rarity={c.rarity}
                   onClick={() => revealSingleCard(idx)}
-                  className="group relative rounded-[16px] bg-[#fbf9f4] border border-[#ddd2bc] hover:border-[#b8892e] p-2 text-left transition-all hover:-translate-y-1 hover:shadow-lg cursor-pointer flex flex-col"
+                  className={`group relative rounded-[16px] bg-[#fbf9f4] border border-[#ddd2bc] hover:border-[#b8892e] p-2 text-left transition-all hover:-translate-y-1 hover:shadow-lg cursor-pointer flex flex-col ${flipFx?.cardAnimClass ?? ''}`}
                 >
                   <div
                     className="relative aspect-[3/4.1] rounded-[11px] p-[3px] overflow-hidden w-full"
@@ -672,7 +697,9 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                       background:
                         c.rarity === 'UR'
                           ? 'linear-gradient(130deg, #8a5c14, #f5d27a, #fff6cf, #c28824)'
-                          : `linear-gradient(135deg, ${rMeta.color}, ${rMeta.border}, ${rMeta.color})`,
+                          : stdThumb
+                            ? stdThumb.frameBackground
+                            : `linear-gradient(135deg, ${rMeta.color}, ${rMeta.border}, ${rMeta.color})`,
                     }}
                   >
                     <div className="relative w-full h-full rounded-[8.5px] overflow-hidden bg-[#181410]">
@@ -680,18 +707,39 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                         src={c.portraitUrl}
                         alt={c.name}
                         className="absolute inset-0 w-full h-full object-cover"
-                        style={{ objectPosition: c.portraitPosition || '50% 18%' }}
+                        style={{
+                          objectPosition: c.portraitPosition || '50% 18%',
+                          filter: stdThumb?.isArchivalPaper
+                            ? 'contrast(1.03) saturate(0.92) sepia(0.05)'
+                            : undefined,
+                        }}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-black/35" />
+                      <div
+                        className="absolute inset-0"
+                        style={{
+                          background: stdThumb?.isArchivalPaper
+                            ? 'linear-gradient(180deg, rgba(28,22,15,0.22) 0%, transparent 24%, transparent 56%, rgba(28,22,15,0.45) 100%)'
+                            : 'linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.15) 45%, rgba(0,0,0,0.9) 100%)',
+                        }}
+                      />
+                      {flipFx?.overlayKind === 'sr-sheen' && (
+                        <div className="std-flip-sheen-sr" aria-hidden="true" />
+                      )}
+                      {flipFx?.overlayKind === 'r-flash' && (
+                        <div className="std-flip-flash-r" aria-hidden="true" />
+                      )}
                       <div className="relative z-10 p-2 flex items-center justify-between gap-1">
                         <div className="flex items-center gap-1">
                           <span
-                            className="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white"
-                            style={{ backgroundColor: rMeta.color }}
+                            className="px-1.5 py-0.5 rounded text-[10px] font-extrabold"
+                            style={{
+                              background: stdThumb ? stdThumb.badgeBg : rMeta.color,
+                              color: stdThumb ? stdThumb.badgeText : '#ffffff',
+                            }}
                           >
                             {c.rarity}
                           </span>
-                          {(item.finish === 'holo' || item.finish === 'gilded') && c.rarity !== 'UR' && (
+                          {(item.finish === 'holo' || item.finish === 'gilded') && c.rarity === 'SSR' && (
                             <span
                               className="px-1.5 py-0.5 rounded text-[9px] font-extrabold border"
                               style={{
@@ -714,9 +762,27 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="absolute inset-x-0 bottom-0 p-2.5 z-10">
-                        <div className="text-sm font-bold text-[#fbf5e8] truncate">{c.name}</div>
-                        <div className="text-[10px] text-[#e0d4be] truncate">+{item.xpGained} XP</div>
+                      <div
+                        className={`absolute inset-x-0 bottom-0 z-10 ${
+                          stdThumb?.isArchivalPaper
+                            ? 'm-1.5 px-2 py-1.5 rounded-md bg-[#f7f1e5]/95 border border-[#8f7f67]/45'
+                            : 'p-2.5'
+                        }`}
+                      >
+                        <div
+                          className={`text-sm font-bold truncate ${
+                            stdThumb?.isArchivalPaper ? 'text-[#221c15]' : 'text-[#fbf5e8]'
+                          }`}
+                        >
+                          {c.name}
+                        </div>
+                        <div
+                          className={`text-[10px] truncate ${
+                            stdThumb?.isArchivalPaper ? 'text-[#6e604c]' : 'text-[#e0d4be]'
+                          }`}
+                        >
+                          +{item.xpGained} XP
+                        </div>
                       </div>
                     </div>
                   </div>

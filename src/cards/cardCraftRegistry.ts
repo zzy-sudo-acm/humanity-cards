@@ -20,6 +20,8 @@ import { QINSHIHUANG_UR_CRAFT } from './crafts/QinShiHuangURCraft';
 import { SHAKESPEARE_UR_CRAFT } from './crafts/ShakespeareURCraft';
 import { TURING_UR_CRAFT } from './crafts/TuringURCraft';
 import { buildSsrCharacterCraft } from './ssr/ssrCraftFactory';
+import { buildStandardCharacterCraft } from './standard/standardCraftFactory';
+import { isStandardTierRarity } from './standard/standardTierProfiles';
 
 export interface CardOpticalProfile {
   /** Weight of micro-diffraction prismatic sheen outside the protected portrait mask */
@@ -71,8 +73,58 @@ export interface CardCraftFrontTheme {
   badgeBg?: string;
   /** Optional bespoke top-left rarity badge border */
   badgeBorder?: string;
+  /** Optional bespoke top-left rarity badge shadow */
+  badgeBoxShadow?: string;
+  /** Optional rarity badge typography class (defaults to 'text-gold-foil') */
+  badgeTextClass?: string;
+  /** Optional solid ink/metallic color for rarity label */
+  badgeTextColor?: string;
+  /** Optional rarity subtitle color (defaults to warm gold ivory) */
+  badgeSubtitleColor?: string;
+  /** Optional rarity badge vertical divider color */
+  badgeDividerColor?: string;
+  /** Optional rarity star color */
+  starColor?: string;
+  /** Optional compact domain badge pill rendered beside stars (used by SR / R / N templates) */
+  domainChip?: {
+    label: string;
+    bg: string;
+    color: string;
+    border: string;
+  };
+  /** Optional top-right serial/era tag styling */
+  serialBoxBg?: string;
+  serialBoxBorder?: string;
+  serialTitleColor?: string;
+  serialEraColor?: string;
+  /** Optional bespoke bottom nameplate background */
+  nameplateBg?: string;
   /** Optional bespoke bottom nameplate border */
   nameplateBorder?: string;
+  /** Optional bespoke bottom nameplate shadow */
+  nameplateShadow?: string;
+  /** Optional character name class override (defaults to 'text-gold-foil') */
+  nameTextClass?: string;
+  /** Optional solid character name color */
+  nameTextColor?: string;
+  /** Optional motto banner text color */
+  mottoColor?: string;
+  /** Optional english subtitle color */
+  englishColor?: string;
+  /** Optional signature color */
+  signatureColor?: string;
+  /** Optional footer edition label color */
+  footerTagColor?: string;
+  /** Optional epithet color */
+  epithetColor?: string;
+  /** Optional epithet divider line color */
+  epithetDividerColor?: string;
+  /** Optional score label color */
+  scoreColor?: string;
+  /** Optional portrait CSS filter override (e.g. archival lithograph warmth for N cards) */
+  portraitFilter?: string;
+  /** Optional front vignette gradient override */
+  vignetteBackground?: string;
   /** Optional bespoke diffraction/foil CSS variable overrides */
   holoStyle?: React.CSSProperties;
   /** Optional footer edition label override (e.g. GALLERY EDITION / PRISMATIC HOLO / 24K GILDED) */
@@ -148,6 +200,10 @@ export function resolveCharacterCardCraft(
   // 2. Reusable 4-domain configurable SSR Hall-of-Fame crafts with 3-tier finish optics
   if (character.rarity === 'SSR') {
     return buildSsrCharacterCraft(character, finish);
+  }
+  // 3. Reusable low-tier template crafts for SR (silver-amethyst) / R (satin enamel) / N (archival paper)
+  if (isStandardTierRarity(character.rarity)) {
+    return buildStandardCharacterCraft(character, finish);
   }
   return null;
 }

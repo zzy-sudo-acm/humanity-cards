@@ -6,10 +6,21 @@ import {
   SSR_DOMAIN_META,
   type SsrDomainTemplate,
 } from '../../cards/ssr/ssrVisualProfiles';
+import {
+  isStandardTierRarity,
+  resolveStandardDomain,
+  STANDARD_DOMAIN_VISUALS,
+  type StandardTierRarity,
+} from '../../cards/standard/standardTierProfiles';
 import { PACKS } from '../../config/packs';
-import { SSR_CHARACTER_ROSTER, UR_CHARACTER_ROSTER } from '../../data/charactersCatalog';
+import {
+  SSR_CHARACTER_ROSTER,
+  STANDARD_CHARACTER_ROSTER,
+  UR_CHARACTER_ROSTER,
+} from '../../data/charactersCatalog';
 import type { CharacterCardDefinition } from '../../data/charactersSchema';
 import { soundEngine } from '../../engine/soundEngine';
+import { resolveLowTierFlipEffect } from '../../reveal/lowTierFlipMeta';
 import { resolveRevealDirector } from '../../reveal/revealRegistry';
 import type { CardFinish } from '../../types/game';
 import { CharacterCard3D } from '../CharacterCard3D';
@@ -22,9 +33,10 @@ export interface UrDebugStudioModalProps {
   onClose: () => void;
 }
 
-type StudioTab = 'UR' | 'SSR';
+type StudioTab = 'UR' | 'SSR' | 'STD';
 type TiltPresetId = 'free' | 'flat' | 'left' | 'right';
 type SsrFinishOption = 'standard' | 'holo' | 'gilded';
+type StdRarityFilter = 'all' | StandardTierRarity;
 
 const TILT_PRESETS: Record<TiltPresetId, { label: string; tilt: { rx: number; ry: number } | null }> = {
   free: { label: '自由交互', tilt: null },
@@ -49,14 +61,22 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
   onClose,
 }) => {
   const [studioTab, setStudioTab] = useState<StudioTab>(() => {
+    if (initialCharacterId && STANDARD_CHARACTER_ROSTER.some((c) => c.id === initialCharacterId)) {
+      return 'STD';
+    }
     if (initialCharacterId && SSR_CHARACTER_ROSTER.some((c) => c.id === initialCharacterId)) {
       return 'SSR';
     }
-    return 'SSR';
+    return 'STD';
   });
   const [ssrDomainFilter, setSsrDomainFilter] = useState<'all' | SsrDomainTemplate>('all');
+  const [stdRarityFilter, setStdRarityFilter] = useState<StdRarityFilter>('all');
   const [selectedId, setSelectedId] = useState<string>(
-    initialCharacterId || SSR_CHARACTER_ROSTER[0]?.id || UR_CHARACTER_ROSTER[0]?.id || 'CHAR-001'
+    initialCharacterId ||
+      STANDARD_CHARACTER_ROSTER[0]?.id ||
+      SSR_CHARACTER_ROSTER[0]?.id ||
+      UR_CHARACTER_ROSTER[0]?.id ||
+      'CHAR-056'
   );
   const [ssrFinish, setSsrFinish] = useState<SsrFinishOption>('holo');
   const [flipped, setFlipped] = useState(false);
@@ -65,12 +85,17 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
   const [playingCinematic, setPlayingCinematic] = useState(false);
   const [cinematicRunId, setCinematicRunId] = useState(1);
   const [triumphReached, setTriumphReached] = useState(false);
+  const [flipPulseKey, setFlipPulseKey] = useState(0);
 
   const activeRoster = useMemo(() => {
     if (studioTab === 'UR') return UR_CHARACTER_ROSTER;
+    if (studioTab === 'STD') {
+      if (stdRarityFilter === 'all') return STANDARD_CHARACTER_ROSTER;
+      return STANDARD_CHARACTER_ROSTER.filter((c) => c.rarity === stdRarityFilter);
+    }
     if (ssrDomainFilter === 'all') return SSR_CHARACTER_ROSTER;
     return SSR_CHARACTER_ROSTER.filter((c) => c.domain === ssrDomainFilter);
-  }, [ssrDomainFilter, studioTab]);
+  }, [ssrDomainFilter, stdRarityFilter, studioTab]);
 
   const selectedIndex = useMemo(() => {
     const idx = activeRoster.findIndex((c) => c.id === selectedId);
@@ -92,6 +117,10 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
     () => (selectedChar && selectedChar.rarity === 'SSR' ? getSsrVisualProfile(selectedChar) : null),
     [selectedChar]
   );
+  const lowTierFlipFx = useMemo(
+    () => (selectedChar ? resolveLowTierFlipEffect(selectedChar.rarity, reducedMotion) : null),
+    [reducedMotion, selectedChar]
+  );
 
   if (!open || !selectedChar) return null;
 
@@ -101,7 +130,13 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
     setStudioTab(nextTab);
     setPlayingCinematic(false);
     setFlipped(false);
-    const list = nextTab === 'UR' ? UR_CHARACTER_ROSTER : SSR_CHARACTER_ROSTER;
+    setFlipPulseKey(0);
+    const list =
+      nextTab === 'UR'
+        ? UR_CHARACTER_ROSTER
+        : nextTab === 'SSR'
+          ? SSR_CHARACTER_ROSTER
+          : STANDARD_CHARACTER_ROSTER;
     if (list[0]) setSelectedId(list[0].id);
   };
 
@@ -114,6 +149,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
     setSelectedId(nextChar.id);
     setFlipped(false);
     setTriumphReached(false);
+    setFlipPulseKey(0);
     if (playingCinematic) {
       setCinematicRunId((r) => r + 1);
     }
@@ -259,6 +295,18 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
             <div className="flex items-center gap-1 bg-white/10 p-0.5 rounded-full border border-white/15">
               <button
                 type="button"
+                data-testid="debug-tab-STD"
+                onClick={() => switchTab('STD')}
+                className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  studioTab === 'STD'
+                    ? 'bg-[#e8be5c] text-[#1f1404]'
+                    : 'text-[#e8dec6] hover:bg-white/10'
+                }`}
+              >
+                SR/R/N 样板 ({STANDARD_CHARACTER_ROSTER.length})
+              </button>
+              <button
+                type="button"
                 data-testid="debug-tab-SSR"
                 onClick={() => switchTab('SSR')}
                 className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
@@ -320,9 +368,44 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
           <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#e3d9c5] bg-[#f5f0e4] flex flex-col min-h-0">
             <div className="p-3 pb-2 border-b border-[#e3d9c5] shrink-0 space-y-2">
               <div className="px-1 flex items-center justify-between text-[11px] font-mono-archival text-[#7a6b54]">
-                <span>{studioTab === 'SSR' ? 'SSR HALL OF FAME ROSTER' : 'FLAGSHIP UR ROSTER'}</span>
+                <span>
+                  {studioTab === 'STD'
+                    ? 'STANDARD POOL BENCHMARKS (SR / R / N)'
+                    : studioTab === 'SSR'
+                      ? 'SSR HALL OF FAME ROSTER'
+                      : 'FLAGSHIP UR ROSTER'}
+                </span>
                 <span>{activeRoster.length} FIGURES</span>
               </div>
+
+              {studioTab === 'STD' && (
+                <div className="flex flex-wrap gap-1">
+                  {(['all', 'SR', 'R', 'N'] as const).map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      data-testid={`std-debug-rarity-${r}`}
+                      onClick={() => {
+                        setStdRarityFilter(r);
+                        const nextList =
+                          r === 'all'
+                            ? STANDARD_CHARACTER_ROSTER
+                            : STANDARD_CHARACTER_ROSTER.filter((c) => c.rarity === r);
+                        if (nextList[0] && !nextList.some((c) => c.id === selectedId)) {
+                          setSelectedId(nextList[0].id);
+                        }
+                      }}
+                      className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border cursor-pointer transition-colors ${
+                        stdRarityFilter === r
+                          ? 'bg-[#1f1912] text-[#ffefc2] border-[#1f1912]'
+                          : 'bg-[#fbf9f4] text-[#665b4a] border-[#dfd6c4] hover:border-[#b8892e]'
+                      }`}
+                    >
+                      {r === 'all' ? '全部' : r}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {studioTab === 'SSR' && (
                 <div className="flex flex-wrap gap-1">
@@ -369,6 +452,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                       soundEngine.playClick();
                       setSelectedId(char.id);
                       setFlipped(false);
+                      setFlipPulseKey(0);
                     }}
                     className={`w-full text-left p-2 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
                       active
@@ -411,7 +495,12 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                               : 'bg-[#f5e3e1] text-[#a33327]'
                           }`}
                         >
-                          {profile ? SSR_DOMAIN_META[profile.domain].label.slice(0, 2) : 'Craft'} ✓
+                          {profile
+                            ? SSR_DOMAIN_META[profile.domain].label.slice(0, 2)
+                            : isStandardTierRarity(char.rarity)
+                              ? `${char.rarity}·${STANDARD_DOMAIN_VISUALS[resolveStandardDomain(char)].shortLabel}`
+                              : 'Craft'}{' '}
+                          ✓
                         </span>
                         <span
                           className={`px-1.5 py-0.2 rounded ${
@@ -419,10 +508,16 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                               ? active
                                 ? 'bg-[#4f3b14] text-[#ffe8a6]'
                                 : 'bg-[#fff3d1] text-[#8a5b0c]'
-                              : 'bg-[#f5e3e1] text-[#a33327]'
+                              : active
+                                ? 'bg-[#3c3452] text-[#e0d6f7]'
+                                : 'bg-[#f0ebf7] text-[#5e488a]'
                           }`}
                         >
-                          {dir?.archetype === 'ssr-domain' ? 'SSR演出 ✓' : 'Film ✓'}
+                          {dir?.archetype === 'ssr-domain'
+                            ? 'SSR演出 ✓'
+                            : dir
+                              ? 'Film ✓'
+                              : '轻翻牌'}
                         </span>
                       </div>
                     </div>
@@ -474,14 +569,31 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                 >
                   下一位 ›
                 </button>
-                <button
-                  type="button"
-                  data-testid="ur-debug-play-cinematic"
-                  onClick={launchCinematic}
-                  className="px-4 py-1.5 rounded-full bg-gradient-to-r from-[#f8e6b4] to-[#e8c66e] hover:from-[#faeec7] hover:to-[#f0d282] border border-[#c2912e] text-[#332104] text-xs font-extrabold shadow-xs cursor-pointer"
-                >
-                  {studioTab === 'SSR' ? '▶ 播放 SSR 出场动画' : '▶ 播放专属出场动画'}
-                </button>
+                {director ? (
+                  <button
+                    type="button"
+                    data-testid="ur-debug-play-cinematic"
+                    onClick={launchCinematic}
+                    className="px-4 py-1.5 rounded-full bg-gradient-to-r from-[#f8e6b4] to-[#e8c66e] hover:from-[#faeec7] hover:to-[#f0d282] border border-[#c2912e] text-[#332104] text-xs font-extrabold shadow-xs cursor-pointer"
+                  >
+                    {studioTab === 'SSR' ? '▶ 播放 SSR 出场动画' : '▶ 播放专属出场动画'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="std-debug-test-flip"
+                    onClick={() => {
+                      soundEngine.playCardFlip();
+                      if (isStandardTierRarity(selectedChar.rarity)) {
+                        soundEngine.playLowTierFlipCue(selectedChar.rarity);
+                      }
+                      setFlipPulseKey((k) => k + 1);
+                    }}
+                    className="px-4 py-1.5 rounded-full bg-[#f3edfc] hover:bg-[#e8ddf8] border border-[#b99ee6] text-[#4c2e82] text-xs font-bold shadow-xs cursor-pointer"
+                  >
+                    ✦ 试看 {selectedChar.rarity} 轻量翻牌效
+                  </button>
+                )}
               </div>
             </div>
 
@@ -516,17 +628,39 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
 
             {/* Interactive 3D Card Showcase */}
             <div className="flex-1 flex flex-col items-center justify-center py-3 px-4">
-              <CharacterCard3D
-                key={`${selectedChar.id}-${activeFinish}-${cardSize}`}
-                character={selectedChar}
-                finish={activeFinish}
-                flipped={flipped}
-                onFlipChange={setFlipped}
-                size={cardSize}
-                reducedMotion={reducedMotion}
-                entryGlint={!reducedMotion && tiltPreset === 'free'}
-                forcedTilt={TILT_PRESETS[tiltPreset].tilt}
-              />
+              <div
+                key={`card-stage-${selectedChar.id}-${flipPulseKey}`}
+                className={
+                  flipPulseKey > 0 && !director && lowTierFlipFx?.cardAnimClass
+                    ? `relative rounded-[20px] ${lowTierFlipFx.cardAnimClass}`
+                    : 'relative'
+                }
+              >
+                <CharacterCard3D
+                  key={`${selectedChar.id}-${activeFinish}-${cardSize}`}
+                  character={selectedChar}
+                  finish={activeFinish}
+                  flipped={flipped}
+                  onFlipChange={setFlipped}
+                  size={cardSize}
+                  reducedMotion={reducedMotion}
+                  entryGlint={!reducedMotion && tiltPreset === 'free'}
+                  forcedTilt={TILT_PRESETS[tiltPreset].tilt}
+                />
+                {flipPulseKey > 0 && lowTierFlipFx && lowTierFlipFx.overlayKind !== 'none' && (
+                  <div
+                    className="absolute inset-0 rounded-[18px] overflow-hidden pointer-events-none z-50"
+                    aria-hidden="true"
+                  >
+                    {lowTierFlipFx.overlayKind === 'sr-sheen' && (
+                      <div className="std-flip-sheen-sr" />
+                    )}
+                    {lowTierFlipFx.overlayKind === 'r-flash' && (
+                      <div className="std-flip-flash-r" />
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Interactive Card Inspection Controls */}
               <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
@@ -582,9 +716,9 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[9.5px] font-mono-archival text-[#8c7b62]">演出导演</div>
+                  <div className="text-[9.5px] font-mono-archival text-[#8c7b62]">演出/翻牌</div>
                   <div className="font-mono-archival font-semibold text-[#1f1912] truncate">
-                    {director?.archetype ?? 'none'}
+                    {director?.archetype ?? lowTierFlipFx?.summary ?? 'none'}
                   </div>
                 </div>
                 <div>
