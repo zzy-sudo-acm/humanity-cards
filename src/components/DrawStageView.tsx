@@ -275,10 +275,10 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
             </p>
           </div>
 
-          <div className="relative flex flex-col items-center justify-center my-auto py-4">
+          <div className="relative flex w-full flex-col items-center justify-center my-auto pt-7 pb-4 sm:w-auto sm:py-4 max-sm:[@media(max-height:680px)]:pt-3">
             <div
               data-testid="draw-tear-banner"
-              className={`mb-8 h-7 flex items-center justify-center transition-all duration-200 ${
+              className={`absolute top-0 z-40 h-7 flex items-center justify-center transition-all duration-200 sm:static sm:mb-8 max-sm:[@media(max-height:680px)]:static ${
                 tearStatus.progress > 0.01
                   ? 'opacity-100 translate-y-0'
                   : 'opacity-0 translate-y-1 pointer-events-none'
@@ -353,27 +353,33 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
               </button>
             </div>
 
-            <div className="mt-7 text-center">
+            <div className="mt-5 w-full max-w-68 text-center sm:mt-7 sm:w-auto sm:max-w-none max-sm:[@media(max-height:680px)]:order-first max-sm:[@media(max-height:680px)]:mt-0">
               <div className="text-[12px] text-[#857967] tracking-[0.06em]">
                 {affordInfo.ok ? (
-                  <>
-                    {affordInfo.count < selectedPack.cardsPerPack
-                      ? `本包仅剩 ${affordInfo.count} 张可抽 · 实付 ${affordInfo.cost} 币 · `
-                      : '滑动顶部封口撕开 · '}
+                  <div className="flex flex-col-reverse gap-2 sm:block">
+                    <span>
+                      {affordInfo.count < selectedPack.cardsPerPack
+                        ? `本包仅剩 ${affordInfo.count} 张可抽 · 实付 ${affordInfo.cost} 币`
+                        : '滑动顶部封口撕开'}
+                      <span className="hidden sm:inline"> · </span>
+                    </span>
                     <button
                       type="button"
                       data-testid="btn-open-selected-pack"
                       onClick={triggerAutoRip}
-                      className="underline decoration-[#c7b699] hover:text-[#1f1912] font-semibold cursor-pointer"
+                      className="min-h-11 w-full rounded-full bg-[#292117] px-4 font-semibold text-sm text-[#fff5df] cursor-pointer active:bg-[#453621] sm:min-h-0 sm:w-auto sm:rounded-none sm:bg-transparent sm:px-0 sm:text-inherit sm:underline sm:decoration-[#c7b699] sm:hover:text-[#1f1912] sm:active:bg-transparent"
                     >
                       点击直接拆包
+                      {!affordInfo.usesInventory && affordInfo.cost > 0 && (
+                        <span className="hidden max-sm:[@media(max-height:680px)]:inline"> · {affordInfo.cost} 币</span>
+                      )}
                     </button>
-                  </>
+                  </div>
                 ) : affordInfo.reason === 'funds' && stipendAvailable ? (
                   <button
                     type="button"
                     onClick={onClaimStipend}
-                    className="px-4 py-1.5 rounded-full bg-[#9c6916] hover:bg-[#b57b1b] text-[#fffaf0] text-xs font-bold shadow-xs cursor-pointer"
+                    className="min-h-11 px-4 py-1.5 rounded-full bg-[#9c6916] hover:bg-[#b57b1b] text-[#fffaf0] text-xs font-bold shadow-xs cursor-pointer sm:min-h-0"
                   >
                     馆藏币不足 · 点击免费领取 +600 币津贴
                   </button>

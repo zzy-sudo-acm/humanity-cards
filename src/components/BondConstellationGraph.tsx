@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PACK_MAP } from '../config/packs';
 import {
   CHARACTER_BONDS,
@@ -99,6 +99,10 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   onInspectCharacter,
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
+  const mapViewportRef = useRef<HTMLDivElement>(null);
+  const inspectorRef = useRef<HTMLDivElement>(null);
+  const zoomTargetRef = useRef({ x: 600, y: 390 });
+  const [zoomed, setZoomed] = useState(false);
   const [positions, setPositions] = useState<NodePosMap>(DEFAULT_POSITIONS);
   const [selectedBondId, setSelectedBondId] = useState<string | null>(null);
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
@@ -113,6 +117,24 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     startX: number;
     startY: number;
   } | null>(null);
+  const didDragNode = useRef(false);
+
+  useLayoutEffect(() => {
+    const viewport = mapViewportRef.current;
+    const svg = svgRef.current;
+    if (!viewport || !svg) return;
+    if (!zoomed) {
+      viewport.scrollTo(0, 0);
+      return;
+    }
+    const target = new DOMPoint(zoomTargetRef.current.x, zoomTargetRef.current.y);
+    const matrix = svg.getScreenCTM();
+    if (!matrix) return;
+    const point = target.matrixTransform(matrix);
+    const bounds = viewport.getBoundingClientRect();
+    viewport.scrollLeft += point.x - bounds.left - viewport.clientWidth / 2;
+    viewport.scrollTop += point.y - bounds.top - viewport.clientHeight / 2;
+  }, [zoomed]);
 
   useEffect(() => {
     if (focusedCharacterId && CHARACTER_MAP[focusedCharacterId]) {
@@ -169,6 +191,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
   const handleNodePointerDown = (e: React.PointerEvent<SVGGElement>, charId: string) => {
     e.stopPropagation();
+    didDragNode.current = false;
+    if (e.pointerType === 'touch') return;
     const pt = clientToSvgCoords(e.clientX, e.clientY);
     const cur = positions[charId] ?? { x: 600, y: 390 };
     dragRef.current = {
@@ -199,12 +223,16 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
   const handleSvgPointerUp = () => {
     if (!dragRef.current) return;
-    const { id, moved } = dragRef.current;
+    didDragNode.current = dragRef.current.moved;
     dragRef.current = null;
-    if (!moved) {
-      setSelectedCharId(id);
-      setSelectedBondId(null);
+  };
+
+  const toggleZoom = () => {
+    if (!zoomed) {
+      const focusedId = selectedCharId ?? selectedBond?.characterIds[0];
+      zoomTargetRef.current = (focusedId && positions[focusedId]) || { x: 600, y: 390 };
     }
+    setZoomed(!zoomed);
   };
 
   return (
@@ -220,7 +248,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
               CIVILIZATION CONSTELLATION · INTERACTIVE BOND GRAPH
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-[#1e1913] mt-0.5">
-              人物羁绊星图 · 可拖拽节点与连线图谱
+              人物羁绊星图<span className="hidden md:inline"> · 可拖拽节点与连线图谱</span>
             </h2>
           </div>
 
@@ -234,7 +262,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
             <button
               type="button"
               onClick={() => setPositions(DEFAULT_POSITIONS)}
-              className="ml-2 px-3 py-1 rounded-full bg-[#fbf9f4] hover:bg-[#ece4d3] border border-[#d6cab2] text-[#4a4033] font-semibold cursor-pointer"
+              className="ml-2 hidden px-3 py-1 rounded-full bg-[#fbf9f4] hover:bg-[#ece4d3] border border-[#d6cab2] text-[#4a4033] font-semibold cursor-pointer md:inline-flex"
             >
               重置星图布局
             </button>
@@ -328,19 +356,48 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
       {/* Main Split: Interactive SVG Graph (8 cols) + Live Dossier Inspector (4 cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[#e2d8c5] bg-[#f4efe4] px-3 py-2 text-xs text-[#615543] md:hidden">
+          <button
+            type="button"
+            aria-pressed={zoomed}
+            aria-controls="bond-map-viewport"
+            onClick={toggleZoom}
+            className="min-h-11 shrink-0 rounded-full border border-[#bfa982] bg-[#fbf9f4] px-3 font-semibold text-[#4a4033]"
+          >
+            {zoomed ? '查看全图' : '放大点选'}
+          </button>
+          {selectedChar || selectedBond ? (
+            <button
+              type="button"
+              onClick={() => inspectorRef.current?.scrollIntoView({ block: 'start' })}
+              className="min-h-11 px-2 font-semibold text-[#624619] underline decoration-[#c7b699]"
+            >
+              查看{(selectedBond ?? selectedChar)?.name}
+            </button>
+          ) : (
+            <span>{zoomed ? '滑动星图，轻点人物' : `已激活 ${unlockedBondIds.size} / ${CHARACTER_BONDS.length} 组羁绊`}</span>
+          )}
+        </div>
         {/* Left: Interactive SVG Constellation Canvas */}
-        <div className="lg:col-span-8 relative bg-[#faf6ed] border-b lg:border-b-0 lg:border-r border-[#e2d8c5] select-none overflow-hidden">
+        <div
+          id="bond-map-viewport"
+          ref={mapViewportRef}
+          className={`lg:col-span-8 relative bg-[#faf6ed] border-b lg:border-b-0 lg:border-r border-[#e2d8c5] select-none md:overflow-hidden ${
+            zoomed ? 'max-h-[min(62svh,28rem)] overflow-auto md:max-h-none' : 'overflow-hidden'
+          }`}
+        >
           <svg
             ref={svgRef}
             viewBox="0 0 1200 780"
             onPointerMove={handleSvgPointerMove}
             onPointerUp={handleSvgPointerUp}
+            onPointerCancel={handleSvgPointerUp}
             onPointerLeave={handleSvgPointerUp}
             onClick={() => {
               setSelectedBondId(null);
               setSelectedCharId(null);
             }}
-            className="w-full h-auto min-h-[420px] sm:min-h-[540px] block touch-none"
+            className={`block h-auto w-full md:min-h-[540px] ${zoomed ? 'min-w-[1440px] md:min-w-0' : ''}`}
           >
             <defs>
               <clipPath id="museum-node-portrait">
@@ -527,11 +584,17 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                   data-testid={`graph-node-${char.id}`}
                   transform={`translate(${pos.x.toFixed(1)}, ${pos.y.toFixed(1)})${showLabel ? '' : ' scale(0.72)'}`}
                   onPointerDown={(e) => handleNodePointerDown(e, char.id)}
-                  onClick={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (didDragNode.current) return;
+                    setSelectedCharId(char.id);
+                    setSelectedBondId(null);
+                  }}
                   className="cursor-grab active:cursor-grabbing"
                   style={{ opacity: isHighlighted ? 1 : 0.28, transition: 'opacity 220ms ease' }}
                 >
                   <title>{char.name}</title>
+                  {zoomed && <circle r="26" fill="transparent" pointerEvents="all" className="md:hidden" />}
                   {/* Selection / UR halo ring */}
                   {(isSelected || (isOwned && (char.rarity === 'UR' || char.rarity === 'EX'))) && (
                     <circle
@@ -628,7 +691,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
             })}
           </svg>
 
-          <div className="px-4 py-2 bg-[#f5f0e4]/90 border-t border-[#e5dcc9] text-[11px] text-[#756a58] flex items-center justify-between">
+          <div className="hidden px-4 py-2 bg-[#f5f0e4]/90 border-t border-[#e5dcc9] text-[11px] text-[#756a58] items-center justify-between md:flex">
             <span>提示：可拖拽任意人物圆形节点自由调整星图连线，点击连线或人物查看羁绊典故</span>
             <span className="font-mono-archival font-semibold text-[#8c661e]">
               已激活 {unlockedBondIds.size} / {CHARACTER_BONDS.length} 组羁绊
@@ -637,7 +700,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         </div>
 
         {/* Right: Live Bond / Character Dossier Inspector */}
-        <div className="lg:col-span-4 p-5 bg-[#fbf9f4] flex flex-col justify-between">
+        <div ref={inspectorRef} className="lg:col-span-4 scroll-mt-20 p-5 bg-[#fbf9f4] flex flex-col justify-between">
           {selectedBond ? (
             <div>
               <div className="flex items-center justify-between gap-2">
@@ -674,7 +737,14 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                     return (
                       <div
                         key={cid}
-                        onClick={() => (owned ? onInspectCharacter(c) : setSelectedCharId(cid))}
+                        onClick={() => {
+                          if (owned) {
+                            onInspectCharacter(c);
+                          } else {
+                            setSelectedCharId(cid);
+                            setSelectedBondId(null);
+                          }
+                        }}
                         className={`flex items-center justify-between gap-2.5 p-2 rounded-xl border transition-all cursor-pointer ${
                           owned
                             ? 'bg-[#fffdf8] border-[#dfd4be] hover:border-[#b8892e]'

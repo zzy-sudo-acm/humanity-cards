@@ -51,8 +51,21 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
   const [inspectChar, setInspectChar] = useState<CharacterCardDefinition | null>(null);
   const [inspectFinish, setInspectFinish] = useState<CardFinish>('standard');
   const [search, setSearch] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const query = useDeferredValue(search).normalize('NFKD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
   const [inspectFlipped, setInspectFlipped] = useState(false);
+  const advancedFilters = [
+    rarityFilter === 'all' ? null : rarityFilter,
+    domainFilter === 'all' ? null : DOMAIN_LABELS[domainFilter],
+  ].filter(Boolean);
+  const hasFilters = Boolean(query || statusFilter !== 'all' || advancedFilters.length);
+
+  const clearFilters = () => {
+    setSearch('');
+    setRarityFilter('all');
+    setDomainFilter('all');
+    setStatusFilter('all');
+  };
 
   const uniqueOwnedCount = useMemo(
     () => CHARACTER_CATALOG.filter((c) => (ownedCounts[c.id] ?? 0) > 0).length,
@@ -155,60 +168,16 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
             onChange={(event) => setSearch(event.target.value)}
             aria-label="搜索馆藏人物"
             placeholder="搜索人物姓名或档案编号"
-            className="w-full sm:w-56 px-3 py-1.5 rounded-full border border-[#dcd1bc] bg-[#fbf9f4] text-xs text-[#4a4033]"
+            className="min-h-11 w-full px-3 py-1.5 rounded-full border border-[#dcd1bc] bg-[#fbf9f4] text-base text-[#4a4033] sm:min-h-0 sm:w-56 sm:text-xs"
           />
-          {/* Rarity Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {RARITY_FILTERS.map((r) => {
-              const active = rarityFilter === r;
-              const meta = r === 'all' ? null : RARITY_DISPLAY_META[r];
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setRarityFilter(r)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
-                    active
-                      ? 'bg-[#211c15] text-[#faf5ea] border-[#211c15]'
-                      : 'bg-[#fbf9f4] text-[#5c5244] border-[#dcd1bc] hover:border-[#b58b35]'
-                  }`}
-                  style={
-                    active && meta
-                      ? { backgroundColor: meta.color, borderColor: meta.color, color: '#fff' }
-                      : undefined
-                  }
-                >
-                  {r === 'all' ? '全部稀有度' : r}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Domain & Ownership Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {DOMAIN_FILTERS.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setDomainFilter(d)}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                  domainFilter === d
-                    ? 'bg-[#ebe3d2] text-[#1f1912] border-[#bfa982] font-bold'
-                    : 'bg-transparent text-[#6f6454] border-[#e2d8c5] hover:border-[#c4b59a]'
-                }`}
-              >
-                {d === 'all' ? '全部领域' : DOMAIN_LABELS[d]}
-              </button>
-            ))}
-
-            <span className="text-[#d6cab2] mx-0.5">|</span>
-
+          <div role="group" aria-label="收藏状态" className="flex flex-wrap items-center gap-1.5 sm:order-2">
             {(['all', 'owned', 'missing'] as const).map((st) => (
               <button
                 key={st}
                 type="button"
+                aria-pressed={statusFilter === st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                className={`min-h-11 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer sm:min-h-0 ${
                   statusFilter === st
                     ? 'bg-[#211c15] text-[#faf5ea] border-[#211c15]'
                     : 'bg-transparent text-[#6f6454] border-[#e2d8c5] hover:border-[#c4b59a]'
@@ -218,6 +187,74 @@ export const CollectionVaultView: React.FC<CollectionVaultViewProps> = ({
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            aria-expanded={showAdvancedFilters}
+            aria-controls="collection-advanced-filters"
+            onClick={() => setShowAdvancedFilters(!showAdvancedFilters)}
+            className="ml-auto min-h-11 shrink-0 rounded-full border border-[#bfa982] bg-[#f1ebdd] px-3 text-xs font-semibold text-[#4a4033] sm:hidden"
+          >
+            筛选{advancedFilters.length > 0 ? ` (${advancedFilters.length})` : ''}
+          </button>
+          <div
+            id="collection-advanced-filters"
+            className={`w-full flex-col gap-2 sm:contents ${showAdvancedFilters ? 'flex' : 'hidden'}`}
+          >
+            <div role="group" aria-label="稀有度" className="flex flex-wrap items-center gap-1.5 sm:order-1">
+              {RARITY_FILTERS.map((r) => {
+                const active = rarityFilter === r;
+                const meta = r === 'all' ? null : RARITY_DISPLAY_META[r];
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setRarityFilter(r)}
+                    className={`min-h-11 min-w-11 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer sm:min-h-0 sm:min-w-0 ${
+                      active
+                        ? 'bg-[#211c15] text-[#faf5ea] border-[#211c15]'
+                        : 'bg-[#fbf9f4] text-[#5c5244] border-[#dcd1bc] hover:border-[#b58b35]'
+                    }`}
+                    style={
+                      active && meta
+                        ? { backgroundColor: meta.color, borderColor: meta.color, color: '#fff' }
+                        : undefined
+                    }
+                  >
+                    {r === 'all' ? '全部稀有度' : r}
+                  </button>
+                );
+              })}
+            </div>
+            <div role="group" aria-label="领域" className="flex flex-wrap items-center gap-1.5 sm:order-1">
+              {DOMAIN_FILTERS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={domainFilter === d}
+                  onClick={() => setDomainFilter(d)}
+                  className={`min-h-11 px-2.5 py-1 rounded-full text-xs font-medium border transition-colors cursor-pointer sm:min-h-0 ${
+                    domainFilter === d
+                      ? 'bg-[#ebe3d2] text-[#1f1912] border-[#bfa982] font-bold'
+                      : 'bg-transparent text-[#6f6454] border-[#e2d8c5] hover:border-[#c4b59a]'
+                  }`}
+                >
+                  {d === 'all' ? '全部领域' : DOMAIN_LABELS[d]}
+                </button>
+              ))}
+            </div>
+          </div>
+          {hasFilters && (
+            <div className="flex w-full items-center justify-between gap-2 text-xs text-[#786c5a] sm:hidden">
+              <span aria-live="polite">
+                {filteredCharacters.length} 位人物
+                {advancedFilters.length > 0 && ` · ${advancedFilters.join(' · ')}`}
+              </span>
+              <button type="button" onClick={clearFilters} className="min-h-11 shrink-0 px-2 font-semibold text-[#624619] underline decoration-[#c7b699]">
+                清除条件
+              </button>
+            </div>
+          )}
         </div>
       </section>
 
