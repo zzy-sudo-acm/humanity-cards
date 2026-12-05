@@ -27,9 +27,9 @@ interface HonorsAndBondsViewProps {
   onClaimBond: (bondId: string) => void;
   onClaimAchievement: (achId: string) => void;
   onInspectCharacter: (char: CharacterCardDefinition) => void;
-  onExportSave: () => string;
-  onImportSave: (raw: string) => boolean;
-  onResetSave: () => void;
+  onExportSave: () => Promise<string>;
+  onImportSave: (raw: string) => Promise<boolean>;
+  onResetSave: () => Promise<void>;
 }
 
 export const HonorsAndBondsView: React.FC<HonorsAndBondsViewProps> = ({
@@ -53,8 +53,8 @@ export const HonorsAndBondsView: React.FC<HonorsAndBondsViewProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
-  const handleDownloadSave = () => {
-    const json = onExportSave();
+  const handleDownloadSave = async () => {
+    const json = await onExportSave();
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -69,8 +69,8 @@ export const HonorsAndBondsView: React.FC<HonorsAndBondsViewProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      const ok = onImportSave(String(reader.result || ''));
+    reader.onload = async () => {
+      const ok = await onImportSave(String(reader.result || ''));
       setSaveNotice(ok ? '存档导入成功！' : '存档格式无效，请检查 JSON 文件');
     };
     reader.readAsText(file);
@@ -350,9 +350,9 @@ export const HonorsAndBondsView: React.FC<HonorsAndBondsViewProps> = ({
             />
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if (window.confirm('确认重置当前本地藏馆进度吗？（重置前建议先导出 JSON 备份）')) {
-                  onResetSave();
+                  await onResetSave();
                   setSaveNotice('已重置为初始馆藏状态');
                 }
               }}

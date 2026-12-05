@@ -95,6 +95,7 @@ interface TactilePack3DProps {
   size?: 'sm' | 'md';
   displayOnly?: boolean;
   locked?: boolean;
+  canTear?: boolean;
   reducedMotion?: boolean;
   leakRarity?: Rarity;
   leakEvent?: SpecialEventType | null;
@@ -187,6 +188,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
   size = 'md',
   displayOnly = false,
   locked = false,
+  canTear = true,
   reducedMotion = false,
   leakRarity = 'UR',
   leakEvent = null,
@@ -319,7 +321,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
   useEffect(() => {
     if (!demoRipCommand || demoRipCommand.id === lastDemoIdRef.current) return;
     lastDemoIdRef.current = demoRipCommand.id;
-    if (displayOnly) return;
+    if (displayOnly || !canTear) return;
     tearMetaRef.current.completed = false;
     tearMetaRef.current.active = false;
     setTornOff(false);
@@ -329,10 +331,10 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
     } else {
       animateTearTo(0, 0.96, demoRipCommand.direction, 680, true);
     }
-  }, [demoRipCommand, displayOnly, reducedMotion, finishTear, animateTearTo]);
+  }, [demoRipCommand, displayOnly, canTear, reducedMotion, finishTear, animateTearTo]);
 
   const handleStripPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (displayOnly || tearMetaRef.current.completed) return;
+    if (displayOnly || !canTear || tearMetaRef.current.completed) return;
     e.stopPropagation();
     cancelRunningAnim();
 
@@ -906,7 +908,7 @@ export const TactilePack3D: React.FC<TactilePack3DProps> = ({
             onPointerUp={handleStripPointerUp}
             onPointerCancel={handleStripPointerUp}
             className={`relative z-40 w-full ${stripHeightClass} ${
-              displayOnly ? 'cursor-pointer' : tornOff ? 'pointer-events-none' : 'cursor-ew-resize'
+              displayOnly ? 'cursor-pointer' : tornOff || !canTear ? 'pointer-events-none' : 'cursor-ew-resize'
             }`}
             style={{
               touchAction: displayOnly ? 'auto' : 'none',

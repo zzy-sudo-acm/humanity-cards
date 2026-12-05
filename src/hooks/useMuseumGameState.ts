@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PACKS, PACK_MAP } from '../config/packs';
 import {
   CHARACTER_BONDS,
@@ -14,6 +14,7 @@ import type { CharacterCardDefinition, CharacterRarity } from '../data/character
 import type { CardFinish, PackDefinition, PackId } from '../types/game';
 
 const STORAGE_KEY = 'humanity_museum_v2_save';
+const SAVE_STORE = 'saves';
 
 const RARITY_ORDER: CharacterRarity[] = ['N', 'R', 'SR', 'SSR', 'UR', 'EX'];
 const FINISH_ORDER: CardFinish[] = ['standard', 'holo', 'gilded', 'anomaly'];
@@ -46,6 +47,44 @@ export interface MuseumSaveData {
   claimedLevelRewards: number[];
   claimedBondIds: string[];
   claimedAchievementIds: string[];
+}
+
+type SaveUpdate<T> = (current: MuseumSaveData) => { next?: MuseumSaveData; value: T };
+let saveDatabase: Promise<IDBDatabase | null> | undefined;
+
+function openSaveDatabase(): Promise<IDBDatabase | null> {
+  return saveDatabase ??= new Promise<IDBDatabase | null>((resolve) => {
+    if (typeof indexedDB === 'undefined') {
+      resolve(null);
+      return;
+    }
+    const request = indexedDB.open('humanity_museum', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore(SAVE_STORE);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => resolve(null);
+  }).catch(() => null);
+}
+
+function transactSave<T>(
+  database: IDBDatabase,
+  fallback: () => MuseumSaveData,
+  update: SaveUpdate<T>,
+  mode: IDBTransactionMode
+): Promise<{ current: MuseumSaveData; next: MuseumSaveData; value: T }> {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(SAVE_STORE, mode);
+    const store = transaction.objectStore(SAVE_STORE);
+    const request = store.get(STORAGE_KEY);
+    let result: { current: MuseumSaveData; next: MuseumSaveData; value: T };
+    request.onsuccess = () => {
+      const current = (request.result as MuseumSaveData | undefined) ?? fallback();
+      const { next = current, value } = update(current);
+      if (next !== current) store.put(next, STORAGE_KEY);
+      result = { current, next, value };
+    };
+    transaction.oncomplete = () => resolve(result);
+    transaction.onabort = () => reject(transaction.error);
+  });
 }
 
 function pickRotatingShelf(): PackId[] {
@@ -104,19 +143,75 @@ function createInitialSave(): MuseumSaveData {
   };
 }
 
-function loadSave(): MuseumSaveData {
-  if (typeof window === 'undefined') return createInitialSave();
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function parseSave(raw: string, recoverInvalidFields = false): MuseumSaveData | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed) || parsed.version !== 2) return null;
+  if (!recoverInvalidFields && !isRecord(parsed.ownedCounts)) return null;
+
+  const fields = parsed;
+  const defaults = createInitialSave();
+  let invalid = false;
+  const read = <K extends keyof MuseumSaveData>(
+    key: K,
+    validate: (value: unknown) => boolean
+  ): MuseumSaveData[K] => {
+    const value = fields[key];
+    if (value === undefined) return defaults[key];
+    if (validate(value)) return value as MuseumSaveData[K];
+    invalid = true;
+    return defaults[key];
+  };
+  const counts = (value: unknown) => isRecord(value) && Object.values(value).every(isCount);
+  const strings = (value: unknown) => Array.isArray(value) && value.every(isString);
+  const packIds = (value: unknown) =>
+    Array.isArray(value) && value.every((id) => isString(id) && Object.hasOwn(PACK_MAP, id));
+  const finishes = (value: unknown) =>
+    isRecord(value) && Object.values(value).every((list) =>
+      Array.isArray(list) && list.every((finish) => FINISH_ORDER.includes(finish))
+    );
+
+  const save: MuseumSaveData = {
+    version: 2,
+    coins: read('coins', isCount),
+    xp: read('xp', isCount),
+    packsOpened: read('packsOpened', isCount),
+    ownedCounts: read('ownedCounts', counts),
+    ownedFinishes: read('ownedFinishes', finishes),
+    packInventory: read('packInventory', (value) =>
+      isRecord(value) && Object.entries(value).every(([id, count]) => Object.hasOwn(PACK_MAP, id) && isCount(count))
+    ),
+    openedPackIds: read('openedPackIds', strings),
+    rotatingShelfIds: read('rotatingShelfIds', packIds),
+    claimedLevelRewards: read('claimedLevelRewards', (value) => Array.isArray(value) && value.every(isCount)),
+    claimedBondIds: read('claimedBondIds', strings),
+    claimedAchievementIds: read('claimedAchievementIds', strings),
+  };
+  return invalid && !recoverInvalidFields ? null : save;
+}
+
+function readStoredSave(): MuseumSaveData | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialSave();
-    const parsed = JSON.parse(raw) as Partial<MuseumSaveData>;
-    if (parsed.version !== 2 || !parsed.ownedCounts) return createInitialSave();
-    return {
-      ...createInitialSave(),
-      ...parsed,
-    };
+    return raw ? parseSave(raw, true) : null;
   } catch {
-    return createInitialSave();
+    return null;
   }
 }
 
@@ -187,7 +282,8 @@ function matchesEraEpoch(era: string, epoch: 'ancient' | 'early-modern' | 'moder
  */
 export function pickWeightedCharacter(
   pack: PackDefinition,
-  minRarity?: CharacterRarity
+  minRarity?: CharacterRarity,
+  exactRarity?: CharacterRarity
 ): CharacterCardDefinition {
   const minRank = minRarity ? rarityRank(minRarity) : 0;
   const seriesWeights = pack.poolRule.seriesWeights ?? {};
@@ -223,7 +319,7 @@ export function pickWeightedCharacter(
   }
 
   // Stage 1: Roll rarity tier strictly preserving base/override rarity distribution
-  const eligibleTiers = RARITY_ORDER.filter((r) => rarityRank(r) >= minRank);
+  const eligibleTiers = exactRarity ? [exactRarity] : RARITY_ORDER.filter((r) => rarityRank(r) >= minRank);
   const tierEntries = eligibleTiers.map((rarity) => {
     const baseRarityW = rarityOverride
       ? Math.max(0, (rarityOverride[rarity] ?? 0) * 100)
@@ -289,59 +385,131 @@ export function pickWeightedCharacter(
   return chosenList[chosenList.length - 1];
 }
 
+function getUnlockedBondIds(ownedCounts: MuseumSaveData['ownedCounts']): Set<string> {
+  return new Set(CHARACTER_BONDS
+    .filter((bond) => bond.characterIds.every((id) => (ownedCounts[id] ?? 0) > 0))
+    .map((bond) => bond.id));
+}
+
+function getAchievementMetrics(save: MuseumSaveData, level: number, unlockedBondsCount: number): AchievementMetrics {
+  const ownedIds = Object.keys(save.ownedCounts).filter((id) => (save.ownedCounts[id] ?? 0) > 0);
+  let totalOwnedCards = 0;
+  let urOwnedCount = 0;
+  let ssrOwnedCount = 0;
+  let exOwnedCount = 0;
+
+  for (const id of ownedIds) {
+    totalOwnedCards += save.ownedCounts[id];
+    const rarity = CHARACTER_MAP[id]?.rarity;
+    if (rarity === 'UR') urOwnedCount += 1;
+    if (rarity === 'SSR') ssrOwnedCount += 1;
+    if (rarity === 'EX') exOwnedCount += 1;
+  }
+
+  return {
+    packsOpened: save.packsOpened,
+    uniqueOwned: ownedIds.length,
+    totalOwnedCards,
+    urOwnedCount,
+    ssrOwnedCount,
+    exOwnedCount,
+    hasNewton: (save.ownedCounts['CHAR-001'] ?? 0) > 0,
+    unlockedBondsCount,
+    level,
+    uniquePackTypesOpened: save.openedPackIds.length,
+  };
+}
+
+function getPackAccess(save: MuseumSaveData, pack: PackDefinition | undefined) {
+  if (!pack) return { ok: false, usesInventory: false, cost: 0 };
+  if ((save.packInventory[pack.id] ?? 0) > 0) {
+    return { ok: true, usesInventory: true, cost: 0 };
+  }
+  const onShelf = pack.shelfCategory === 'permanent' || (
+    (pack.shelfCategory === 'rotating' || pack.shelfCategory === 'mystery') &&
+    save.rotatingShelfIds.includes(pack.id)
+  );
+  const cost = onShelf ? pack.cost : 0;
+  return { ok: cost > 0 && save.coins >= cost, usesInventory: false, cost };
+}
+
 export function useMuseumGameState() {
-  const [save, setSave] = useState<MuseumSaveData>(() => loadSave());
+  const [save, setSave] = useState(() => readStoredSave() ?? createInitialSave());
+  const saveRef = useRef(save);
+  const storageWriteFailed = useRef(false);
+
+  const syncSave = useCallback((next: MuseumSaveData) => {
+    saveRef.current = next;
+    setSave(next);
+  }, []);
+
+  const getLocalSave = useCallback(
+    () => (storageWriteFailed.current ? null : readStoredSave()) ?? saveRef.current,
+    []
+  );
+
+  const getLatestSave = useCallback(async () => {
+    const database = await openSaveDatabase();
+    if (!database) return getLocalSave();
+    const { next } = await transactSave(database, getLocalSave, () => ({ value: undefined }), 'readonly');
+    return next;
+  }, [getLocalSave]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [save]);
+    let active = true;
+    const syncFromStorage = async () => {
+      const latest = await getLatestSave();
+      if (active) syncSave(latest);
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEY || event.key === null) void syncFromStorage();
+    };
+    window.addEventListener('storage', handleStorage);
+    void syncFromStorage();
+    return () => {
+      active = false;
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [getLatestSave, syncSave]);
+
+  const withSave = useCallback(async <T,>(update: SaveUpdate<T>): Promise<T> => {
+    const run = async () => {
+      const database = await openSaveDatabase();
+      const result = database
+        ? await transactSave(database, getLocalSave, update, 'readwrite')
+        : (() => {
+            const current = getLocalSave();
+            const { next = current, value } = update(current);
+            return { current, next, value };
+          })();
+      if (result.next !== result.current) {
+        try {
+          // Keep the existing cache for startup and notify other tabs after the transaction commits.
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(result.next));
+          storageWriteFailed.current = false;
+        } catch {
+          storageWriteFailed.current = true;
+        }
+      }
+      syncSave(result.next);
+      return result.value;
+    };
+
+    return navigator.locks ? navigator.locks.request(STORAGE_KEY, run) : run();
+  }, [getLocalSave, syncSave]);
+
+  const updateSave = useCallback(
+    (update: (current: MuseumSaveData) => MuseumSaveData) =>
+      withSave((current) => ({ next: update(current), value: undefined })),
+    [withSave]
+  );
 
   const levelInfo = useMemo(() => computeCuratorLevel(save.xp), [save.xp]);
-
-  const unlockedBondIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const bond of CHARACTER_BONDS) {
-      if (bond.characterIds.every((cid) => (save.ownedCounts[cid] ?? 0) > 0)) {
-        set.add(bond.id);
-      }
-    }
-    return set;
-  }, [save.ownedCounts]);
-
-  const metrics: AchievementMetrics = useMemo(() => {
-    const ownedIds = Object.keys(save.ownedCounts).filter((id) => (save.ownedCounts[id] ?? 0) > 0);
-    let totalOwnedCards = 0;
-    let urOwnedCount = 0;
-    let ssrOwnedCount = 0;
-    let exOwnedCount = 0;
-
-    for (const id of ownedIds) {
-      const count = save.ownedCounts[id] ?? 0;
-      totalOwnedCards += count;
-      const char = CHARACTER_MAP[id];
-      if (!char) continue;
-      if (char.rarity === 'UR') urOwnedCount += 1;
-      if (char.rarity === 'SSR') ssrOwnedCount += 1;
-      if (char.rarity === 'EX') exOwnedCount += 1;
-    }
-
-    return {
-      packsOpened: save.packsOpened,
-      uniqueOwned: ownedIds.length,
-      totalOwnedCards,
-      urOwnedCount,
-      ssrOwnedCount,
-      exOwnedCount,
-      hasNewton: (save.ownedCounts['CHAR-001'] ?? 0) > 0,
-      unlockedBondsCount: unlockedBondIds.size,
-      level: levelInfo.current.level,
-      uniquePackTypesOpened: save.openedPackIds.length,
-    };
-  }, [levelInfo.current.level, save.openedPackIds.length, save.ownedCounts, save.packsOpened, unlockedBondIds.size]);
+  const unlockedBondIds = useMemo(() => getUnlockedBondIds(save.ownedCounts), [save.ownedCounts]);
+  const metrics = useMemo(
+    () => getAchievementMetrics(save, levelInfo.current.level, unlockedBondIds.size),
+    [save, levelInfo.current.level, unlockedBondIds.size]
+  );
 
   const unclaimedLevelCount = useMemo(
     () =>
@@ -370,84 +538,45 @@ export function useMuseumGameState() {
   const totalHonorsBadgeCount = unclaimedLevelCount + unclaimedBondCount + unclaimedAchievementCount;
 
   const canOpenPack = useCallback(
-    (packId: PackId): { ok: boolean; usesInventory: boolean; cost: number } => {
-      const pack = PACK_MAP[packId];
-      if (!pack) return { ok: false, usesInventory: false, cost: 0 };
-      const invQty = save.packInventory[packId] ?? 0;
-      if (invQty > 0) return { ok: true, usesInventory: true, cost: 0 };
-      if (pack.cost === 0) return { ok: false, usesInventory: false, cost: 0 };
-      return { ok: save.coins >= pack.cost, usesInventory: false, cost: pack.cost };
-    },
-    [save.coins, save.packInventory]
+    (packId: PackId) => getPackAccess(save, PACK_MAP[packId]),
+    [save]
   );
 
   /** Commit & roll a pack opening atomically, returning all drawn characters sorted so climax card lands last! */
   const openPack = useCallback(
-    (
-      packId: PackId,
-      options?: { forceNewtonShowcase?: boolean; forceCharacterId?: string }
-    ): DrawnCharacterResult[] | null => {
+    (packId: PackId): Promise<DrawnCharacterResult[] | null> => withSave((prev) => {
       const pack = PACK_MAP[packId];
-      if (!pack) return null;
-
-      const forceChar =
-        options?.forceCharacterId && CHARACTER_MAP[options.forceCharacterId]
-          ? CHARACTER_MAP[options.forceCharacterId]
-          : options?.forceNewtonShowcase
-            ? CHARACTER_MAP['CHAR-001']
-            : null;
-      const isShowcase = Boolean(forceChar);
-      const invQty = save.packInventory[packId] ?? 0;
-      const usesInventory = !isShowcase && invQty > 0;
-      const cost = isShowcase || usesInventory ? 0 : pack.cost;
-
-      if (!isShowcase && !usesInventory && (pack.cost === 0 || save.coins < pack.cost)) {
-        return null;
-      }
+      const { ok, usesInventory, cost } = getPackAccess(prev, pack);
+      if (!pack || !ok) return { value: null };
 
       const drawn: { character: CharacterCardDefinition; finish: CardFinish }[] = [];
       const count = pack.cardsPerPack;
 
       // Apply guaranteed rarity & finish slots
-      const guarantees: { minRarity?: CharacterRarity; minFinish?: CardFinish }[] = [];
+      const guarantees: NonNullable<PackDefinition['poolRule']['guaranteedSlots']> = [];
       for (const slot of pack.poolRule.guaranteedSlots ?? []) {
         for (let k = 0; k < slot.count; k++) {
-          guarantees.push({ minRarity: slot.minRarity, minFinish: slot.minFinish });
+          guarantees.push(slot);
         }
       }
 
       for (let i = 0; i < count; i++) {
         const g = guarantees[i];
-        const character = pickWeightedCharacter(pack, g?.minRarity);
+        const character = pickWeightedCharacter(pack, g?.minRarity, g?.exactRarity);
         const finish = rollCardFinish(pack, character.rarity, g?.minFinish);
         drawn.push({ character, finish });
       }
 
-      // If showcase mode requested, guarantee target character in the climax slot!
-      if (forceChar) {
-        drawn[drawn.length - 1] = {
-          character: forceChar,
-          finish: rollCardFinish(pack, forceChar.rarity),
-        };
-      }
-
       // Sort so highest-rarity (then highest-finish) centerpiece lands at the final climax slot
       drawn.sort((a, b) => {
-        if (forceChar) {
-          if (a.character.id === forceChar.id && b.character.id !== forceChar.id) return 1;
-          if (b.character.id === forceChar.id && a.character.id !== forceChar.id) return -1;
-        }
         const rDiff = rarityRank(a.character.rarity) - rarityRank(b.character.rarity);
         if (rDiff !== 0) return rDiff;
         return finishRank(a.finish) - finishRank(b.finish);
       });
 
       // Compute new/dup rewards atomically against current ownedCounts & record finishes
-      const tempCounts = { ...save.ownedCounts };
-      const tempFinishes: Record<string, CardFinish[]> = {};
-      for (const [cid, list] of Object.entries(save.ownedFinishes ?? {})) {
-        tempFinishes[cid] = [...list];
-      }
+      const tempCounts = { ...prev.ownedCounts };
+      const tempFinishes = { ...prev.ownedFinishes };
       let totalXp = 35; // base opening XP
       let totalRefund = 0;
 
@@ -457,10 +586,9 @@ export function useMuseumGameState() {
         tempCounts[char.id] = prev + 1;
 
         const existingFinishes = tempFinishes[char.id] ?? (prev > 0 ? ['standard'] : []);
-        if (!existingFinishes.includes(finish)) {
-          existingFinishes.push(finish);
-        }
-        tempFinishes[char.id] = existingFinishes;
+        tempFinishes[char.id] = existingFinishes.includes(finish)
+          ? existingFinishes
+          : [...existingFinishes, finish];
 
         const rMeta = RARITY_DISPLAY_META[char.rarity];
         const xpGained = isNew ? rMeta.newXp : rMeta.dupXp;
@@ -470,18 +598,18 @@ export function useMuseumGameState() {
         return { character: char, finish, isNew, xpGained, coinsRefunded };
       });
 
-      setSave((prev) => {
-        const nextInv = { ...prev.packInventory };
-        if (usesInventory) {
-          const cur = nextInv[packId] ?? 0;
-          if (cur <= 1) delete nextInv[packId];
-          else nextInv[packId] = cur - 1;
-        }
-        const nextOpenedIds = prev.openedPackIds.includes(packId)
-          ? prev.openedPackIds
-          : [...prev.openedPackIds, packId];
+      const nextInv = { ...prev.packInventory };
+      if (usesInventory) {
+        const cur = nextInv[packId] ?? 0;
+        if (cur <= 1) delete nextInv[packId];
+        else nextInv[packId] = cur - 1;
+      }
+      const nextOpenedIds = prev.openedPackIds.includes(packId)
+        ? prev.openedPackIds
+        : [...prev.openedPackIds, packId];
 
-        return {
+      return {
+        next: {
           ...prev,
           coins: prev.coins - cost + totalRefund,
           xp: prev.xp + totalXp,
@@ -490,33 +618,32 @@ export function useMuseumGameState() {
           ownedFinishes: tempFinishes,
           packInventory: nextInv,
           openedPackIds: nextOpenedIds,
-        };
-      });
-
-      return results;
-    },
-    [save.coins, save.ownedCounts, save.ownedFinishes, save.packInventory]
+        },
+        value: results,
+      };
+    }),
+    [withSave]
   );
 
   const refreshRotatingShelf = useCallback(() => {
-    setSave((prev) => ({
+    return updateSave((prev) => ({
       ...prev,
       rotatingShelfIds: pickRotatingShelf(),
     }));
-  }, []);
+  }, [updateSave]);
 
   const claimFreeStipend = useCallback(() => {
-    setSave((prev) => ({
+    return updateSave((prev) => ({
       ...prev,
       coins: prev.coins + 600,
     }));
-  }, []);
+  }, [updateSave]);
 
   const claimLevelReward = useCallback((levelNum: number) => {
     const def = CURATOR_LEVELS.find((l) => l.level === levelNum);
     if (!def) return;
-    setSave((prev) => {
-      if (prev.claimedLevelRewards.includes(levelNum)) return prev;
+    return updateSave((prev) => {
+      if (prev.xp < def.xpRequired || prev.claimedLevelRewards.includes(levelNum)) return prev;
       const nextInv = { ...prev.packInventory };
       if (def.rewardPackId) {
         nextInv[def.rewardPackId] = (nextInv[def.rewardPackId] ?? 0) + 1;
@@ -528,14 +655,15 @@ export function useMuseumGameState() {
         claimedLevelRewards: [...prev.claimedLevelRewards, levelNum],
       };
     });
-  }, []);
+  }, [updateSave]);
 
   const claimBondReward = useCallback(
     (bondId: string) => {
       const bond = CHARACTER_BONDS.find((b) => b.id === bondId);
-      if (!bond || !unlockedBondIds.has(bondId)) return;
-      setSave((prev) => {
+      if (!bond) return;
+      return updateSave((prev) => {
         if (prev.claimedBondIds.includes(bondId)) return prev;
+        if (!bond.characterIds.every((id) => (prev.ownedCounts[id] ?? 0) > 0)) return prev;
         const nextInv = { ...prev.packInventory };
         if (bond.rewardPackId) {
           nextInv[bond.rewardPackId] = (nextInv[bond.rewardPackId] ?? 0) + 1;
@@ -549,15 +677,18 @@ export function useMuseumGameState() {
         };
       });
     },
-    [unlockedBondIds]
+    [updateSave]
   );
 
   const claimAchievementReward = useCallback(
     (achId: string) => {
       const ach = MUSEUM_ACHIEVEMENTS.find((a) => a.id === achId);
-      if (!ach || ach.getValue(metrics) < ach.target) return;
-      setSave((prev) => {
+      if (!ach) return;
+      return updateSave((prev) => {
         if (prev.claimedAchievementIds.includes(achId)) return prev;
+        const level = computeCuratorLevel(prev.xp).current.level;
+        const metrics = getAchievementMetrics(prev, level, getUnlockedBondIds(prev.ownedCounts).size);
+        if (ach.getValue(metrics) < ach.target) return prev;
         const nextInv = { ...prev.packInventory };
         if (ach.rewardPackId) {
           nextInv[ach.rewardPackId] = (nextInv[ach.rewardPackId] ?? 0) + 1;
@@ -571,25 +702,19 @@ export function useMuseumGameState() {
         };
       });
     },
-    [metrics]
+    [updateSave]
   );
 
-  const exportSaveJson = useCallback(() => JSON.stringify(save, null, 2), [save]);
+  const exportSaveJson = useCallback(async () => JSON.stringify(await getLatestSave(), null, 2), [getLatestSave]);
 
-  const importSaveJson = useCallback((raw: string): boolean => {
-    try {
-      const parsed = JSON.parse(raw) as Partial<MuseumSaveData>;
-      if (parsed.version !== 2 || !parsed.ownedCounts) return false;
-      setSave({ ...createInitialSave(), ...parsed });
-      return true;
-    } catch {
-      return false;
-    }
-  }, []);
+  const importSaveJson = useCallback(async (raw: string): Promise<boolean> => {
+    const parsed = parseSave(raw);
+    if (!parsed) return false;
+    await updateSave(() => parsed);
+    return true;
+  }, [updateSave]);
 
-  const resetAllSave = useCallback(() => {
-    setSave(createInitialSave());
-  }, []);
+  const resetAllSave = useCallback(() => updateSave(createInitialSave), [updateSave]);
 
   return {
     save,

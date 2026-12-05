@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CHARACTER_CATALOG } from '../data/charactersCatalog';
+import { CHARACTER_CATALOG, CHARACTER_MAP } from '../data/charactersCatalog';
 import type { CharacterCardDefinition } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
 import { useMuseumGameState } from '../hooks/useMuseumGameState';
@@ -71,7 +71,7 @@ export const HumanityApp: React.FC = () => {
             : 'bg-[#f6f2e9]/92 backdrop-blur-md border-b border-[#dfd6c4]'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="max-w-7xl mx-auto px-3 max-[359px]:px-2 sm:px-6 h-16 flex items-center justify-between gap-2 max-[359px]:gap-1 sm:gap-3">
           {/* Quiet Brand Mark */}
           <div
             onClick={() => setActiveTab('draw')}
@@ -91,7 +91,7 @@ export const HumanityApp: React.FC = () => {
               type="button"
               data-testid="nav-draw"
               onClick={() => setActiveTab('draw')}
-              className={`px-2.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+              className={`px-2.5 max-[359px]:px-1.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === 'draw'
                   ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
                   : 'text-[#665b4c] hover:text-[#1f1912]'
@@ -103,7 +103,7 @@ export const HumanityApp: React.FC = () => {
               type="button"
               data-testid="nav-vault"
               onClick={() => setActiveTab('vault')}
-              className={`px-2.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
+              className={`px-2.5 max-[359px]:px-1.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
                 activeTab === 'vault'
                   ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
                   : 'text-[#665b4c] hover:text-[#1f1912]'
@@ -122,7 +122,7 @@ export const HumanityApp: React.FC = () => {
               type="button"
               data-testid="nav-honors"
               onClick={() => setActiveTab('honors')}
-              className={`relative px-2.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
+              className={`relative px-2.5 max-[359px]:px-1.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
                 activeTab === 'honors'
                   ? 'bg-[#1f1a14] text-[#faf5ea] shadow-xs'
                   : 'text-[#665b4c] hover:text-[#1f1912]'
@@ -206,6 +206,11 @@ export const HumanityApp: React.FC = () => {
           onRefreshRotating={game.refreshRotatingShelf}
           onClaimStipend={game.claimFreeStipend}
           onJumpToVault={() => setActiveTab('vault')}
+          onPreviewNewton={() => {
+            soundEngine.playClick();
+            setDirectReplayChar(CHARACTER_MAP['CHAR-001']);
+            setDirectReplayFinish('standard');
+          }}
           onOpenUrTheater={() => setUrTheaterOpen(true)}
         />
       )}

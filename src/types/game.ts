@@ -71,6 +71,7 @@ export interface PackPoolRule {
   guaranteedSlots?: {
     count: number;
     minRarity?: Rarity;
+    exactRarity?: Rarity;
     minFinish?: CardFinish;
     forceSigned?: boolean;
     forceMisprint?: boolean;

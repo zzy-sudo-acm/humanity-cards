@@ -23,13 +23,11 @@ interface DrawStageViewProps {
   packInventory: Partial<Record<PackId, number>>;
   reducedMotion?: boolean;
   canOpenPack: (packId: PackId) => { ok: boolean; usesInventory: boolean; cost: number };
-  onOpenPack: (
-    packId: PackId,
-    options?: { forceNewtonShowcase?: boolean }
-  ) => DrawnCharacterResult[] | null;
+  onOpenPack: (packId: PackId) => Promise<DrawnCharacterResult[] | null>;
   onRefreshRotating: () => void;
   onClaimStipend: () => void;
   onJumpToVault: () => void;
+  onPreviewNewton: () => void;
   onOpenUrTheater?: () => void;
 }
 
@@ -43,6 +41,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   onRefreshRotating,
   onClaimStipend,
   onJumpToVault,
+  onPreviewNewton,
   onOpenUrTheater,
 }) => {
   const [shelfTab, setShelfTab] = useState<ShelfTab>('permanent');
@@ -65,7 +64,8 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   const [revealedMask, setRevealedMask] = useState<boolean[]>([]);
   const [inspectResultItem, setInspectResultItem] = useState<DrawnCharacterResult | null>(null);
   const [inspectResultFlipped, setInspectResultFlipped] = useState(false);
-  const forceNewtonNextRef = useRef(false);
+  const openingRef = useRef(false);
+  const mountedRef = useRef(false);
   const normalExtractTimerRef = useRef<number | null>(null);
 
   const selectedPack: PackDefinition = PACK_MAP[selectedPackId] ?? PACKS[0];
@@ -104,6 +104,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   }, [inventoryPackIds, rotatingShelfIds]);
 
   const stepCarouselPack = (delta: number) => {
+    if (openingRef.current) return;
     soundEngine.playClick();
     const list = carouselPool.length > 0 ? carouselPool : PACKS.map((p) => p.id);
     const idx = list.indexOf(selectedPackId);
@@ -119,13 +120,20 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     }
   }, []);
 
-  useEffect(() => clearNormalTimer, [clearNormalTimer]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      clearNormalTimer();
+    };
+  }, [clearNormalTimer]);
 
-  const handleTearComplete = useCallback(() => {
-    const forceNewton = forceNewtonNextRef.current;
-    forceNewtonNextRef.current = false;
-
-    const drawn = onOpenPack(selectedPackId, { forceNewtonShowcase: forceNewton });
+  const handleTearComplete = useCallback(async () => {
+    if (openingRef.current) return;
+    openingRef.current = true;
+    const drawn = await onOpenPack(selectedPackId);
+    openingRef.current = false;
+    if (!mountedRef.current) return;
     if (!drawn || drawn.length === 0) {
       setPackResetKey((k) => k + 1);
       return;
@@ -171,9 +179,8 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     setRevealedMask((prev) => prev.map((_, idx) => idx === prev.length - 1));
   }, []);
 
-  const triggerAutoRip = (forceNewton: boolean) => {
-    if (!forceNewton && !affordInfo.ok) return;
-    forceNewtonNextRef.current = forceNewton;
+  const triggerAutoRip = () => {
+    if (openingRef.current || !affordInfo.ok) return;
     setDemoRip((prev) => ({
       id: (prev?.id ?? 0) + 1,
       direction: (prev?.id ?? 0) % 2 === 0 ? 'ltr' : 'rtl',
@@ -242,12 +249,12 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
               </span>
             </div>
 
-            <div className="relative flex items-center justify-center gap-6 sm:gap-12">
+            <div className="relative flex w-[calc(100vw-1rem)] max-w-[27rem] items-center justify-center sm:w-auto sm:max-w-none sm:gap-12">
               <button
                 type="button"
                 data-testid="btn-prev-pack"
                 onClick={() => stepCarouselPack(-1)}
-                className="w-10 h-10 rounded-full bg-[#fbf9f4]/75 hover:bg-[#fbf9f4] border border-[#ded5c3] hover:border-[#b8892e] text-[#6d614f] hover:text-[#1f1912] flex items-center justify-center text-lg transition-all shadow-xs cursor-pointer"
+                className="absolute left-0 z-40 sm:static w-10 h-10 rounded-full bg-[#fbf9f4]/75 hover:bg-[#fbf9f4] border border-[#ded5c3] hover:border-[#b8892e] text-[#6d614f] hover:text-[#1f1912] flex items-center justify-center text-lg transition-all shadow-xs cursor-pointer"
                 title="切换上一款卡包"
                 aria-label="上一款卡包"
               >
@@ -260,6 +267,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                   pack={selectedPack}
                   size="md"
                   leakRarity="R"
+                  canTear={affordInfo.ok}
                   reducedMotion={reducedMotion}
                   hidePeekingEdge
                   resetKey={packResetKey}
@@ -273,15 +281,15 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                     <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#1f1a14] text-[#ffebb0] border border-[#c99b3c] font-mono-archival text-xs font-extrabold shadow-md">
                       ×{packInventory[selectedPack.id] ?? 0}
                     </span>
-                  ) : selectedPack.cost > 0 ? (
+                  ) : affordInfo.cost > 0 ? (
                     <span
                       className={`inline-flex items-center px-3 py-1 rounded-full font-mono-archival text-xs font-extrabold shadow-md border ${
-                        coins >= selectedPack.cost
+                        coins >= affordInfo.cost
                           ? 'bg-[#1f1a14] text-[#ffebb0] border-[#3d311f]'
                           : 'bg-[#9c3224] text-white border-[#782216]'
                       }`}
                     >
-                      🪙 {selectedPack.cost}
+                      🪙 {affordInfo.cost}
                     </span>
                   ) : (
                     <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#5b338a] text-white text-[11px] font-bold shadow-md">
@@ -295,7 +303,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                 type="button"
                 data-testid="btn-next-pack"
                 onClick={() => stepCarouselPack(1)}
-                className="w-10 h-10 rounded-full bg-[#fbf9f4]/75 hover:bg-[#fbf9f4] border border-[#ded5c3] hover:border-[#b8892e] text-[#6d614f] hover:text-[#1f1912] flex items-center justify-center text-lg transition-all shadow-xs cursor-pointer"
+                className="absolute right-0 z-40 sm:static w-10 h-10 rounded-full bg-[#fbf9f4]/75 hover:bg-[#fbf9f4] border border-[#ded5c3] hover:border-[#b8892e] text-[#6d614f] hover:text-[#1f1912] flex items-center justify-center text-lg transition-all shadow-xs cursor-pointer"
                 title="切换下一款卡包"
                 aria-label="下一款卡包"
               >
@@ -311,13 +319,13 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                     <button
                       type="button"
                       data-testid="btn-open-selected-pack"
-                      onClick={() => triggerAutoRip(false)}
+                      onClick={triggerAutoRip}
                       className="underline decoration-[#c7b699] hover:text-[#1f1912] font-semibold cursor-pointer"
                     >
                       点击直接拆包
                     </button>
                   </>
-                ) : selectedPack.cost > 0 ? (
+                ) : affordInfo.cost > 0 ? (
                   <button
                     type="button"
                     onClick={onClaimStipend}
@@ -356,7 +364,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
             <button
               type="button"
               data-testid="btn-showcase-newton-ur"
-              onClick={() => triggerAutoRip(true)}
+              onClick={onPreviewNewton}
               className="px-4 py-2 rounded-full bg-[#fff8e4]/90 hover:bg-[#fff2cc] border border-[#dfc074] text-xs font-bold text-[#7d520a] shadow-[0_4px_14px_rgba(168,122,28,0.1)] transition-all cursor-pointer"
             >
               ✦ 试看牛顿 UR 演出
@@ -458,6 +466,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                 shelfPacks.map((p) => {
                   const isSel = p.id === selectedPackId;
                   const invQty = packInventory[p.id] ?? 0;
+                  const { cost } = canOpenPack(p.id);
                   const shimmer = getPackShimmerMeta(p);
                   const tierMeta = PACK_TIER_META[p.tier];
                   return (
@@ -466,6 +475,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                       type="button"
                       data-testid={`shelf-pack-${p.id}`}
                       onClick={() => {
+                        if (openingRef.current) return;
                         soundEngine.playClick();
                         setSelectedPackId(p.id);
                         setPackResetKey((k) => k + 1);
@@ -519,16 +529,18 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                           <span className="inline-block px-2.5 py-1 rounded-full bg-[#fff3cc] border border-[#ddb34e] text-[#85570a] text-[11px] font-bold">
                             库存 ×{invQty}
                           </span>
-                        ) : p.cost > 0 ? (
+                        ) : cost > 0 ? (
                           <span
                             className={`text-xs font-mono-archival font-bold ${
-                              coins >= p.cost ? 'text-[#8c6114]' : 'text-[#b5483a]'
+                              coins >= cost ? 'text-[#8c6114]' : 'text-[#b5483a]'
                             }`}
                           >
-                            🪙 {p.cost}
+                            🪙 {cost}
                           </span>
                         ) : (
-                          <span className="text-[10.5px] font-semibold text-[#7a44ad]">限定</span>
+                          <span className="text-[10.5px] font-semibold text-[#7a44ad]">
+                            {p.cost > 0 ? '未上架' : '限定'}
+                          </span>
                         )}
                       </div>
                     </button>

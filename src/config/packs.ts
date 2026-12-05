@@ -633,7 +633,7 @@ export const PACKS: PackDefinition[] = [
     englishName: 'SOVEREIGN STARLIGHT COFFER',
     tagline: '等级奖励 · 7张 · 必出 UR 群星人物！',
     description: '代表高级馆长荣耀的帝国赤金浮雕七张御匣，必定降临至少1位「UR 群星级」至高传奇人物（如牛顿、爱因斯坦）！',
-    obtainHint: '收藏等级达到 Lv.12 / Lv.20 / Lv.30 免费获赠',
+    obtainHint: '收藏等级达到 Lv.10 或达成指定羁绊与成就后获赠',
     shelfCategory: 'level',
     tier: 'mythic',
     cost: 0,
@@ -644,7 +644,7 @@ export const PACKS: PackDefinition[] = [
       finishRateOverride: { standard: 0.35, holo: 0.38, gilded: 0.22, anomaly: 0.05 },
       guaranteedSlots: [
         { count: 1, minRarity: 'SSR', minFinish: 'gilded' },
-        { count: 1, minRarity: 'UR', minFinish: 'holo' },
+        { count: 1, exactRarity: 'UR', minFinish: 'holo' },
       ],
       eventRateMultiplier: 1.8,
     },
