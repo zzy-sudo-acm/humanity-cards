@@ -12,6 +12,7 @@ import {
 } from '../reveal/revealPresentationContext';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
 import { StandardTierRevealStage } from '../reveal/StandardTierRevealStage';
+import { useRevealDirector } from '../reveal/useRevealDirector';
 import type { PackDefinition, PackId } from '../types/game';
 import '../styles/drawStage.css';
 import { CharacterCard3D, CharacterCardThumbnail } from './CharacterCard3D';
@@ -54,6 +55,7 @@ const DIRECTOR_EXIT_MS: Record<CharacterRarity, number> = {
 };
 
 interface DrawStageViewProps {
+  active: boolean;
   coins: number;
   rotatingShelfIds: PackId[];
   packInventory: Partial<Record<PackId, number>>;
@@ -69,6 +71,7 @@ interface DrawStageViewProps {
 }
 
 export const DrawStageView: React.FC<DrawStageViewProps> = ({
+  active,
   coins,
   rotatingShelfIds,
   packInventory,
@@ -93,8 +96,9 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   const revealIndex = packFlow?.index ?? 0;
   const currentReveal = results?.[revealIndex];
   const inCardSequence = phase === 'performing' || phase === 'inspecting' || phase === 'exiting';
-  const useDirectorStage = Boolean(inCardSequence && packFlow?.usedDirector && currentReveal?.director);
-  const Director = useDirectorStage ? currentReveal?.director?.Component : undefined;
+  const requestedDirector = active && inCardSequence && packFlow?.usedDirector ? currentReveal?.director : null;
+  const Director = useRevealDirector(requestedDirector);
+  const useDirectorStage = Boolean(requestedDirector && Director !== null);
   const hasNextCard = Boolean(results && revealIndex + 1 < results.length);
 
   const [openNotice, setOpenNotice] = useState('');
@@ -119,6 +123,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   const directorFlipToggleRef = useRef<(() => void) | null>(null);
   const backdropPressValidRef = useRef(false);
   const cardEnterTsRef = useRef(0);
+  const stageRef = useRef<HTMLElement>(null);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
   const revealProgressRef = useRef<HTMLDivElement>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -215,19 +220,19 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
         return;
       }
 
-      for (const { character } of outcome.cards) {
+      const cards = outcome.cards.map((card) => ({ ...card, director: resolveRevealDirector(card.character) }));
+      for (const { character, director } of cards) {
         const portrait = new Image();
         portrait.src = character.portraitUrl;
+        // A failed prefetch can be retried when the card becomes active.
+        void director?.load().catch(() => {});
       }
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (stageRef.current) window.scrollTo({ top: 0, behavior: 'instant' });
       setPackDrawerOpen(false);
       dispatch({
         type: 'opened',
         reducedMotion,
-        cards: outcome.cards.map((card) => ({
-          ...card,
-          director: resolveRevealDirector(card.character),
-        })),
+        cards,
       });
     } catch {
       if (!mountedRef.current) return;
@@ -258,7 +263,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
 
   // Sync reducedMotion live toggles gracefully
   useEffect(() => {
-    if (!reducedMotion) return;
+    if (!active || !reducedMotion) return;
     if (phase === 'extracting') dispatch({ type: 'extracted', runId, reducedMotion: true });
     if (phase === 'performing' && !useDirectorStage) {
       dispatch({ type: 'finished', runId, index: revealIndex });
@@ -266,7 +271,14 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     if (phase === 'exiting') {
       dispatch({ type: 'exited', runId, index: revealIndex, reducedMotion: true });
     }
-  }, [phase, reducedMotion, revealIndex, runId, useDirectorStage]);
+  }, [active, phase, reducedMotion, revealIndex, runId, useDirectorStage]);
+
+  useEffect(() => {
+    if (active || !packFlow?.usedDirector || (phase !== 'inspecting' && phase !== 'exiting')) return;
+    // Keep the settled card face when returning to the desk, without replaying its entrance.
+    setRevealFlipped(directorFlipped);
+    dispatch({ type: 'use-standard', runId, index: revealIndex });
+  }, [active, directorFlipped, packFlow?.usedDirector, phase, revealIndex, runId]);
 
   // Director exit choreography completion timer (keeps UR / SSR / EX mounted during graceful exit)
   useEffect(() => {
@@ -284,8 +296,11 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
 
   // Accessible focus guidance on phase transitions
   useEffect(() => {
+    if (phase === 'inspecting' && document.activeElement === document.body) {
+      revealProgressRef.current?.focus({ preventScroll: true });
+    }
     if (phase === 'results') resultsHeadingRef.current?.focus({ preventScroll: true });
-  }, [phase]);
+  }, [phase, revealIndex]);
 
   const finishPerformance = useCallback(() => {
     dispatch({ type: 'finished', runId, index: revealIndex });
@@ -297,14 +312,15 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
 
   const skipPerformance = useCallback(
     (remaining: boolean) => {
-      if (useDirectorStage && phase === 'performing') {
+      if (Director && phase === 'performing') {
         directorSkipRef.current?.();
       } else {
         soundEngine.stopCinematicAudio();
+        if (requestedDirector && !Director) dispatch({ type: 'use-standard', runId, index: revealIndex });
       }
       dispatch({ type: 'skip', remaining, runId, index: revealIndex });
     },
-    [phase, revealIndex, runId, useDirectorStage]
+    [Director, phase, requestedDirector, revealIndex, runId]
   );
 
   const advanceCard = useCallback(() => {
@@ -331,29 +347,18 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     }
   }, [phase, revealFlipped, setCardSide, useDirectorStage]);
 
-  // Keyboard ergonomics during Hold (ArrowRight -> next card, F -> flip front/back)
-  useEffect(() => {
-    if (phase !== 'inspecting' || inspectResultItem) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && target.closest('button, a, input, textarea, select, [role="button"]')) {
-        if (event.key === 'ArrowRight') {
-          event.preventDefault();
-          advanceCard();
-        }
-        return;
-      }
-      if (event.key === 'ArrowRight' || event.key === 'Enter') {
-        event.preventDefault();
-        advanceCard();
-      } else if (event.key === 'f' || event.key === 'F') {
-        event.preventDefault();
-        toggleActiveCardFlip();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [advanceCard, inspectResultItem, phase, toggleActiveCardFlip]);
+  const handleRevealKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (phase !== 'inspecting' || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open], #museum-settings:popover-open')) return;
+    if (event.key === 'ArrowRight' || (event.key === 'Enter' && !target.closest('button, a, [role="button"]'))) {
+      event.preventDefault();
+      advanceCard();
+    } else if (event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      toggleActiveCardFlip();
+    }
+  };
 
   // Stable context callbacks for Directors (UR / SSR / EX)
   const registerSkipHandler = useCallback((handler: (() => void) | null) => {
@@ -420,8 +425,11 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     (useDirectorStage || currentReveal?.character.rarity === 'SR');
   const showSkipRemainingBtn = hasNextCard && !packFlow?.skipRemaining;
 
+  if (!active) return null;
+
   return (
     <section
+      ref={stageRef}
       data-testid="draw-stage-view"
       data-draw-phase={phase}
       className="relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col justify-center"
@@ -837,6 +845,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
             data-reveal-rarity={currentReveal.character.rarity}
             onPointerDown={handleStagePointerDown}
             onClick={handleStageClick}
+            onKeyDown={handleRevealKeyDown}
             className={`relative flex-1 w-full min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center ${
               phase === 'inspecting' ? 'cursor-pointer' : ''
             }`}
@@ -931,7 +940,9 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
             </div>
 
             {/* Active Card Stage: Fullscreen Exclusive Director (UR/SSR/EX) OR Tiered Museum Stage (N/R/SR) */}
-            {Director ? (
+            {requestedDirector && Director === undefined ? (
+              <p role="status" className="text-sm text-[#6d6253]">正在加载演出…</p>
+            ) : Director ? (
               <Director
                 key={`${runId}-${revealIndex}`}
                 character={currentReveal.character}
@@ -964,6 +975,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
             {/* Minimal Bottom Hold Bar — glides in quietly ONLY once card is poised in Hold */}
             <div
               data-no-stage-advance
+              aria-hidden={phase !== 'inspecting'}
               className={`reveal-hold-bar fixed bottom-4 sm:bottom-6 inset-x-0 z-[55] flex flex-col items-center gap-1.5 px-4 pointer-events-none ${
                 phase === 'inspecting'
                   ? 'opacity-100 translate-y-0'
@@ -974,6 +986,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                 <button
                   type="button"
                   data-testid="btn-flip-reveal-card"
+                  disabled={phase !== 'inspecting'}
                   onClick={toggleActiveCardFlip}
                   className="reveal-ghost-action"
                 >
@@ -984,6 +997,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                   key={`next-${runId}-${revealIndex}`}
                   type="button"
                   data-testid="btn-next-reveal"
+                  disabled={phase !== 'inspecting'}
                   onClick={(event) => {
                     if (event.detail <= 1) advanceCard();
                   }}

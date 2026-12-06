@@ -28,6 +28,7 @@ export type PackRevealAction =
   | ({ type: 'begin-exit'; reducedMotion: boolean } & CardEvent)
   | ({ type: 'exited'; reducedMotion: boolean } & CardEvent)
   | ({ type: 'next'; reducedMotion: boolean } & CardEvent)
+  | ({ type: 'use-standard' } & CardEvent)
   | ({ type: 'skip'; remaining: boolean } & CardEvent);
 
 export const initialPackReveal: PackRevealState = { phase: 'sealed', runId: 0 };
@@ -83,6 +84,10 @@ export function packRevealReducer(state: PackRevealState, action: PackRevealActi
     case 'finished':
       return state.phase === 'performing' && state.runId === action.runId && state.index === action.index
         ? { ...state, phase: 'inspecting' }
+        : state;
+    case 'use-standard':
+      return 'index' in state && state.usedDirector && state.runId === action.runId && state.index === action.index
+        ? { ...state, usedDirector: false }
         : state;
     case 'skip':
       return (state.phase === 'performing' || (state.phase === 'inspecting' && action.remaining)) &&

@@ -86,6 +86,12 @@ try {
   assert.equal(seq.phase, 'inspecting');
   assert.equal(seq.usedDirector, true);
   assert.equal(seq.skipRemaining, true);
+  // Returning from another tab can show the settled card without replaying its director.
+  assert.strictEqual(cardEvent(seq, 'use-standard', { index: 0 }), seq);
+  const resumed = cardEvent(seq, 'use-standard');
+  assert.equal(resumed.phase, 'inspecting');
+  assert.equal(resumed.index, seq.index);
+  assert.equal(resumed.usedDirector, false);
   // Exiting card 1 moves to card 2 with usedDirector=false (skipRemaining respected)
   seq = cardEvent(seq, 'begin-exit', { reducedMotion: false });
   assert.equal(seq.phase, 'exiting');

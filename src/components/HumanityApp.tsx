@@ -18,6 +18,7 @@ export const HumanityApp: React.FC = () => {
   const [activeTab, setActiveTab] = useState<PrimaryTab>('draw');
   const [muted, setMuted] = useState(false);
   const [saveRevision, setSaveRevision] = useState(0);
+  const [saveNotice, setSaveNotice] = useState('');
   const [reducedMotion, setReducedMotion] = useState<boolean>(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -58,8 +59,18 @@ export const HumanityApp: React.FC = () => {
 
   const handleSaveReplaced = () => {
     setSaveRevision((value) => value + 1);
+    setSaveNotice('');
     setFocusedBondCharId(null);
     setGlobalInspectChar(null);
+  };
+
+  const runSaveAction = async (action: () => Promise<void> | undefined) => {
+    setSaveNotice('');
+    try {
+      await action();
+    } catch {
+      setSaveNotice('馆藏进度暂时无法保存，请重试。');
+    }
   };
 
   return (
@@ -166,29 +177,34 @@ export const HumanityApp: React.FC = () => {
           </div>
         </div>
       </header>
+      {saveNotice && (
+        <div role="status" className="fixed left-1/2 top-17 z-[90] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex items-center gap-3 rounded-xl border border-[#d6c9ae] bg-[#fbf9f4] py-2 pl-4 pr-2 text-sm text-[#a04733] shadow-md">
+          {saveNotice}
+          <button type="button" aria-label="关闭提示" onClick={() => setSaveNotice('')} className="museum-icon-button shrink-0">×</button>
+        </div>
+      )}
 
       {/* ================= VIEW 1: MAIN DRAW STAGE ================= */}
-      {activeTab === 'draw' && (
-        <DrawStageView
-          key={saveRevision}
-          coins={game.save.coins}
-          rotatingShelfIds={game.save.rotatingShelfIds}
-          packInventory={game.save.packInventory}
-          reducedMotion={reducedMotion}
-          canOpenPack={game.canOpenPack}
-          stipendAvailable={game.stipendAvailable}
-          onOpenPack={game.openPack}
-          onRefreshRotating={game.refreshRotatingShelf}
-          onClaimStipend={game.claimFreeStipend}
-          onJumpToVault={() => setActiveTab('vault')}
-          onPreviewNewton={() => {
-            soundEngine.playClick();
-            setDirectReplayChar(CHARACTER_MAP['CHAR-001']);
-            setDirectReplayFinish('standard');
-          }}
-          onOpenUrTheater={() => setUrTheaterOpen(true)}
-        />
-      )}
+      <DrawStageView
+        key={`draw-${saveRevision}`}
+        active={activeTab === 'draw'}
+        coins={game.save.coins}
+        rotatingShelfIds={game.save.rotatingShelfIds}
+        packInventory={game.save.packInventory}
+        reducedMotion={reducedMotion}
+        canOpenPack={game.canOpenPack}
+        stipendAvailable={game.stipendAvailable}
+        onOpenPack={game.openPack}
+        onRefreshRotating={() => void runSaveAction(game.refreshRotatingShelf)}
+        onClaimStipend={() => void runSaveAction(game.claimFreeStipend)}
+        onJumpToVault={() => setActiveTab('vault')}
+        onPreviewNewton={() => {
+          soundEngine.playClick();
+          setDirectReplayChar(CHARACTER_MAP['CHAR-001']);
+          setDirectReplayFinish('standard');
+        }}
+        onOpenUrTheater={() => setUrTheaterOpen(true)}
+      />
 
       {/* ================= VIEW 2: CHARACTER COLLECTION VAULT ================= */}
       {activeTab === 'vault' && (
@@ -219,9 +235,9 @@ export const HumanityApp: React.FC = () => {
           claimedBondIds={game.save.claimedBondIds}
           claimedAchievementIds={game.save.claimedAchievementIds}
           focusedCharacterId={focusedBondCharId}
-          onClaimLevel={game.claimLevelReward}
-          onClaimBond={game.claimBondReward}
-          onClaimAchievement={game.claimAchievementReward}
+          onClaimLevel={(level) => void runSaveAction(() => game.claimLevelReward(level))}
+          onClaimBond={(id) => void runSaveAction(() => game.claimBondReward(id))}
+          onClaimAchievement={(id) => void runSaveAction(() => game.claimAchievementReward(id))}
           onInspectCharacter={handleOpenGlobalCard}
         />
       )}

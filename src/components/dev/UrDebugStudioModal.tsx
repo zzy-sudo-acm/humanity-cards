@@ -22,6 +22,7 @@ import type { CharacterCardDefinition } from '../../data/charactersSchema';
 import { soundEngine } from '../../engine/soundEngine';
 import { resolveLowTierFlipEffect } from '../../reveal/lowTierFlipMeta';
 import { resolveRevealDirector } from '../../reveal/revealRegistry';
+import { useRevealDirector } from '../../reveal/useRevealDirector';
 import type { CardFinish } from '../../types/game';
 import { CharacterCard3D } from '../CharacterCard3D';
 
@@ -167,8 +168,9 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
   };
 
   // Fullscreen exclusive/domain cinematic theater overlay inside DEV studio
+  const DirectorComponent = useRevealDirector(playingCinematic ? director : null);
+
   if (playingCinematic && director) {
-    const DirectorComponent = director.Component;
     return (
       <div
         data-testid="ur-debug-cinematic-player"
@@ -246,19 +248,25 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
           )}
         </div>
 
-        <DirectorComponent
-          key={`${selectedChar.id}-${activeFinish}-${cinematicRunId}`}
-          character={selectedChar}
-          finish={activeFinish}
-          isNew={true}
-          pack={PACKS[0]}
-          totalCards={5}
-          runId={cinematicRunId}
-          reducedMotion={reducedMotion}
-          onReachedTriumph={() => setTriumphReached(true)}
-          onViewAllResults={exitCinematic}
-          onDrawAgain={launchCinematic}
-        />
+        {DirectorComponent ? (
+          <DirectorComponent
+            key={`${selectedChar.id}-${activeFinish}-${cinematicRunId}`}
+            character={selectedChar}
+            finish={activeFinish}
+            isNew={true}
+            pack={PACKS[0]}
+            totalCards={5}
+            runId={cinematicRunId}
+            reducedMotion={reducedMotion}
+            onReachedTriumph={() => setTriumphReached(true)}
+            onViewAllResults={exitCinematic}
+            onDrawAgain={launchCinematic}
+          />
+        ) : (
+          <p role="status" className="m-auto px-5 text-center text-sm text-[#6d6253]">
+            {DirectorComponent === null ? '演出暂时无法加载，请返回后重试。' : '正在加载演出…'}
+          </p>
+        )}
       </div>
     );
   }

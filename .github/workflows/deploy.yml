@@ -32,7 +32,12 @@ jobs:
           version: 11
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile || pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify collection rules and pack reveals
+        run: |
+          node scripts/verify-phase3.mjs
+          node scripts/verify-pack-reveal.mjs
 
       - name: Build application
         run: pnpm run build

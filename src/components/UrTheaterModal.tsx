@@ -10,6 +10,7 @@ import { SSR_CHARACTER_ROSTER, UR_CHARACTER_ROSTER } from '../data/charactersCat
 import type { CharacterCardDefinition } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
+import { useRevealDirector } from '../reveal/useRevealDirector';
 import type { CardFinish } from '../types/game';
 import { CharacterCard3D } from './CharacterCard3D';
 
@@ -71,6 +72,8 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
     [activePlayChar]
   );
 
+  const DirectorComponent = useRevealDirector(activeDirector);
+
   if (!open && !directPlayCharacter) return null;
 
   const closeAll = () => {
@@ -98,7 +101,6 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
 
   // Fullscreen exclusive UR / SSR domain cinematic playback
   if (activePlayChar && activeDirector) {
-    const DirectorComponent = activeDirector.Component;
     const ssrProf = activePlayChar.rarity === 'SSR' ? getSsrVisualProfile(activePlayChar) : null;
     return (
       <div
@@ -181,23 +183,29 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
           </button>
         </div>
 
-        <DirectorComponent
-          key={`${activePlayChar.id}-${activePlayFinish}-${runId}`}
-          character={activePlayChar}
-          finish={activePlayFinish}
-          isNew={false}
-          pack={PACKS[0]}
-          totalCards={5}
-          runId={runId}
-          reducedMotion={reducedMotion}
-          onReachedTriumph={() => {}}
-          onViewAllResults={() => {
-            soundEngine.stopCinematicAudio();
-            if (open) setPlayingChar(null);
-            else closeAll();
-          }}
-          onDrawAgain={() => playCharacter(activePlayChar, activePlayFinish)}
-        />
+        {DirectorComponent ? (
+          <DirectorComponent
+            key={`${activePlayChar.id}-${activePlayFinish}-${runId}`}
+            character={activePlayChar}
+            finish={activePlayFinish}
+            isNew={false}
+            pack={PACKS[0]}
+            totalCards={5}
+            runId={runId}
+            reducedMotion={reducedMotion}
+            onReachedTriumph={() => {}}
+            onViewAllResults={() => {
+              soundEngine.stopCinematicAudio();
+              if (open) setPlayingChar(null);
+              else closeAll();
+            }}
+            onDrawAgain={() => playCharacter(activePlayChar, activePlayFinish)}
+          />
+        ) : (
+          <p role="status" className="m-auto px-5 text-center text-sm text-[#6d6253]">
+            {DirectorComponent === null ? '演出暂时无法加载，请返回后重试。' : '正在加载演出…'}
+          </p>
+        )}
       </div>
     );
   }
