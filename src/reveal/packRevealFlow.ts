@@ -5,33 +5,56 @@ export type PackRevealCard = DrawnCharacterResult & {
   director: ReturnType<typeof resolveRevealDirector>;
 };
 
-type RevealPhase = 'extracting' | 'performing' | 'inspecting' | 'results';
-type ActivePack = {
+export type RevealPhase = 'extracting' | 'performing' | 'inspecting' | 'exiting' | 'results';
+
+export type ActivePack = {
   phase: RevealPhase;
   runId: number;
   cards: PackRevealCard[];
   index: number;
   skipRemaining: boolean;
+  /** Whether the current card mounted its dedicated fullscreen Director (kept alive through Hold & Exit) */
+  usedDirector: boolean;
 };
 
 export type PackRevealState = { phase: 'sealed' | 'opening'; runId: number } | ActivePack;
-type CardEvent = { runId: number; index: number };
+export type CardEvent = { runId: number; index: number };
 
-type PackRevealAction =
+export type PackRevealAction =
   | { type: 'open' | 'open-failed' | 'reset' }
   | { type: 'opened'; cards: PackRevealCard[]; reducedMotion: boolean }
   | { type: 'extracted'; runId: number; reducedMotion: boolean }
   | ({ type: 'finished' } & CardEvent)
+  | ({ type: 'begin-exit'; reducedMotion: boolean } & CardEvent)
+  | ({ type: 'exited'; reducedMotion: boolean } & CardEvent)
   | ({ type: 'next'; reducedMotion: boolean } & CardEvent)
   | ({ type: 'skip'; remaining: boolean } & CardEvent);
 
 export const initialPackReveal: PackRevealState = { phase: 'sealed', runId: 0 };
 
-function revealPhase(state: ActivePack, reducedMotion: boolean): RevealPhase {
-  // Keep the director's reduced-motion version for UR/SSR/EX. Low tiers arrive without a flip.
-  return state.skipRemaining || (reducedMotion && !state.cards[state.index].director)
-    ? 'inspecting'
-    : 'performing';
+function enterCardState(
+  state: ActivePack,
+  nextIndex: number,
+  reducedMotion: boolean
+): ActivePack {
+  const card = state.cards[nextIndex];
+  const usedDirector = Boolean(card.director) && !state.skipRemaining;
+  // Keep the director's reduced-motion version for UR/SSR/EX. Low tiers arrive without animation under reducedMotion.
+  const phase: RevealPhase =
+    state.skipRemaining || (reducedMotion && !card.director) ? 'inspecting' : 'performing';
+  return {
+    ...state,
+    index: nextIndex,
+    phase,
+    usedDirector,
+  };
+}
+
+function advanceAfterCard(state: ActivePack, reducedMotion: boolean): ActivePack {
+  if (state.index + 1 >= state.cards.length) {
+    return { ...state, phase: 'results', usedDirector: false };
+  }
+  return enterCardState(state, state.index + 1, reducedMotion);
 }
 
 export function packRevealReducer(state: PackRevealState, action: PackRevealAction): PackRevealState {
@@ -49,12 +72,13 @@ export function packRevealReducer(state: PackRevealState, action: PackRevealActi
         cards: action.cards,
         index: 0,
         skipRemaining: false,
+        usedDirector: false,
       };
-      return action.reducedMotion ? { ...pack, phase: revealPhase(pack, true) } : pack;
+      return action.reducedMotion ? enterCardState(pack, 0, true) : pack;
     }
     case 'extracted':
       return state.phase === 'extracting' && state.runId === action.runId
-        ? { ...state, phase: revealPhase(state, action.reducedMotion) }
+        ? enterCardState(state, 0, action.reducedMotion)
         : state;
     case 'finished':
       return state.phase === 'performing' && state.runId === action.runId && state.index === action.index
@@ -62,14 +86,30 @@ export function packRevealReducer(state: PackRevealState, action: PackRevealActi
         : state;
     case 'skip':
       return (state.phase === 'performing' || (state.phase === 'inspecting' && action.remaining)) &&
-          state.runId === action.runId && state.index === action.index
+        state.runId === action.runId &&
+        state.index === action.index
         ? { ...state, phase: 'inspecting', skipRemaining: state.skipRemaining || action.remaining }
         : state;
+    case 'begin-exit': {
+      if (state.phase !== 'inspecting' || state.runId !== action.runId || state.index !== action.index) {
+        return state;
+      }
+      if (action.reducedMotion) {
+        return advanceAfterCard(state, true);
+      }
+      return { ...state, phase: 'exiting' };
+    }
+    case 'exited': {
+      if (state.phase !== 'exiting' || state.runId !== action.runId || state.index !== action.index) {
+        return state;
+      }
+      return advanceAfterCard(state, action.reducedMotion);
+    }
     case 'next': {
-      if (state.phase !== 'inspecting' || state.runId !== action.runId || state.index !== action.index) return state;
-      if (state.index + 1 === state.cards.length) return { ...state, phase: 'results' };
-      const next = { ...state, index: state.index + 1 };
-      return { ...next, phase: revealPhase(next, action.reducedMotion) };
+      if (state.phase !== 'inspecting' || state.runId !== action.runId || state.index !== action.index) {
+        return state;
+      }
+      return advanceAfterCard(state, action.reducedMotion);
     }
     case 'reset':
       return state.phase === 'results' ? { phase: 'sealed', runId: state.runId } : state;

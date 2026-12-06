@@ -8,7 +8,9 @@ import {
 import { CharacterCard3D } from '../../components/CharacterCard3D';
 import { TactilePack3D } from '../../components/TactilePack3D';
 import { soundEngine } from '../../engine/soundEngine';
+import { CameraRig } from '../cameraRig';
 import { drawFourPointStar } from '../particleEngine';
+import { useRevealPresentation } from '../revealPresentationContext';
 import type { RevealStageProps } from '../types';
 import {
   clamp01,
@@ -99,12 +101,30 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
   const [headerVisible, setHeaderVisible] = useState(reducedMotion);
   const [controlsReady, setControlsReady] = useState(reducedMotion);
 
+  const presentation = useRevealPresentation();
+  const inSequence = Boolean(presentation?.inSequence);
+  const isExiting = inSequence && presentation?.phase === 'exiting';
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cameraContainerRef = useRef<HTMLDivElement>(null);
+  const cameraRef = useRef(new CameraRig());
   const rafRef = useRef<number>(0);
   const notifiedRef = useRef(false);
   const skippedRef = useRef(false);
   const onReachedRef = useRef(onReachedTriumph);
   onReachedRef.current = onReachedTriumph;
+
+  useEffect(() => {
+    if (!inSequence || !presentation) return;
+    presentation.registerFlipBridge({
+      flipped: heroFlipped,
+      toggle: () => {
+        soundEngine.playCardFlip();
+        setHeroFlipped((f) => !f);
+      },
+    });
+    return () => presentation.registerFlipBridge(null);
+  }, [heroFlipped, inSequence, presentation]);
 
   const stopAnim = useCallback(() => {
     if (rafRef.current) {
@@ -116,6 +136,8 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
   const finishImmediately = useCallback(() => {
     skippedRef.current = true;
     stopAnim();
+    cameraRef.current.reset();
+    if (cameraContainerRef.current) cameraContainerRef.current.style.transform = '';
     soundEngine.stopCinematicAudio();
     setBeat('triumph');
     setHeaderVisible(true);
@@ -130,6 +152,8 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
     notifiedRef.current = false;
     skippedRef.current = false;
     setHeroFlipped(false);
+    cameraRef.current.reset();
+    if (cameraContainerRef.current) cameraContainerRef.current.style.transform = '';
 
     if (reducedMotion) {
       setBeat('triumph');
@@ -141,10 +165,18 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
       return () => soundEngine.stopCinematicAudio();
     }
 
+    // Tighter pre-breach anticipation inside a sequential pull (pack already unsealed)
+    const tBreach = inSequence ? 0.48 : T_BREACH;
+    const tCharge = inSequence ? 1.14 : T_CHARGE;
+    const tArrive = inSequence ? 2.32 : T_ARRIVE;
+    const tTriumph = inSequence ? 3.48 : T_TRIUMPH;
+
     setBeat('extract');
     setHeaderVisible(false);
     setControlsReady(false);
     soundEngine.playCardExtractSlide();
+    const camera = cameraRef.current;
+    camera.setTarget(1.0, 0, 0);
 
     const particles: DomainParticle[] = Array.from({ length: 44 }, (_, i) => ({
       angle: (Math.PI * 2 * i) / 44 + (Math.random() - 0.5) * 0.25,
@@ -172,22 +204,27 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
       lastTs = now;
 
-      // Discrete phase audio & React UI state triggers
-      if (!firedBreach && elapsed >= T_BREACH) {
+      // Discrete phase audio, camera & React UI state triggers
+      if (!firedBreach && elapsed >= tBreach) {
         firedBreach = true;
         setBeat('breach');
         soundEngine.playSsrDomainCue(domain, 'breach', normalizedFinish);
+        camera.triggerImpulse(2.2);
+        camera.setTarget(1.028, 0, 0);
       }
-      if (!firedCharge && elapsed >= T_CHARGE) {
+      if (!firedCharge && elapsed >= tCharge) {
         firedCharge = true;
         setBeat('charge');
         soundEngine.playSsrDomainCue(domain, 'charge', normalizedFinish);
+        camera.setTarget(1.045, 0, -4);
       }
-      if (!firedArrive && elapsed >= T_ARRIVE) {
+      if (!firedArrive && elapsed >= tArrive) {
         firedArrive = true;
         setBeat('arrive');
         setHeaderVisible(true);
         soundEngine.playSsrDomainCue(domain, 'arrive', normalizedFinish);
+        camera.triggerImpulse(2.4);
+        camera.setTarget(1.0, 0, 0);
         const canvas = canvasRef.current;
         if (canvas) {
           const rect = canvas.getBoundingClientRect();
@@ -211,13 +248,25 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
           });
         }
       }
-      if (!firedTriumph && elapsed >= T_TRIUMPH) {
+      if (!firedTriumph && elapsed >= tTriumph) {
         firedTriumph = true;
         setBeat('triumph');
         setControlsReady(true);
         if (!notifiedRef.current) {
           notifiedRef.current = true;
           onReachedRef.current();
+        }
+      }
+
+      // Cinema-weighted CameraRig update
+      const cam = camera.update(dt, false);
+      if (cameraContainerRef.current) {
+        const tx = cam.tx + cam.impulseX;
+        const ty = cam.ty + cam.impulseY;
+        if (Math.abs(cam.scale - 1) > 0.0004 || Math.abs(tx) > 0.05 || Math.abs(ty) > 0.05) {
+          cameraContainerRef.current.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${cam.scale.toFixed(4)})`;
+        } else {
+          cameraContainerRef.current.style.transform = '';
         }
       }
 
@@ -232,11 +281,11 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
           const cy = h * 0.49;
           const minDim = Math.min(w, h);
 
-          // Phase 2 Charge & Rarity Choreography (1.28s -> 2.75s fadeout)
-          if (elapsed >= T_CHARGE - 0.1 && elapsed <= T_ARRIVE + 0.42) {
-            const chargeT = clamp01((elapsed - T_CHARGE) / (T_ARRIVE - T_CHARGE));
-            const fadeIn = smoothstep(T_CHARGE - 0.1, T_CHARGE + 0.24, elapsed);
-            const fadeOut = 1 - smoothstep(T_ARRIVE - 0.04, T_ARRIVE + 0.36, elapsed);
+          // Phase 2 Charge & Rarity Choreography
+          if (elapsed >= tCharge - 0.1 && elapsed <= tArrive + 0.42) {
+            const chargeT = clamp01((elapsed - tCharge) / (tArrive - tCharge));
+            const fadeIn = smoothstep(tCharge - 0.1, tCharge + 0.24, elapsed);
+            const fadeOut = 1 - smoothstep(tArrive - 0.04, tArrive + 0.36, elapsed);
             const alpha = fadeIn * fadeOut;
 
             if (alpha > 0.01) {
@@ -440,8 +489,10 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
         }
       }
 
-      // Auto-sleep rAF cleanly once triumph is reached & all arrival motes have settled!
-      if (firedTriumph && arrivalMotes.length === 0) {
+      // Auto-sleep rAF cleanly once triumph is reached & all arrival motes/camera have settled!
+      const camSettled = Math.abs(cam.scale - 1) < 0.0008 && Math.abs(cam.impulseX) < 0.08;
+      if (firedTriumph && arrivalMotes.length === 0 && camSettled) {
+        if (cameraContainerRef.current) cameraContainerRef.current.style.transform = '';
         rafRef.current = 0;
         return;
       }
@@ -453,9 +504,10 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
 
     return () => {
       stopAnim();
+      if (cameraContainerRef.current) cameraContainerRef.current.style.transform = '';
       soundEngine.stopCinematicAudio();
     };
-  }, [domain, glowHex, normalizedFinish, reducedMotion, runId, secondaryHex, stopAnim, symbols]);
+  }, [domain, glowHex, inSequence, normalizedFinish, reducedMotion, runId, secondaryHex, stopAnim, symbols]);
 
   const isDarkChamber = beat === 'breach' || beat === 'charge';
 
@@ -465,7 +517,11 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
       data-reveal-domain={domain}
       data-reveal-finish={normalizedFinish}
       data-reveal-beat={beat}
-      className="relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center"
+      className={
+        isDarkChamber
+          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
+          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
+      }
     >
       {/* Domain-themed dark museum chamber backdrop during Breach & Charge */}
       <div
@@ -476,22 +532,38 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
         }}
       />
 
-      {/* High-DPI Canvas choreography layer */}
-      <canvas
-        ref={canvasRef}
-        className="absolute inset-0 w-full h-full pointer-events-none z-20"
+      {/* Quiet domain-tinted gallery halo behind settled SSR card */}
+      <div
+        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
+        style={{
+          opacity: beat === 'arrive' || beat === 'triumph' ? (isExiting ? 0 : 0.62) : 0,
+          background: `radial-gradient(circle 440px at 50% 48%, ${glowHex}36 0%, ${secondaryHex}14 45%, transparent 78%)`,
+        }}
       />
 
       {/* Always-available Skip button during active choreography */}
       {beat !== 'triumph' && (
-        <UrSkipButton darknessLevel={isDarkChamber ? 0.9 : 0.2} onSkip={finishImmediately} />
+        <UrSkipButton darknessLevel={isDarkChamber ? 0.92 : 0.12} onSkip={finishImmediately} />
       )}
+
+      {/* Camera-controlled SSR stage */}
+      <div
+        ref={cameraContainerRef}
+        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
+      >
+        {/* High-DPI Canvas choreography layer */}
+        <canvas
+          ref={canvasRef}
+          className="absolute inset-0 w-full h-full pointer-events-none z-20"
+        />
 
       {/* PHASE 0 & 1: Seamless Physical Extraction + SSR Resonance Breach */}
       {(beat === 'extract' || beat === 'breach') && (
         <div className="relative z-30 flex flex-col items-center justify-center w-full max-w-2xl mx-auto px-4">
           <div
-            className="mb-7 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all duration-400"
+            className={`mb-7 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all duration-400 ${
+              inSequence && beat !== 'breach' ? 'opacity-0 translate-y-1 pointer-events-none' : 'opacity-100 translate-y-0'
+            }`}
             style={
               beat === 'breach'
                 ? {
@@ -527,7 +599,7 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
 
             <div
               key={`ssr-slide-${runId}`}
-              className={`ur-card-slide-out absolute z-20 w-[230px] h-[330px] sm:w-[258px] sm:h-[370px] rounded-[18px] p-[5px] transition-all duration-400 ${
+              className={`${inSequence ? 'seq-card-draw-rise' : 'ur-card-slide-out'} absolute z-20 w-[230px] h-[330px] sm:w-[258px] sm:h-[370px] rounded-[18px] p-[5px] transition-all duration-400 ${
                 beat === 'breach' ? 'scale-[1.025]' : ''
               }`}
               style={{
@@ -577,9 +649,11 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
               </div>
             </div>
 
-            <div className="relative z-30 ur-pack-recede pointer-events-none">
-              <TactilePack3D pack={pack} size="md" displayOnly hidePeekingEdge />
-            </div>
+            {!inSequence && (
+              <div className="relative z-30 ur-pack-recede pointer-events-none">
+                <TactilePack3D pack={pack} size="md" displayOnly hidePeekingEdge />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -626,9 +700,13 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
 
       {/* PHASE 3 & 4: Weighted Card Arrival & Quiet Gallery Inspection */}
       {(beat === 'arrive' || beat === 'triumph') && (
-        <div className="relative z-30 flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-4 py-5 sm:py-6">
+        <div
+          className={`relative z-30 flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-4 ${
+            inSequence ? 'pt-11 pb-24 sm:pt-8 sm:pb-24' : 'py-5 sm:py-6'
+          } ${isExiting && !reducedMotion ? 'tier-exit-ssr pointer-events-none' : ''}`}
+        >
           <div
-            className={`relative z-10 text-center mb-4 transition-all duration-600 ${
+            className={`relative z-10 text-center mb-3 sm:mb-4 transition-all duration-600 ${
               headerVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-2 pointer-events-none'
             }`}
           >
@@ -649,7 +727,7 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
               )}
             </div>
 
-            <h2 className="mt-2 text-2xl sm:text-[29px] font-bold tracking-[0.06em] text-[#1c1711]">
+            <h2 className="mt-1.5 sm:mt-2 text-2xl sm:text-[29px] font-bold tracking-[0.06em] text-[#1c1711]">
               {character.name}
               <span
                 className="font-editorial italic text-lg sm:text-xl font-normal ml-2"
@@ -666,6 +744,9 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
 
           <div
             key={`ssr-hero-${character.id}-${normalizedFinish}-${runId}`}
+            data-testid={inSequence ? 'current-reveal-card' : undefined}
+            data-character-id={inSequence ? character.id : undefined}
+            data-character-rarity={inSequence ? character.rarity : undefined}
             className={reducedMotion ? 'relative z-10' : 'ssr-weighted-arrive relative z-10'}
           >
             <CharacterCard3D
@@ -679,47 +760,50 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
             />
           </div>
 
-          <div
-            className={`relative z-10 mt-5 flex flex-col items-center gap-3 transition-all duration-500 ${
-              controlsReady ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3 pointer-events-none'
-            }`}
-          >
-            <p className="text-[11px] text-[#7b6e5c] tracking-[0.04em] text-center">
-              拖动倾斜赏玩 {domainMeta.label} 视差纹饰与金属光影，点击或横滑翻转查看五维档案
-            </p>
+          {!inSequence && (
+            <div
+              className={`relative z-10 mt-5 flex flex-col items-center gap-3 transition-all duration-500 ${
+                controlsReady ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3 pointer-events-none'
+              }`}
+            >
+              <p className="text-[11px] text-[#7b6e5c] tracking-[0.04em] text-center">
+                拖动倾斜赏玩 {domainMeta.label} 视差纹饰与金属光影，点击或横滑翻转查看五维档案
+              </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                data-testid="btn-flip-hero-card"
-                onClick={() => {
-                  soundEngine.playCardFlip();
-                  setHeroFlipped((f) => !f);
-                }}
-                className="px-5 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs sm:text-[13px] font-semibold cursor-pointer shadow-sm transition-colors"
-              >
-                {heroFlipped ? '翻回正面 · 殿堂闪卡' : '翻看背面 · 五维与档案'}
-              </button>
-              <button
-                type="button"
-                data-testid="btn-view-all-pack-results"
-                onClick={onViewAllResults}
-                className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#f8e7b8] to-[#ebd088] hover:from-[#faeec8] hover:to-[#efd898] border border-[#c99b3c] text-[#3d2906] text-xs sm:text-[13px] font-bold cursor-pointer shadow-xs transition-colors"
-              >
-                查看本包全部 {totalCards} 张卡牌 →
-              </button>
-              <button
-                type="button"
-                data-testid="btn-draw-again-hero"
-                onClick={onDrawAgain}
-                className="px-5 py-2.5 rounded-full bg-[#fbf9f4] hover:bg-[#f0e9da] border border-[#d6cab2] text-[#42382b] text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors"
-              >
-                再拆一包
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  data-testid="btn-flip-hero-card"
+                  onClick={() => {
+                    soundEngine.playCardFlip();
+                    setHeroFlipped((f) => !f);
+                  }}
+                  className="px-5 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs sm:text-[13px] font-semibold cursor-pointer shadow-sm transition-colors"
+                >
+                  {heroFlipped ? '翻回正面 · 殿堂闪卡' : '翻看背面 · 五维与档案'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="btn-view-all-pack-results"
+                  onClick={onViewAllResults}
+                  className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#f8e7b8] to-[#ebd088] hover:from-[#faeec8] hover:to-[#efd898] border border-[#c99b3c] text-[#3d2906] text-xs sm:text-[13px] font-bold cursor-pointer shadow-xs transition-colors"
+                >
+                  查看本包全部 {totalCards} 张卡牌 →
+                </button>
+                <button
+                  type="button"
+                  data-testid="btn-draw-again-hero"
+                  onClick={onDrawAgain}
+                  className="px-5 py-2.5 rounded-full bg-[#fbf9f4] hover:bg-[#f0e9da] border border-[#d6cab2] text-[#42382b] text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors"
+                >
+                  再拆一包
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
+      </div>
     </div>
   );
 };

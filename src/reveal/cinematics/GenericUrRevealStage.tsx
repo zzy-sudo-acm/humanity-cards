@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CharacterCard3D } from '../../components/CharacterCard3D';
 import { TactilePack3D } from '../../components/TactilePack3D';
 import { soundEngine } from '../../engine/soundEngine';
+import { useRevealPresentation } from '../revealPresentationContext';
 import type { RevealStageProps } from '../types';
+import { UrSkipButton } from './shared/UrCinematicShell';
 
 type GenericUrBeat = 'extract' | 'breach' | 'ascend' | 'triumph';
 
@@ -24,10 +26,25 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
 }) => {
   const [beat, setBeat] = useState<GenericUrBeat>(reducedMotion ? 'triumph' : 'extract');
   const [heroFlipped, setHeroFlipped] = useState(false);
+  const presentation = useRevealPresentation();
+  const inSequence = Boolean(presentation?.inSequence);
+  const isExiting = inSequence && presentation?.phase === 'exiting';
   const timersRef = useRef<number[]>([]);
   const notifiedRef = useRef(false);
   const onReachedRef = useRef(onReachedTriumph);
   onReachedRef.current = onReachedTriumph;
+
+  useEffect(() => {
+    if (!inSequence || !presentation) return;
+    presentation.registerFlipBridge({
+      flipped: heroFlipped,
+      toggle: () => {
+        soundEngine.playCardFlip();
+        setHeroFlipped((f) => !f);
+      },
+    });
+    return () => presentation.registerFlipBridge(null);
+  }, [heroFlipped, inSequence, presentation]);
 
   const clearTimers = useCallback(() => {
     for (const id of timersRef.current) window.clearTimeout(id);
@@ -62,12 +79,12 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
     const t1 = window.setTimeout(() => {
       setBeat('breach');
       soundEngine.playNewtonUrBreach();
-    }, 820);
+    }, inSequence ? 560 : 820);
 
     const t2 = window.setTimeout(() => {
       setBeat('ascend');
       soundEngine.playGenericUrReveal();
-    }, 1650);
+    }, inSequence ? 1360 : 1650);
 
     const t3 = window.setTimeout(() => {
       setBeat('triumph');
@@ -75,14 +92,14 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
         notifiedRef.current = true;
         onReachedRef.current();
       }
-    }, 3450);
+    }, inSequence ? 3150 : 3450);
 
     timersRef.current = [t1, t2, t3];
     return () => {
       clearTimers();
       soundEngine.stopCinematicAudio();
     };
-  }, [clearTimers, reducedMotion, runId]);
+  }, [clearTimers, inSequence, reducedMotion, runId]);
 
   const isDark = beat === 'breach' || beat === 'ascend';
 
@@ -90,7 +107,11 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
     <div
       data-testid="generic-ur-reveal-stage"
       data-reveal-beat={beat}
-      className="relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center"
+      className={
+        isDark
+          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
+          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
+      }
     >
       <div
         className="absolute inset-0 pointer-events-none transition-opacity duration-700"
@@ -102,24 +123,15 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
       />
 
       {beat !== 'triumph' && (
-        <button
-          type="button"
-          data-testid="btn-skip-reveal"
-          onClick={finishImmediately}
-          className={`absolute top-4 right-4 sm:top-6 sm:right-6 z-50 px-4 py-1.5 rounded-full backdrop-blur-md text-xs font-semibold tracking-[0.12em] transition-colors cursor-pointer ${
-            isDark
-              ? 'bg-white/14 hover:bg-white/24 border border-white/28 text-[#fff7e2]'
-              : 'bg-[#1f1a14]/82 hover:bg-[#1f1a14] border border-[#c99b3c]/45 text-[#fff7e2]'
-          }`}
-        >
-          跳过演出 →
-        </button>
+        <UrSkipButton darknessLevel={isDark ? 0.95 : 0.12} onSkip={finishImmediately} />
       )}
 
       {(beat === 'extract' || beat === 'breach') && (
         <div className="relative z-20 flex flex-col items-center justify-center px-4">
           <div
             className={`mb-7 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all duration-400 ${
+              inSequence && beat !== 'breach' ? 'opacity-0 translate-y-1 pointer-events-none' : 'opacity-100 translate-y-0'
+            } ${
               beat === 'breach'
                 ? 'bg-[#211809]/90 text-[#ffe6a3] border-[#e6be5c]'
                 : 'bg-[#fbf7ec] text-[#7c5c22] border-[#dfd0ae]'
@@ -132,7 +144,7 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
           <div className="relative flex items-center justify-center min-h-[420px]">
             <div
               key={`gur-slide-${runId}`}
-              className="ur-card-slide-out absolute z-20 w-[232px] h-[332px] sm:w-[258px] sm:h-[370px] rounded-[18px] p-[5px]"
+              className={`${inSequence ? 'seq-card-draw-rise' : 'ur-card-slide-out'} absolute z-20 w-[232px] h-[332px] sm:w-[258px] sm:h-[370px] rounded-[18px] p-[5px]`}
               style={{
                 background:
                   beat === 'breach'
@@ -157,9 +169,11 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
                 </div>
               </div>
             </div>
-            <div className="relative z-30 ur-pack-recede pointer-events-none">
-              <TactilePack3D pack={pack} size="md" displayOnly hidePeekingEdge />
-            </div>
+            {!inSequence && (
+              <div className="relative z-30 ur-pack-recede pointer-events-none">
+                <TactilePack3D pack={pack} size="md" displayOnly hidePeekingEdge />
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -187,8 +201,12 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
       )}
 
       {beat === 'triumph' && (
-        <div className="relative z-30 flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-4 py-6">
-          <div className="ur-banner-reveal text-center mb-4">
+        <div
+          className={`relative z-30 flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-4 ${
+            inSequence ? 'pt-11 pb-24 sm:pt-8 sm:pb-24' : 'py-6'
+          } ${isExiting && !reducedMotion ? 'tier-exit-ur pointer-events-none' : ''}`}
+        >
+          <div className="ur-banner-reveal text-center mb-3 sm:mb-4">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#fbf7eb] border border-[#cfb069] shadow-xs">
               <span className="font-mono-archival text-[10.5px] font-extrabold tracking-[0.22em] text-[#855708]">
                 ✦ UR · 至高群星
@@ -200,7 +218,7 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
                 </>
               )}
             </div>
-            <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-[0.06em] text-[#1c1711]">
+            <h2 className="mt-1.5 sm:mt-2 text-2xl sm:text-3xl font-bold tracking-[0.06em] text-[#1c1711]">
               {character.name}
               <span className="font-editorial italic text-lg sm:text-xl font-normal text-[#876220] ml-2">
                 {character.englishName}
@@ -208,7 +226,12 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
             </h2>
           </div>
 
-          <div className={reducedMotion ? '' : 'newton-weighted-arrive'}>
+          <div
+            data-testid={inSequence ? 'current-reveal-card' : undefined}
+            data-character-id={inSequence ? character.id : undefined}
+            data-character-rarity={inSequence ? character.rarity : undefined}
+            className={reducedMotion ? '' : 'newton-weighted-arrive'}
+          >
             <CharacterCard3D
               character={character}
               flipped={heroFlipped}
@@ -219,33 +242,35 @@ export const GenericUrRevealStage: React.FC<RevealStageProps> = ({
             />
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playCardFlip();
-                setHeroFlipped((f) => !f);
-              }}
-              className="px-5 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs sm:text-[13px] font-semibold cursor-pointer shadow-sm"
-            >
-              {heroFlipped ? '翻回正面 · 鎏金闪卡' : '翻看背面 · 五维与天赋'}
-            </button>
-            <button
-              type="button"
-              data-testid="btn-view-all-pack-results"
-              onClick={onViewAllResults}
-              className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#f8e7b8] to-[#ebd088] border border-[#c99b3c] text-[#3d2906] text-xs sm:text-[13px] font-bold cursor-pointer shadow-xs"
-            >
-              查看本包全部 {totalCards} 张卡牌 →
-            </button>
-            <button
-              type="button"
-              onClick={onDrawAgain}
-              className="px-5 py-2.5 rounded-full bg-[#fbf9f4] hover:bg-[#f0e9da] border border-[#d6cab2] text-[#42382b] text-xs sm:text-[13px] font-semibold cursor-pointer"
-            >
-              再拆一包
-            </button>
-          </div>
+          {!inSequence && (
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playCardFlip();
+                  setHeroFlipped((f) => !f);
+                }}
+                className="px-5 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs sm:text-[13px] font-semibold cursor-pointer shadow-sm"
+              >
+                {heroFlipped ? '翻回正面 · 鎏金闪卡' : '翻看背面 · 五维与天赋'}
+              </button>
+              <button
+                type="button"
+                data-testid="btn-view-all-pack-results"
+                onClick={onViewAllResults}
+                className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#f8e7b8] to-[#ebd088] border border-[#c99b3c] text-[#3d2906] text-xs sm:text-[13px] font-bold cursor-pointer shadow-xs"
+              >
+                查看本包全部 {totalCards} 张卡牌 →
+              </button>
+              <button
+                type="button"
+                onClick={onDrawAgain}
+                className="px-5 py-2.5 rounded-full bg-[#fbf9f4] hover:bg-[#f0e9da] border border-[#d6cab2] text-[#42382b] text-xs sm:text-[13px] font-semibold cursor-pointer"
+              >
+                再拆一包
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

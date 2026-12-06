@@ -1,30 +1,377 @@
-.draw-cinematic [data-testid="btn-skip-reveal"] { display: none; }
+/* =========================================================================
+   HUMANITY CARDS — SEQUENTIAL MUSEUM DRAW STAGE CHOREOGRAPHY
+   Focused on physical tactility, clear 5-tier rarity escalation, smooth
+   Entrance -> Hold -> Exit continuity, and whisper-quiet gallery chrome.
+   ========================================================================= */
 
-.draw-cinematic-controls {
-  position: fixed;
-  z-index: 60;
-  top: 4.25rem;
-  right: clamp(.5rem, 3vw, 2rem);
-  display: flex;
-  align-items: center;
-  gap: .375rem;
-  border-radius: .625rem;
-  padding: .125rem .25rem .125rem .625rem;
-  background: #282119;
-  color: #fff6e4;
+/* ---------------- 1. PHASE 0: PACK UNSEAL TRANSITION ---------------- */
+
+@keyframes packUnsealRecede {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  42% {
+    transform: translate3d(0, 96px, 0) scale(0.96);
+    opacity: 0.96;
+  }
+  100% {
+    transform: translate3d(0, 235px, 0) scale(0.84);
+    opacity: 0;
+  }
 }
 
-.draw-cinematic-button {
+@keyframes packUnsealDeckRise {
+  0% {
+    transform: translate3d(0, 24px, 0) scale(0.84);
+    opacity: 0.92;
+  }
+  58% {
+    transform: translate3d(0, -14px, 0) scale(1.01);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.99);
+    opacity: 0;
+  }
+}
+
+@keyframes packUnsealLightBreath {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  44% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.24);
+  }
+}
+
+.pack-unseal-pack-recede {
+  animation: packUnsealRecede 0.76s cubic-bezier(0.32, 0.08, 0.22, 1) forwards;
+}
+
+.pack-unseal-deck-rise {
+  animation: packUnsealDeckRise 0.76s cubic-bezier(0.2, 0.86, 0.24, 1) forwards;
+}
+
+.pack-unseal-light-breath {
+  background: radial-gradient(
+    circle 340px at 50% 46%,
+    rgba(255, 248, 224, 0.88) 0%,
+    rgba(226, 198, 134, 0.24) 44%,
+    transparent 74%
+  );
+  animation: packUnsealLightBreath 0.76s ease-out forwards;
+}
+
+/* ---------------- 2. SEQUENCE PRE-BREACH DECK CARD RISE (UR / SSR / EX) ---------------- */
+
+@keyframes seqCardDrawRise {
+  0% {
+    opacity: 0;
+    transform: perspective(1200px) translate3d(0, 56px, 0) scale(0.88) rotateX(10deg);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(1200px) translate3d(0, -4px, 0) scale(1.01) rotateX(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1200px) translate3d(0, 0, 0) scale(1) rotateX(0deg);
+  }
+}
+
+.seq-card-draw-rise {
+  animation: seqCardDrawRise 0.52s cubic-bezier(0.18, 0.88, 0.24, 1) both;
+}
+
+/* ---------------- 3. TIERED STANDARD ENTRANCE CHOREOGRAPHY (N / R / SR) ---------------- */
+
+/* N (星火档案): Natural archival cotton cardstock glide — swift, quiet, tactile (0.36s) */
+@keyframes tierArriveN {
+  0% {
+    opacity: 0.18;
+    transform: perspective(1350px) translate3d(0, 42px, 0) scale(0.95) rotateZ(-2.2deg) rotateY(-18deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1350px) translate3d(0, 0, 0) scale(1) rotateZ(0deg) rotateY(0deg);
+  }
+}
+
+.tier-arrive-n {
+  animation: tierArriveN 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* R (文明典藏): Crisp porcelain-cerulean oblique glaze-catch presentation turn (0.54s) */
+@keyframes tierArriveR {
+  0% {
+    opacity: 0.12;
+    transform: perspective(1400px) translate3d(0, 54px, 0) scale(0.9) rotateY(-46deg) rotateX(6deg);
+  }
+  66% {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, -3px, 0) scale(1.012) rotateY(3.2deg) rotateX(-0.8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 0) scale(1) rotateY(0deg) rotateX(0deg);
+  }
+}
+
+.tier-arrive-r {
+  animation: tierArriveR 0.54s cubic-bezier(0.18, 0.9, 0.26, 1) both;
+}
+
+/* SR (传奇先驱): Sculptural sterling-amethyst weighted vitrine unveiling (0.74s after 0.28s focus beat) */
+@keyframes tierArriveSr {
+  0% {
+    opacity: 0;
+    filter: brightness(1.18) contrast(0.97);
+    transform: perspective(1480px) translate3d(0, 40px, 0) scale(0.84) rotateY(-62deg) rotateX(9deg);
+  }
+  42% {
+    opacity: 1;
+    filter: brightness(1.06) contrast(1);
+    transform: perspective(1480px) translate3d(0, 4px, 0) scale(0.985) rotateY(-12deg) rotateX(2.4deg);
+  }
+  76% {
+    opacity: 1;
+    filter: brightness(1.01) contrast(1);
+    transform: perspective(1480px) translate3d(0, -2px, 0) scale(1.008) rotateY(2deg) rotateX(-0.5deg);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1) contrast(1);
+    transform: perspective(1480px) translate3d(0, 0, 0) scale(1) rotateY(0deg) rotateX(0deg);
+  }
+}
+
+.tier-arrive-sr {
+  animation: tierArriveSr 0.74s cubic-bezier(0.15, 0.88, 0.22, 1) both;
+}
+
+/* ---------------- 4. TIERED GRACEFUL EXIT CHOREOGRAPHY (ARCHIVE DISMISSAL) ---------------- */
+
+/* N: Quick crisp folio sweep into collection stack (0.24s) */
+@keyframes tierExitN {
+  0% {
+    opacity: 1;
+    transform: perspective(1350px) translate3d(0, 0, 0) scale(1) rotateZ(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1350px) translate3d(-44px, -28px, 0) scale(0.93) rotateZ(-3.2deg);
+  }
+}
+
+.tier-exit-n {
+  animation: tierExitN 0.24s cubic-bezier(0.4, 0, 0.65, 1) forwards;
+}
+
+/* R: Smooth porcelain oblique dismissal (0.26s) */
+@keyframes tierExitR {
+  0% {
+    opacity: 1;
+    transform: perspective(1400px) translate3d(0, 0, 0) scale(1) rotateY(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1400px) translate3d(-52px, -24px, 0) scale(0.92) rotateY(16deg);
+  }
+}
+
+.tier-exit-r {
+  animation: tierExitR 0.26s cubic-bezier(0.38, 0, 0.62, 1) forwards;
+}
+
+/* SR: Dignified sterling-silver ascending glide (0.30s) */
+@keyframes tierExitSr {
+  0% {
+    opacity: 1;
+    transform: perspective(1450px) translate3d(0, 0, 0) scale(1) rotateX(0deg) rotateY(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1450px) translate3d(-24px, -38px, 0) scale(0.9) rotateX(7deg) rotateY(18deg);
+  }
+}
+
+.tier-exit-sr {
+  animation: tierExitSr 0.3s cubic-bezier(0.36, 0, 0.58, 1) forwards;
+}
+
+/* SSR: Ceremonial poised elevation exhale (0.32s) */
+@keyframes tierExitSsr {
+  0% {
+    opacity: 1;
+    transform: perspective(1500px) translate3d(0, 0, 0) scale(1) rotateX(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1500px) translate3d(0, -44px, 0) scale(0.91) rotateX(8deg);
+  }
+}
+
+.tier-exit-ssr {
+  animation: tierExitSsr 0.32s cubic-bezier(0.34, 0, 0.56, 1) forwards;
+}
+
+/* UR / EX: Serene weighted monograph curtain dissolve (0.34s) */
+@keyframes tierExitUr {
+  0% {
+    opacity: 1;
+    filter: brightness(1);
+    transform: perspective(1550px) translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    filter: brightness(1.08);
+    transform: perspective(1550px) translate3d(0, -34px, 0) scale(0.935);
+  }
+}
+
+.tier-exit-ur {
+  animation: tierExitUr 0.34s cubic-bezier(0.32, 0, 0.54, 1) forwards;
+}
+
+/* ---------------- 5. WHISPER-QUIET FLOATING SEQUENCE CHROME ---------------- */
+
+.reveal-hud-pill-light {
+  background: rgba(251, 249, 244, 0.78);
+  border: 1px solid rgba(196, 180, 150, 0.55);
+  color: #3d3326;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(42, 32, 18, 0.06);
+}
+
+.reveal-hud-pill-dark {
+  background: rgba(16, 15, 20, 0.56);
+  border: 1px solid rgba(255, 242, 206, 0.24);
+  color: #fff6df;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+}
+
+.reveal-hold-bar {
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-advance-cue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   min-height: 2.75rem;
-  padding: .25rem .5rem;
-  border-radius: .375rem;
-  color: #fff6e4;
-  font-size: .75rem;
+  padding: 0.55rem 1.45rem;
+  border-radius: 9999px;
+  background: #211b14;
+  color: #fbf5e8;
+  font-size: 0.8125rem;
   font-weight: 650;
-  white-space: nowrap;
+  letter-spacing: 0.08em;
+  box-shadow: 0 10px 24px rgba(34, 26, 15, 0.18), inset 0 1px 0 rgba(255, 244, 214, 0.14);
+  transition: transform 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
   cursor: pointer;
 }
 
-.draw-cinematic-button:hover { background: #ffffff1c; }
+.reveal-advance-cue:hover {
+  background: #352a1e;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(34, 26, 15, 0.22), inset 0 1px 0 rgba(255, 244, 214, 0.18);
+}
 
-.draw-reveal-stage { position: relative; }
+.reveal-advance-cue:active {
+  transform: translateY(0);
+}
+
+.reveal-ghost-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(190, 174, 144, 0.65);
+  background: rgba(251, 249, 244, 0.82);
+  color: #4f4232;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(8px);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  cursor: pointer;
+}
+
+.reveal-ghost-action:hover {
+  background: #f5efe2;
+  border-color: rgba(168, 134, 68, 0.72);
+  color: #1f1912;
+}
+
+/* ---------------- 6. CONCISE EXHIBITION RESULTS OVERVIEW ---------------- */
+
+@keyframes resultsCardUnfurl {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.965);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.results-card-unfurl {
+  animation: resultsCardUnfurl 0.42s cubic-bezier(0.2, 0.9, 0.26, 1) both;
+}
+
+.results-card-tile {
+  transition: transform 220ms cubic-bezier(0.2, 0.9, 0.26, 1), box-shadow 220ms ease;
+}
+
+.results-card-tile:hover {
+  transform: translateY(-4px);
+}
+
+.results-card-aura-ur {
+  box-shadow: 0 10px 26px rgba(176, 128, 34, 0.26), 0 0 0 1px rgba(214, 170, 74, 0.55);
+}
+
+.results-card-aura-ssr {
+  box-shadow: 0 8px 22px rgba(154, 112, 38, 0.18), 0 0 0 1px rgba(202, 158, 72, 0.42);
+}
+
+.results-card-aura-ex {
+  box-shadow: 0 10px 26px rgba(38, 168, 150, 0.26), 0 0 0 1px rgba(93, 245, 216, 0.52);
+}
+
+.results-card-aura-sr {
+  box-shadow: 0 6px 16px rgba(92, 66, 142, 0.14), 0 0 0 1px rgba(156, 128, 212, 0.34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pack-unseal-pack-recede,
+  .pack-unseal-deck-rise,
+  .pack-unseal-light-breath,
+  .seq-card-draw-rise,
+  .tier-arrive-n,
+  .tier-arrive-r,
+  .tier-arrive-sr,
+  .tier-exit-n,
+  .tier-exit-r,
+  .tier-exit-sr,
+  .tier-exit-ssr,
+  .tier-exit-ur,
+  .results-card-unfurl {
+    animation: none !important;
+  }
+}

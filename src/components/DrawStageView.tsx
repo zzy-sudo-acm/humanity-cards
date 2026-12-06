@@ -1,11 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { PACKS, PACK_MAP, PACK_TIER_META } from '../config/packs';
+import type { CharacterRarity } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
 import type { DrawnCharacterResult, PackAccess, PackBlock, PackOpening, PackQuote } from '../hooks/useMuseumGameState';
-import { resolveLowTierFlipEffect } from '../reveal/lowTierFlipMeta';
-import { resolveRevealDirector } from '../reveal/revealRegistry';
 import { initialPackReveal, packRevealReducer } from '../reveal/packRevealFlow';
-import { UrExtractionOverlay } from '../reveal/cinematics/shared/UrCinematicShell';
+import { PackUnsealStage } from '../reveal/PackUnsealStage';
+import {
+  RevealPresentationProvider,
+  type DirectorFlipBridge,
+  type RevealPresentationContextValue,
+} from '../reveal/revealPresentationContext';
+import { resolveRevealDirector } from '../reveal/revealRegistry';
+import { StandardTierRevealStage } from '../reveal/StandardTierRevealStage';
 import type { PackDefinition, PackId } from '../types/game';
 import '../styles/drawStage.css';
 import { CharacterCard3D, CharacterCardThumbnail } from './CharacterCard3D';
@@ -25,6 +31,26 @@ const PACK_BLOCK_COPY: Record<Exclude<PackBlock, 'unavailable'>, string> = {
   capacity: '符合此包条件的未收藏人物不足，礼匣库存已保留。可换其他卡包。',
   funds: '馆藏币不足，可换价格更低的卡包。',
   changed: '可抽张数、价格或库存已更新，请确认后再拆。',
+};
+
+const RARITY_ORDER_DESC: CharacterRarity[] = ['EX', 'UR', 'SSR', 'SR', 'R', 'N'];
+
+const RARITY_PIP_COLORS: Record<CharacterRarity, { light: string; dark: string; text: string }> = {
+  N: { light: '#a39682', dark: '#a39682', text: '#6e6250' },
+  R: { light: '#4888b8', dark: '#7ac2ed', text: '#2c6082' },
+  SR: { light: '#7d59bd', dark: '#c0a4f5', text: '#5e3d94' },
+  SSR: { light: '#c9932c', dark: '#f2cb72', text: '#8c5d10' },
+  UR: { light: '#b87d14', dark: '#ffdf85', text: '#8f5a06' },
+  EX: { light: '#1a9987', dark: '#6ef7de', text: '#0d6e60' },
+};
+
+const DIRECTOR_EXIT_MS: Record<CharacterRarity, number> = {
+  N: 240,
+  R: 260,
+  SR: 300,
+  SSR: 320,
+  UR: 340,
+  EX: 340,
 };
 
 interface DrawStageViewProps {
@@ -66,13 +92,11 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   const results = packFlow?.cards;
   const revealIndex = packFlow?.index ?? 0;
   const currentReveal = results?.[revealIndex];
-  const playing = phase === 'performing';
-  const Director = playing ? currentReveal?.director?.Component : undefined;
-  const lowTierFlip = playing && currentReveal && !Director
-    ? resolveLowTierFlipEffect(currentReveal.character.rarity, reducedMotion)
-    : null;
-  const hasNextCard = !!results && revealIndex + 1 < results.length;
-  const cardEvent = { runId, index: revealIndex };
+  const inCardSequence = phase === 'performing' || phase === 'inspecting' || phase === 'exiting';
+  const useDirectorStage = Boolean(inCardSequence && packFlow?.usedDirector && currentReveal?.director);
+  const Director = useDirectorStage ? currentReveal?.director?.Component : undefined;
+  const hasNextCard = Boolean(results && revealIndex + 1 < results.length);
+
   const [openNotice, setOpenNotice] = useState('');
   const [packResetKey, setPackResetKey] = useState(0);
   const [demoRip, setDemoRip] = useState<{ id: number; direction: TearDirection } | null>(null);
@@ -84,12 +108,19 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   });
 
   const [revealFlipped, setRevealFlipped] = useState(false);
+  const [directorFlipped, setDirectorFlipped] = useState(false);
+  const [cinemaDarkness, setCinemaDarkness] = useState(0);
   const [inspectResultItem, setInspectResultItem] = useState<DrawnCharacterResult | null>(null);
   const [inspectResultFlipped, setInspectResultFlipped] = useState(false);
+
   const openingRef = useRef(false);
   const mountedRef = useRef(false);
+  const directorSkipRef = useRef<(() => void) | null>(null);
+  const directorFlipToggleRef = useRef<(() => void) | null>(null);
+  const backdropPressValidRef = useRef(false);
+  const cardEnterTsRef = useRef(0);
   const stageHeadingRef = useRef<HTMLHeadingElement>(null);
-  const revealProgressRef = useRef<HTMLParagraphElement>(null);
+  const revealProgressRef = useRef<HTMLDivElement>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const selectedPack: PackDefinition = PACK_MAP[selectedPackId] ?? PACKS[0];
@@ -127,6 +158,17 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     return Array.from(new Set(baseIds));
   }, [inventoryPackIds, rotatingShelfIds]);
 
+  const resultsRaritySummary = useMemo(() => {
+    if (!results) return [];
+    const counts = new Map<CharacterRarity, number>();
+    for (const item of results) {
+      counts.set(item.character.rarity, (counts.get(item.character.rarity) ?? 0) + 1);
+    }
+    return RARITY_ORDER_DESC
+      .filter((rarity) => (counts.get(rarity) ?? 0) > 0)
+      .map((rarity) => ({ rarity, count: counts.get(rarity) ?? 0 }));
+  }, [results]);
+
   const selectPack = (id: PackId) => {
     if (openingRef.current) return;
     soundEngine.playClick();
@@ -144,8 +186,19 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
+
+  // Reset per-card UI states cleanly on every card change
+  useEffect(() => {
+    setRevealFlipped(false);
+    setDirectorFlipped(false);
+    setCinemaDarkness(0);
+    backdropPressValidRef.current = false;
+    cardEnterTsRef.current = performance.now();
+  }, [runId, revealIndex, phase === 'sealed']);
 
   const handleTearComplete = useCallback(async () => {
     if (openingRef.current || phase !== 'sealed' || !affordInfo.ok) return;
@@ -187,6 +240,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   }, [affordInfo, onOpenPack, phase, reducedMotion, selectedPackId]);
 
   const handleResetToSealed = () => {
+    soundEngine.playClick();
     dispatch({ type: 'reset' });
     window.scrollTo({ top: 0, behavior: 'instant' });
     setDemoRip(null);
@@ -202,34 +256,169 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     }));
   };
 
-  useEffect(() => {
-    if (phase === 'extracting' || (playing && !Director)) {
-      return () => soundEngine.stopCinematicAudio();
-    }
-  }, [Director, phase, playing]);
-
+  // Sync reducedMotion live toggles gracefully
   useEffect(() => {
     if (!reducedMotion) return;
     if (phase === 'extracting') dispatch({ type: 'extracted', runId, reducedMotion: true });
-    if (playing && !Director) dispatch({ type: 'finished', runId, index: revealIndex });
-  }, [Director, phase, playing, reducedMotion, revealIndex, runId]);
+    if (phase === 'performing' && !useDirectorStage) {
+      dispatch({ type: 'finished', runId, index: revealIndex });
+    }
+    if (phase === 'exiting') {
+      dispatch({ type: 'exited', runId, index: revealIndex, reducedMotion: true });
+    }
+  }, [phase, reducedMotion, revealIndex, runId, useDirectorStage]);
 
+  // Director exit choreography completion timer (keeps UR / SSR / EX mounted during graceful exit)
   useEffect(() => {
-    if (phase === 'inspecting') revealProgressRef.current?.focus({ preventScroll: true });
+    if (phase !== 'exiting' || !useDirectorStage || !currentReveal) return;
+    if (reducedMotion) {
+      dispatch({ type: 'exited', runId, index: revealIndex, reducedMotion: true });
+      return;
+    }
+    const duration = DIRECTOR_EXIT_MS[currentReveal.character.rarity] ?? 320;
+    const timer = window.setTimeout(() => {
+      dispatch({ type: 'exited', runId, index: revealIndex, reducedMotion: false });
+    }, duration);
+    return () => window.clearTimeout(timer);
+  }, [currentReveal, phase, reducedMotion, revealIndex, runId, useDirectorStage]);
+
+  // Accessible focus guidance on phase transitions
+  useEffect(() => {
     if (phase === 'results') resultsHeadingRef.current?.focus({ preventScroll: true });
-  }, [phase, revealIndex]);
+  }, [phase]);
 
-  const finishPerformance = () => dispatch({ type: 'finished', ...cardEvent });
-  const skipPerformance = (remaining: boolean) => dispatch({ type: 'skip', remaining, ...cardEvent });
-  const nextCard = () => {
-    setRevealFlipped(false);
-    dispatch({ type: 'next', reducedMotion, ...cardEvent });
-  };
+  const finishPerformance = useCallback(() => {
+    dispatch({ type: 'finished', runId, index: revealIndex });
+  }, [revealIndex, runId]);
 
-  const setCardSide = (flipped: boolean) => {
+  const completeExit = useCallback(() => {
+    dispatch({ type: 'exited', runId, index: revealIndex, reducedMotion });
+  }, [reducedMotion, revealIndex, runId]);
+
+  const skipPerformance = useCallback(
+    (remaining: boolean) => {
+      if (useDirectorStage && phase === 'performing') {
+        directorSkipRef.current?.();
+      } else {
+        soundEngine.stopCinematicAudio();
+      }
+      dispatch({ type: 'skip', remaining, runId, index: revealIndex });
+    },
+    [phase, revealIndex, runId, useDirectorStage]
+  );
+
+  const advanceCard = useCallback(() => {
+    if (phase !== 'inspecting' || !currentReveal) return;
+    if (!reducedMotion) {
+      soundEngine.playCardDismiss(currentReveal.character.rarity);
+    } else {
+      soundEngine.playClick();
+    }
+    dispatch({ type: 'begin-exit', reducedMotion, runId, index: revealIndex });
+  }, [currentReveal, phase, reducedMotion, revealIndex, runId]);
+
+  const setCardSide = useCallback((flipped: boolean) => {
     soundEngine.playCardFlip();
     setRevealFlipped(flipped);
+  }, []);
+
+  const toggleActiveCardFlip = useCallback(() => {
+    if (phase !== 'inspecting') return;
+    if (useDirectorStage) {
+      directorFlipToggleRef.current?.();
+    } else {
+      setCardSide(!revealFlipped);
+    }
+  }, [phase, revealFlipped, setCardSide, useDirectorStage]);
+
+  // Keyboard ergonomics during Hold (ArrowRight -> next card, F -> flip front/back)
+  useEffect(() => {
+    if (phase !== 'inspecting' || inspectResultItem) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && target.closest('button, a, input, textarea, select, [role="button"]')) {
+        if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          advanceCard();
+        }
+        return;
+      }
+      if (event.key === 'ArrowRight' || event.key === 'Enter') {
+        event.preventDefault();
+        advanceCard();
+      } else if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        toggleActiveCardFlip();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [advanceCard, inspectResultItem, phase, toggleActiveCardFlip]);
+
+  // Stable context callbacks for Directors (UR / SSR / EX)
+  const registerSkipHandler = useCallback((handler: (() => void) | null) => {
+    directorSkipRef.current = handler;
+  }, []);
+
+  const registerFlipBridge = useCallback((bridge: DirectorFlipBridge | null) => {
+    directorFlipToggleRef.current = bridge ? bridge.toggle : null;
+    if (bridge) {
+      setDirectorFlipped((prev) => (prev === bridge.flipped ? prev : bridge.flipped));
+    }
+  }, []);
+
+  const updateCinemaDarkness = useCallback((darkness: number) => {
+    setCinemaDarkness((prev) => (Math.abs(prev - darkness) < 0.04 ? prev : darkness));
+  }, []);
+
+  const presentationValue = useMemo<RevealPresentationContextValue>(
+    () => ({
+      inSequence: true,
+      cardIndex: revealIndex,
+      totalCards: results?.length ?? 0,
+      phase: phase === 'exiting' ? 'exiting' : phase === 'inspecting' ? 'inspecting' : 'performing',
+      registerSkipHandler,
+      registerFlipBridge,
+      setCinemaDarkness: updateCinemaDarkness,
+    }),
+    [phase, registerFlipBridge, registerSkipHandler, results?.length, revealIndex, updateCinemaDarkness]
+  );
+
+  // Backdrop click-to-advance handler: strictly ignores card clicks/drags & buttons
+  const isInteractiveTarget = (target: EventTarget | null): boolean => {
+    if (!(target instanceof Element)) return false;
+    return Boolean(target.closest('.ur-card-scene, button, a, input, dialog, [data-no-stage-advance]'));
   };
+
+  const handleStagePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    backdropPressValidRef.current = !isInteractiveTarget(event.target);
+  };
+
+  const handleStageClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!backdropPressValidRef.current || isInteractiveTarget(event.target)) {
+      backdropPressValidRef.current = false;
+      return;
+    }
+    backdropPressValidRef.current = false;
+
+    if (phase === 'inspecting') {
+      advanceCard();
+      return;
+    }
+
+    // For quick standard-tier entrances (N / R / SR), tapping backdrop after a short 140ms
+    // guard settles the card smoothly into Hold without ever accidentally skipping past it.
+    if (phase === 'performing' && !useDirectorStage && performance.now() - cardEnterTsRef.current > 140) {
+      skipPerformance(false);
+    }
+  };
+
+  const isDarkHud = useDirectorStage && cinemaDarkness > 0.25 && phase === 'performing';
+  const activeFlipped = useDirectorStage ? directorFlipped : revealFlipped;
+  const showSkipCurrentBtn =
+    phase === 'performing' &&
+    (useDirectorStage || currentReveal?.character.rarity === 'SR');
+  const showSkipRemainingBtn = hasNextCard && !packFlow?.skipRemaining;
 
   return (
     <section
@@ -628,30 +817,121 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
         </div>
       )}
 
+      {/* ================= VIEW 2: CRISP PACK UNSEAL TRANSITION ================= */}
       {phase === 'extracting' && results && (
-        <div
-          onAnimationStart={(event) => {
-            if (event.animationName === 'urCardSlideFromPack') soundEngine.playCardExtractSlide();
-          }}
-          onAnimationEnd={(event) => {
-            if (event.animationName === 'urPackRecede') dispatch({ type: 'extracted', runId, reducedMotion });
-          }}
-        >
-          <UrExtractionOverlay
-            pack={selectedPack}
-            totalCards={results.length}
-            runId={runId}
-            isBreached={false}
-            breachAccentHex="#b58b35"
-            breachGlowRgba="rgba(181,139,53,0.2)"
-          />
-        </div>
+        <PackUnsealStage
+          pack={selectedPack}
+          totalCards={results.length}
+          runId={runId}
+          onComplete={() => dispatch({ type: 'extracted', runId, reducedMotion })}
+        />
       )}
 
-      {currentReveal && results && (playing || phase === 'inspecting') && (
-        <>
-          {Director && (
-            <div className="draw-cinematic" inert>
+      {/* ================= VIEW 3: SEQUENTIAL CARD-FIRST REVEAL STAGE ================= */}
+      {currentReveal && results && inCardSequence && (
+        <RevealPresentationProvider value={presentationValue}>
+          <div
+            data-testid="pack-card-sequence"
+            data-reveal-phase={phase}
+            data-reveal-index={revealIndex}
+            data-reveal-rarity={currentReveal.character.rarity}
+            onPointerDown={handleStagePointerDown}
+            onClick={handleStageClick}
+            className={`relative flex-1 w-full min-h-[calc(100vh-4rem)] flex flex-col items-center justify-center ${
+              phase === 'inspecting' ? 'cursor-pointer' : ''
+            }`}
+          >
+            {/* Floating Whisper-Quiet Top Sequence HUD (progress pips + refined skip controls) */}
+            <div
+              data-no-stage-advance
+              className={`fixed inset-x-0 z-[60] pointer-events-none flex items-center justify-between gap-2 px-3 sm:px-6 transition-[top] duration-300 ${
+                isDarkHud ? 'top-3.5 sm:top-5' : 'top-[4.35rem] sm:top-[4.6rem]'
+              }`}
+            >
+              {/* Left: Minimal Archival Counter + Non-Spoiling Revealed Rarity Pips */}
+              <div
+                ref={revealProgressRef}
+                role="status"
+                aria-live="polite"
+                tabIndex={-1}
+                data-testid="pack-reveal-progress"
+                className={`pointer-events-auto inline-flex items-center gap-2.5 rounded-full px-3 py-1.5 transition-colors duration-300 focus:outline-none ${
+                  isDarkHud ? 'reveal-hud-pill-dark' : 'reveal-hud-pill-light'
+                }`}
+              >
+                <span className="font-mono-archival text-[11px] font-bold tracking-[0.14em] tabular-nums">
+                  <span className="sr-only">揭晓进度 </span>
+                  {String(revealIndex + 1).padStart(2, '0')} / {String(results.length).padStart(2, '0')}
+                </span>
+
+                {results.length > 1 && (
+                  <span className="hidden min-[380px]:inline-flex items-center gap-1" aria-hidden="true">
+                    {results.map((card, idx) => {
+                      const isRevealed = idx < revealIndex || (idx === revealIndex && phase !== 'performing');
+                      const isCurrent = idx === revealIndex;
+                      const pipColor = isRevealed
+                        ? isDarkHud
+                          ? RARITY_PIP_COLORS[card.character.rarity].dark
+                          : RARITY_PIP_COLORS[card.character.rarity].light
+                        : isDarkHud
+                          ? 'rgba(255, 244, 218, 0.25)'
+                          : 'rgba(130, 114, 90, 0.26)';
+                      return (
+                        <span
+                          key={card.character.id}
+                          className="rounded-full transition-all duration-300"
+                          style={{
+                            width: isCurrent ? '12px' : '5px',
+                            height: '5px',
+                            backgroundColor: isCurrent && !isRevealed
+                              ? isDarkHud
+                                ? 'rgba(255, 246, 224, 0.72)'
+                                : '#6e604c'
+                              : pipColor,
+                            opacity: isCurrent ? 1 : isRevealed ? 0.92 : 0.65,
+                          }}
+                        />
+                      );
+                    })}
+                  </span>
+                )}
+              </div>
+
+              {/* Right: Clean, Unobtrusive Skip Controls (only when relevant) */}
+              <div className="pointer-events-auto flex items-center gap-1.5">
+                {showSkipCurrentBtn && (
+                  <button
+                    type="button"
+                    data-testid="btn-skip-current"
+                    onClick={() => skipPerformance(false)}
+                    className={`min-h-9 sm:min-h-8 px-3 sm:px-3.5 rounded-full text-[11.5px] font-semibold tracking-[0.06em] transition-colors cursor-pointer ${
+                      isDarkHud
+                        ? 'reveal-hud-pill-dark hover:bg-white/20'
+                        : 'reveal-hud-pill-light hover:bg-[#f2eadb]'
+                    }`}
+                  >
+                    跳过演出
+                  </button>
+                )}
+                {showSkipRemainingBtn && (
+                  <button
+                    type="button"
+                    data-testid="btn-skip-remaining"
+                    onClick={() => skipPerformance(true)}
+                    className={`min-h-9 sm:min-h-8 px-3 sm:px-3.5 rounded-full text-[11.5px] font-semibold tracking-[0.04em] transition-colors cursor-pointer ${
+                      isDarkHud
+                        ? 'bg-black/30 hover:bg-white/15 border border-white/18 text-[#e8dcc4]'
+                        : 'bg-[#fbf9f4]/68 hover:bg-[#f2eadb] border border-[#d6c9b0]/75 text-[#6b5c47]'
+                    }`}
+                  >
+                    跳过余下动画
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Active Card Stage: Fullscreen Exclusive Director (UR/SSR/EX) OR Tiered Museum Stage (N/R/SR) */}
+            {Director ? (
               <Director
                 key={`${runId}-${revealIndex}`}
                 character={currentReveal.character}
@@ -662,125 +942,179 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                 runId={runId}
                 reducedMotion={reducedMotion}
                 onReachedTriumph={finishPerformance}
-                onViewAllResults={finishPerformance}
-                onDrawAgain={finishPerformance}
+                onViewAllResults={advanceCard}
+                onDrawAgain={advanceCard}
               />
-            </div>
-          )}
-
-          <div
-            data-testid="pack-card-sequence"
-            className={Director ? 'draw-reveal-controls' : 'draw-reveal-stage mx-auto flex w-full flex-col items-center px-1 py-5 text-center sm:px-4'}
-          >
-            <div className={Director ? 'draw-cinematic-controls' : 'contents'}>
-              <p
-                ref={revealProgressRef}
-                role="status"
-                tabIndex={-1}
-                data-testid="pack-reveal-progress"
-                className="text-sm font-bold tabular-nums"
-              >
-                <span className="sr-only">揭晓进度 </span>{revealIndex + 1} / {results.length}
-              </p>
-              {Director && (
-                <div className="flex flex-wrap justify-end gap-1">
-                  <button type="button" className="draw-cinematic-button" onClick={() => skipPerformance(false)}>跳过当前演出</button>
-                  {hasNextCard && <button type="button" className="draw-cinematic-button" onClick={() => skipPerformance(true)}>跳过剩余演出</button>}
-                </div>
-              )}
-            </div>
-
-            {!Director && (
-              <>
-                <div
-                  key={`${runId}-${revealIndex}`}
-                  data-testid="current-reveal-card"
-                  data-character-id={currentReveal.character.id}
-                  className={`mt-4 rounded-[18px] ${lowTierFlip?.cardAnimClass ?? ''}`}
-                  inert={playing}
-                  onAnimationStart={(event) => {
-                    if (event.target !== event.currentTarget || !event.animationName.startsWith('stdFlipSettle')) return;
-                    soundEngine.playCardFlip(true);
-                    if (lowTierFlip?.audioTier) soundEngine.playLowTierFlipCue(lowTierFlip.audioTier, true);
-                  }}
-                  onAnimationEnd={(event) => {
-                    if (event.animationName === lowTierFlip?.completionAnimation) finishPerformance();
-                  }}
-                >
-                  <CharacterCard3D
-                    character={currentReveal.character}
-                    finish={currentReveal.finish}
-                    flipped={revealFlipped}
-                    onFlipChange={setCardSide}
-                    reducedMotion={reducedMotion}
-                    entryGlint={!!currentReveal.director && !reducedMotion && !packFlow?.skipRemaining}
-                    revealOverlay={lowTierFlip?.overlayKind}
-                  />
-                </div>
-                <div className="mt-5 flex min-h-11 flex-wrap items-center justify-center gap-2">
-                  {playing ? (
-                    <button type="button" className="museum-button" onClick={() => skipPerformance(false)}>跳过当前演出</button>
-                  ) : (
-                    <button type="button" className="museum-button" onClick={() => setCardSide(!revealFlipped)}>
-                      {revealFlipped ? '翻回正面' : '翻看背面'}
-                    </button>
-                  )}
-                  {phase === 'inspecting' && (
-                    <button
-                      key={revealIndex}
-                      type="button"
-                      className="museum-button museum-button-primary"
-                      data-testid="btn-next-reveal"
-                      onClick={(event) => {
-                        if (event.detail <= 1) nextCard();
-                      }}
-                    >
-                      {hasNextCard ? '下一张' : '查看结果'}
-                    </button>
-                  )}
-                  {hasNextCard && !packFlow?.skipRemaining && (
-                    <button type="button" className="museum-button" onClick={() => skipPerformance(true)}>跳过剩余演出</button>
-                  )}
-                </div>
-              </>
+            ) : (
+              <StandardTierRevealStage
+                key={`${runId}-${revealIndex}`}
+                character={currentReveal.character}
+                finish={currentReveal.finish}
+                phase={phase}
+                runId={runId}
+                cardIndex={revealIndex}
+                flipped={revealFlipped}
+                onFlipChange={setCardSide}
+                reducedMotion={reducedMotion}
+                onEntranceComplete={finishPerformance}
+                onExitComplete={completeExit}
+              />
             )}
-          </div>
-        </>
-      )}
 
-      {phase === 'results' && results && (
-        <div data-testid="pack-results-tray" className="mx-auto flex w-full max-w-5xl flex-col items-center px-4 py-7 sm:px-8">
-          <h2 ref={resultsHeadingRef} tabIndex={-1} className="text-2xl font-bold">本包收获 {results.length} 张卡牌</h2>
-          <p className="mt-1 text-sm text-[#65543b]">{selectedPack.name}</p>
-          <ul className={`mt-6 grid w-full justify-items-center gap-4 ${results.length === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'}`}>
-            {results.map((item, index) => (
-              <li key={item.character.id} className="w-full max-w-44">
+            {/* Minimal Bottom Hold Bar — glides in quietly ONLY once card is poised in Hold */}
+            <div
+              data-no-stage-advance
+              className={`reveal-hold-bar fixed bottom-4 sm:bottom-6 inset-x-0 z-[55] flex flex-col items-center gap-1.5 px-4 pointer-events-none ${
+                phase === 'inspecting'
+                  ? 'opacity-100 translate-y-0'
+                  : 'opacity-0 translate-y-2.5'
+              }`}
+            >
+              <div className={`flex items-center justify-center gap-2.5 ${phase === 'inspecting' ? 'pointer-events-auto' : 'pointer-events-none'}`}>
                 <button
                   type="button"
-                  data-testid={`result-card-${index}`}
-                  data-rarity={item.character.rarity}
-                  aria-label={`查看 ${item.character.name} 卡牌`}
-                  onClick={() => {
-                    setInspectResultItem(item);
-                    setInspectResultFlipped(false);
-                    soundEngine.playClick();
-                  }}
-                  className="block w-full cursor-pointer rounded-lg"
+                  data-testid="btn-flip-reveal-card"
+                  onClick={toggleActiveCardFlip}
+                  className="reveal-ghost-action"
                 >
-                  <CharacterCardThumbnail character={item.character} finish={item.finish} />
+                  {activeFlipped ? '翻回正面' : '翻看背面'}
                 </button>
-                <p className="mt-2 text-center text-xs text-[#65543b]">+{item.xpGained} XP</p>
-              </li>
-            ))}
+
+                <button
+                  key={`next-${runId}-${revealIndex}`}
+                  type="button"
+                  data-testid="btn-next-reveal"
+                  onClick={(event) => {
+                    if (event.detail <= 1) advanceCard();
+                  }}
+                  className="reveal-advance-cue"
+                >
+                  <span>{hasNextCard ? '下一张' : '查看本包总览'}</span>
+                  <span aria-hidden="true" className="text-sm leading-none opacity-85">→</span>
+                </button>
+              </div>
+
+              <p className="hidden sm:block text-[10.5px] tracking-[0.08em] text-[#8a7d6a] select-none max-sm:[@media(max-height:700px)]:hidden">
+                拖动倾斜赏光 · 点击卡面翻转 · 点击空白处或按 → 继续
+              </p>
+            </div>
+          </div>
+        </RevealPresentationProvider>
+      )}
+
+      {/* ================= VIEW 4: CONCISE EXHIBITION RESULTS OVERVIEW ================= */}
+      {phase === 'results' && results && (
+        <div
+          data-testid="pack-results-tray"
+          className="mx-auto flex w-full max-w-5xl flex-col items-center px-4 py-6 sm:px-8 sm:py-8"
+        >
+          <div className="text-center select-none">
+            <div className="font-mono-archival text-[10px] tracking-[0.24em] uppercase text-[#94712d]">
+              {selectedPack.visual.serialCode} · {selectedPack.name}
+            </div>
+            <h2
+              ref={resultsHeadingRef}
+              tabIndex={-1}
+              className="mt-1 text-2xl sm:text-[28px] font-bold tracking-[0.06em] text-[#1e1913] focus:outline-none"
+            >
+              本包典藏 · {results.length} 张
+            </h2>
+
+            {resultsRaritySummary.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono-archival text-[11px] font-semibold">
+                {resultsRaritySummary.map(({ rarity, count }) => (
+                  <span
+                    key={rarity}
+                    className="inline-flex items-center gap-1"
+                    style={{ color: RARITY_PIP_COLORS[rarity].text }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ backgroundColor: RARITY_PIP_COLORS[rarity].light }}
+                    />
+                    {rarity} ×{count}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <ul
+            className={`mt-6 sm:mt-7 grid w-full justify-items-center gap-3.5 sm:gap-4 ${
+              results.length === 1
+                ? 'grid-cols-1'
+                : results.length <= 3
+                  ? 'grid-cols-2 sm:grid-cols-3 max-w-2xl'
+                  : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'
+            }`}
+          >
+            {results.map((item, index) => {
+              const auraClass =
+                item.character.rarity === 'UR'
+                  ? 'results-card-aura-ur'
+                  : item.character.rarity === 'EX'
+                    ? 'results-card-aura-ex'
+                    : item.character.rarity === 'SSR'
+                      ? 'results-card-aura-ssr'
+                      : item.character.rarity === 'SR'
+                        ? 'results-card-aura-sr'
+                        : '';
+              return (
+                <li
+                  key={item.character.id}
+                  className={`w-full max-w-44 ${reducedMotion ? '' : 'results-card-unfurl'}`}
+                  style={reducedMotion ? undefined : { animationDelay: `${index * 36}ms` }}
+                >
+                  <button
+                    type="button"
+                    data-testid={`result-card-${index}`}
+                    data-rarity={item.character.rarity}
+                    aria-label={`查看 ${item.character.name} 卡牌`}
+                    onClick={() => {
+                      setInspectResultItem(item);
+                      setInspectResultFlipped(false);
+                      soundEngine.playClick();
+                    }}
+                    className={`results-card-tile block w-full cursor-pointer rounded-[0.6rem] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9a7020] ${auraClass}`}
+                  >
+                    <CharacterCardThumbnail character={item.character} finish={item.finish} />
+                  </button>
+                  <div className="mt-1.5 flex items-center justify-between px-0.5 text-[10.5px] font-mono-archival text-[#7a6b55]">
+                    <span style={{ color: RARITY_PIP_COLORS[item.character.rarity].text }} className="font-bold">
+                      {item.character.rarity}
+                    </span>
+                    <span>+{item.xpGained} XP</span>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
 
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            <button type="button" className="museum-button museum-button-primary" data-testid="btn-draw-again" onClick={handleResetToSealed}>再拆一包</button>
-            <button type="button" className="museum-button" onClick={onJumpToVault}>前往人物藏馆</button>
+          <div className="mt-7 sm:mt-8 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              className="reveal-advance-cue"
+              data-testid="btn-draw-again"
+              onClick={handleResetToSealed}
+            >
+              再拆一包
+            </button>
+            <button
+              type="button"
+              className="reveal-ghost-action"
+              onClick={() => {
+                soundEngine.playClick();
+                onJumpToVault();
+              }}
+            >
+              前往人物藏馆
+            </button>
           </div>
         </div>
       )}
 
+      {/* ================= 3D CARD INSPECTION DIALOG FROM OVERVIEW ================= */}
       {inspectResultItem && (
         <MuseumDialog label={inspectResultItem.character.name} onClose={() => setInspectResultItem(null)}>
           <div className="flex flex-col items-center px-1.5 pb-4 pt-12 min-[375px]:px-4 sm:px-10">
@@ -792,10 +1126,14 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
               reducedMotion={reducedMotion}
               entryGlint={!reducedMotion}
             />
-            <button type="button" className="museum-button museum-button-primary mt-5" onClick={() => {
-              soundEngine.playCardFlip();
-              setInspectResultFlipped((flipped) => !flipped);
-            }}>
+            <button
+              type="button"
+              className="reveal-advance-cue mt-5"
+              onClick={() => {
+                soundEngine.playCardFlip();
+                setInspectResultFlipped((flipped) => !flipped);
+              }}
+            >
               {inspectResultFlipped ? '翻回正面' : '翻看背面'}
             </button>
           </div>

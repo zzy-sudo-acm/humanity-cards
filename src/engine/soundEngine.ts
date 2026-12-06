@@ -194,6 +194,45 @@ class SoundEngine {
     });
   }
 
+  /**
+   * Two-beat sterling-silver vitrine reveal cue for SR cards inside sequential pack unveiling:
+   * delicate crystalline anticipation shimmer -> resonant silver-amethyst triad on card lock-in.
+   * Cleanly elevated above R's brief chime and cleanly restrained below SSR's domain fanfares.
+   */
+  public playSrVitrineReveal(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const bus = this.ensureCinematicBus(ctx);
+    // Beat 1 (0.00s): subtle brushed-silver air sweep & anticipation shimmer
+    this.playFilteredNoise(ctx, 0.24, 3400, 3.2, 0.11, 0, bus);
+    this.playTone(ctx, 440, 0.02, 0.34, 'sine', 0.05, 587.33, bus, 0.08);
+    // Beat 2 (0.28s): poised silver-amethyst lock-in chord (D5 - F#5 - A5 - D6)
+    this.playFilteredNoise(ctx, 0.1, 1650, 1.7, 0.16, 0.28, bus);
+    const notes = [587.33, 739.99, 880, 1174.66];
+    notes.forEach((freq, idx) => {
+      this.playTone(
+        ctx,
+        freq,
+        0.29 + idx * 0.055,
+        0.52,
+        idx === 0 ? 'triangle' : 'sine',
+        idx === 3 ? 0.062 : 0.078,
+        undefined,
+        bus,
+        0.025
+      );
+    });
+  }
+
+  /** Whisper-soft tactile cardstock dismissal when advancing to the next card */
+  public playCardDismiss(rarity: Rarity): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const isHigh = rarity === 'UR' || rarity === 'SSR' || rarity === 'EX';
+    this.playFilteredNoise(ctx, isHigh ? 0.14 : 0.095, isHigh ? 1950 : 1550, 1.9, isHigh ? 0.14 : 0.12, 0);
+    this.playTone(ctx, isHigh ? 392 : 310, 0.01, 0.1, 'sine', 0.045, isHigh ? 293.66 : 230);
+  }
+
   /** Phase 0 (0.0s): Neutral cardstock sliding smoothly out of torn foil mouth */
   public playCardExtractSlide(): void {
     const ctx = this.ensureContext();

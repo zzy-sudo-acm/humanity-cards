@@ -4,7 +4,9 @@ import { TactilePack3D } from '../../components/TactilePack3D';
 import { soundEngine } from '../../engine/soundEngine';
 import { CameraRig } from '../cameraRig';
 import { RevealParticleEngine } from '../particleEngine';
+import { useRevealPresentation } from '../revealPresentationContext';
 import type { RevealStageProps } from '../types';
+import { UrSkipButton } from './shared/UrCinematicShell';
 
 type NewtonBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
 
@@ -496,6 +498,10 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
   const [act2ManuscriptAlpha, setAct2ManuscriptAlpha] = useState(0);
   const [cinematicRafActive, setCinematicRafActive] = useState(true);
 
+  const presentation = useRevealPresentation();
+  const inSequence = Boolean(presentation?.inSequence);
+  const isExiting = inSequence && presentation?.phase === 'exiting';
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cameraContainerRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef(new RevealParticleEngine());
@@ -504,6 +510,18 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
   const triumphNotifiedRef = useRef(false);
   const onReachedTriumphRef = useRef(onReachedTriumph);
   onReachedTriumphRef.current = onReachedTriumph;
+
+  useEffect(() => {
+    if (!inSequence || !presentation) return;
+    presentation.registerFlipBridge({
+      flipped: heroFlipped,
+      toggle: () => {
+        soundEngine.playCardFlip();
+        setHeroFlipped((f) => !f);
+      },
+    });
+    return () => presentation.registerFlipBridge(null);
+  }, [heroFlipped, inSequence, presentation]);
 
   const jumpToQuietTriumph = useCallback(() => {
     skippedRef.current = true;
@@ -995,6 +1013,8 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
           <div className="relative z-20 flex flex-col items-center justify-center w-full max-w-2xl mx-auto px-4">
             <div
               className={`mb-7 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all duration-500 ${
+                inSequence && !isBreached ? 'opacity-0 translate-y-1 pointer-events-none' : 'opacity-100 translate-y-0'
+              } ${
                 isBreached
                   ? 'bg-[#1a1409]/90 text-[#ffe6a3] border-[#e6be5c] shadow-[0_0_24px_rgba(232,188,88,0.45)]'
                   : 'bg-[#fbf7ec] text-[#7c5c22] border-[#dfd0ae]'
@@ -1017,7 +1037,7 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
 
               <div
                 key={`n-slide-${runId}`}
-                className={`ur-card-slide-out absolute z-20 w-[230px] h-[330px] sm:w-[258px] sm:h-[370px] rounded-[18px] p-[5px] transition-all duration-500 ${
+                className={`${inSequence ? 'seq-card-draw-rise' : 'ur-card-slide-out'} absolute z-20 w-[230px] h-[330px] sm:w-[258px] sm:h-[370px] rounded-[18px] p-[5px] transition-all duration-500 ${
                   isBreached ? 'scale-[1.03]' : ''
                 }`}
                 style={{
@@ -1071,9 +1091,11 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
                 </div>
               </div>
 
-              <div className="relative z-30 ur-pack-recede pointer-events-none">
-                <TactilePack3D pack={pack} size="md" displayOnly hidePeekingEdge />
-              </div>
+              {!inSequence && (
+                <div className="relative z-30 ur-pack-recede pointer-events-none">
+                  <TactilePack3D pack={pack} size="md" displayOnly hidePeekingEdge />
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1139,10 +1161,14 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
 
         {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO NEWTON UR CARD ===== */}
         {cardVisible && (
-          <div className="relative z-30 flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-4 py-5 sm:py-6">
+          <div
+            className={`relative z-30 flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-4 ${
+              inSequence ? 'pt-11 pb-24 sm:pt-8 sm:pb-24' : 'py-5 sm:py-6'
+            } ${isExiting && !reducedMotion ? 'tier-exit-ur pointer-events-none' : ''}`}
+          >
             {/* Poised Museum Header — waits until sunlit dawn illuminates before gliding in smoothly */}
             <div
-              className={`relative z-10 text-center mb-4 transition-all duration-700 ${
+              className={`relative z-10 text-center mb-3 sm:mb-4 transition-all duration-700 ${
                 headerVisible
                   ? 'opacity-100 translate-y-0'
                   : 'opacity-0 -translate-y-2 pointer-events-none'
@@ -1160,7 +1186,7 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
                 )}
               </div>
 
-              <h2 className="mt-2 text-2xl sm:text-[30px] font-bold tracking-[0.06em] text-[#1c1711]">
+              <h2 className="mt-1.5 sm:mt-2 text-2xl sm:text-[30px] font-bold tracking-[0.06em] text-[#1c1711]">
                 {character.name}
                 <span className="font-editorial italic text-lg sm:text-xl font-normal ml-2 text-[#876220]">
                   {character.englishName}
@@ -1178,6 +1204,9 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
             {/* Unhurried 1.85s Weighted Film Entrance Wrapper -> Live Interactive 3D Newton UR Card */}
             <div
               key={`newton-hero-${runId}`}
+              data-testid={inSequence ? 'current-reveal-card' : undefined}
+              data-character-id={inSequence ? character.id : undefined}
+              data-character-rarity={inSequence ? character.rarity : undefined}
               className={reducedMotion ? 'relative z-10' : 'newton-weighted-arrive relative z-10'}
             >
               <CharacterCard3D
@@ -1190,48 +1219,50 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
               />
             </div>
 
-            {/* Quiet Appreciation Guidance & Actions (waits until card settles!) */}
-            <div
-              className={`relative z-10 mt-5 flex flex-col items-center gap-3 transition-all duration-700 ${
-                controlsReady
-                  ? 'opacity-100 translate-y-0'
-                  : 'opacity-0 translate-y-3 pointer-events-none'
-              }`}
-            >
-              <p className="text-[11px] text-[#7b6e5c] tracking-[0.04em] text-center">
-                拖动倾斜细赏 24K 鎏金倒角与倾角显现的《原理》隐藏烫金 · 点击或横滑翻看背面档案
-              </p>
+            {/* Quiet Appreciation Guidance & Actions (standalone theater mode only) */}
+            {!inSequence && (
+              <div
+                className={`relative z-10 mt-5 flex flex-col items-center gap-3 transition-all duration-700 ${
+                  controlsReady
+                    ? 'opacity-100 translate-y-0'
+                    : 'opacity-0 translate-y-3 pointer-events-none'
+                }`}
+              >
+                <p className="text-[11px] text-[#7b6e5c] tracking-[0.04em] text-center">
+                  拖动倾斜细赏 24K 鎏金倒角与倾角显现的《原理》隐藏烫金 · 点击或横滑翻看背面档案
+                </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <button
-                  type="button"
-                  data-testid="btn-flip-hero-card"
-                  onClick={() => {
-                    soundEngine.playCardFlip();
-                    setHeroFlipped((f) => !f);
-                  }}
-                  className="px-5 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs sm:text-[13px] font-semibold cursor-pointer shadow-sm transition-colors"
-                >
-                  {heroFlipped ? '翻回正面 · 鎏金闪卡' : '翻看背面 · 五维与天赋'}
-                </button>
-                <button
-                  type="button"
-                  data-testid="btn-view-all-pack-results"
-                  onClick={onViewAllResults}
-                  className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#f8e7b8] to-[#ebd088] hover:from-[#faeec8] hover:to-[#efd898] border border-[#c99b3c] text-[#3d2906] text-xs sm:text-[13px] font-bold cursor-pointer shadow-xs transition-colors"
-                >
-                  查看本包全部 {totalCards} 张卡牌 →
-                </button>
-                <button
-                  type="button"
-                  data-testid="btn-draw-again-hero"
-                  onClick={onDrawAgain}
-                  className="px-5 py-2.5 rounded-full bg-[#fbf9f4] hover:bg-[#f0e9da] border border-[#d6cab2] text-[#42382b] text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors"
-                >
-                  再拆一包
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    data-testid="btn-flip-hero-card"
+                    onClick={() => {
+                      soundEngine.playCardFlip();
+                      setHeroFlipped((f) => !f);
+                    }}
+                    className="px-5 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs sm:text-[13px] font-semibold cursor-pointer shadow-sm transition-colors"
+                  >
+                    {heroFlipped ? '翻回正面 · 鎏金闪卡' : '翻看背面 · 五维与天赋'}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="btn-view-all-pack-results"
+                    onClick={onViewAllResults}
+                    className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#f8e7b8] to-[#ebd088] hover:from-[#faeec8] hover:to-[#efd898] border border-[#c99b3c] text-[#3d2906] text-xs sm:text-[13px] font-bold cursor-pointer shadow-xs transition-colors"
+                  >
+                    查看本包全部 {totalCards} 张卡牌 →
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="btn-draw-again-hero"
+                    onClick={onDrawAgain}
+                    className="px-5 py-2.5 rounded-full bg-[#fbf9f4] hover:bg-[#f0e9da] border border-[#d6cab2] text-[#42382b] text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors"
+                  >
+                    再拆一包
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>
@@ -1260,20 +1291,7 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
       )}
 
       {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && (
-        <button
-          type="button"
-          data-testid="btn-skip-reveal"
-          onClick={jumpToQuietTriumph}
-          className={`absolute top-4 right-4 sm:top-6 sm:right-6 z-50 px-4 py-1.5 rounded-full backdrop-blur-md text-xs font-semibold tracking-[0.12em] transition-colors cursor-pointer ${
-            darknessLevel > 0.65
-              ? 'bg-white/12 hover:bg-white/22 border border-white/28 text-[#fff7e2]'
-              : 'bg-[#1f1a14]/82 hover:bg-[#1f1a14] border border-[#c99b3c]/45 text-[#fff7e2]'
-          }`}
-        >
-          跳过演出 →
-        </button>
-      )}
+      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
     </div>
   );
 };

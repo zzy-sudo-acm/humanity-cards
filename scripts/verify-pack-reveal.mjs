@@ -50,10 +50,51 @@ try {
   assert.equal(cardEvent(single, 'next', { reducedMotion: true }).phase, 'results');
   const reducedUr = open(state, cards.slice(3, 4), true);
   assert.equal(reducedUr.phase, 'performing');
+  assert.equal(reducedUr.usedDirector, true);
   assert.strictEqual(transition(reducedUr, { type: 'finished', runId: 1, index: 0 }), reducedUr);
-  assert.equal(cardEvent(reducedUr, 'finished').phase, 'inspecting');
+  const reducedUrDone = cardEvent(reducedUr, 'finished');
+  assert.equal(reducedUrDone.phase, 'inspecting');
+  assert.equal(reducedUrDone.usedDirector, true);
+  // Under reducedMotion, begin-exit advances immediately to results without stalling in exiting
+  assert.equal(cardEvent(reducedUrDone, 'begin-exit', { reducedMotion: true }).phase, 'results');
 
-  console.log('PASS per-card directors, stale events, rapid next, both skips, reduced motion and single-card results.');
+  // Verify full Entrance -> Hold -> Exit -> Next lifecycle, rapid-click guard, stale exit guard, and usedDirector continuity
+  let seq = open(initialPackReveal, cards, false);
+  assert.equal(seq.phase, 'extracting');
+  seq = transition(seq, { type: 'extracted', runId: seq.runId, reducedMotion: false });
+  assert.equal(seq.phase, 'performing');
+  assert.equal(seq.usedDirector, false); // N card
+  // Clicking advance during performing is ignored
+  assert.strictEqual(cardEvent(seq, 'begin-exit', { reducedMotion: false }), seq);
+  seq = cardEvent(seq, 'finished');
+  assert.equal(seq.phase, 'inspecting');
+  seq = cardEvent(seq, 'begin-exit', { reducedMotion: false });
+  assert.equal(seq.phase, 'exiting');
+  // Rapid duplicate clicks during exiting must NOT double-skip
+  assert.strictEqual(cardEvent(seq, 'begin-exit', { reducedMotion: false }), seq);
+  assert.strictEqual(cardEvent(seq, 'next', { reducedMotion: false }), seq);
+  // Stale exited event with wrong runId/index is ignored
+  assert.strictEqual(transition(seq, { type: 'exited', runId: 999, index: 0, reducedMotion: false }), seq);
+  assert.strictEqual(transition(seq, { type: 'exited', runId: seq.runId, index: 1, reducedMotion: false }), seq);
+  // Valid exit advances to card 1 (SSR with Director)
+  seq = cardEvent(seq, 'exited', { reducedMotion: false });
+  assert.equal(seq.index, 1);
+  assert.equal(seq.phase, 'performing');
+  assert.equal(seq.usedDirector, true);
+  // Skipping remaining while Director is active keeps usedDirector=true for current card so no jump-cut unmount!
+  seq = cardEvent(seq, 'skip', { remaining: true });
+  assert.equal(seq.phase, 'inspecting');
+  assert.equal(seq.usedDirector, true);
+  assert.equal(seq.skipRemaining, true);
+  // Exiting card 1 moves to card 2 with usedDirector=false (skipRemaining respected)
+  seq = cardEvent(seq, 'begin-exit', { reducedMotion: false });
+  assert.equal(seq.phase, 'exiting');
+  seq = cardEvent(seq, 'exited', { reducedMotion: false });
+  assert.equal(seq.index, 2);
+  assert.equal(seq.phase, 'inspecting');
+  assert.equal(seq.usedDirector, false);
+
+  console.log('PASS per-card directors, exit choreography, stale events, rapid clicks, both skips, reduced motion and single-card results.');
 } finally {
   await vite.close();
 }
