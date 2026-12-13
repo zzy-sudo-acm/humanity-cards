@@ -389,6 +389,58 @@ class SoundEngine {
       this.playTone(ctx, f, 0.28 + i * 0.09, 0.9, 'triangle', 0.08, undefined, bus, 0.02);
     });
   }
+
+  // =========================================================================
+  // CONSTELLATION, ACHIEVEMENT & CURATOR PROMOTION CEREMONY CUES
+  // =========================================================================
+
+  /** Crystalline ascending constellation chime when a bond line lights up */
+  public playBondLitChord(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const notes = [440, 554.37, 659.25, 880, 1108.73];
+    notes.forEach((f, idx) => {
+      this.playTone(ctx, f, idx * 0.095, 0.85, idx === 0 ? 'triangle' : 'sine', 0.085, undefined, undefined, 0.025);
+    });
+  }
+
+  /** Refined chime for achievement unlock (subtle for minor, resonant triad for major) */
+  public playAchievementChime(tier: 'minor' | 'major'): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    if (tier === 'minor') {
+      this.playTone(ctx, 587.33, 0, 0.24, 'sine', 0.085);
+      this.playTone(ctx, 880, 0.075, 0.34, 'sine', 0.075);
+      return;
+    }
+    const notes = [392, 493.88, 587.33, 783.99, 1174.66];
+    notes.forEach((f, idx) => {
+      this.playTone(ctx, f, idx * 0.07, 0.72, idx < 2 ? 'triangle' : 'sine', 0.09, undefined, undefined, 0.02);
+    });
+  }
+
+  /** Dignified warm brass-and-bell fanfare for Curator Level Promotion Certificate */
+  public playPromotionFanfare(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playTone(ctx, 146.83, 0, 1.3, 'triangle', 0.14, 146.83, undefined, 0.04);
+    const notes = [293.66, 369.99, 440, 587.33, 739.99, 880];
+    notes.forEach((f, idx) => {
+      this.playTone(ctx, f, 0.04 + idx * 0.08, 1.05, idx < 3 ? 'triangle' : 'sine', 0.088, undefined, undefined, 0.03);
+    });
+  }
+
+  /** Grand museum commemorative monument fanfare for supreme pinnacle honors */
+  public playGrandMonumentFanfare(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.playTone(ctx, 73.42, 0, 2.4, 'sine', 0.22, 73.42, undefined, 0.08);
+    this.playTone(ctx, 146.83, 0.04, 2.2, 'triangle', 0.13, 146.83, undefined, 0.08);
+    const chord = [293.66, 369.99, 440, 554.37, 659.25, 880, 1174.66, 1479.98];
+    chord.forEach((f, idx) => {
+      this.playTone(ctx, f, 0.08 + idx * 0.085, 1.85, idx < 4 ? 'triangle' : 'sine', 0.082, undefined, undefined, 0.05);
+    });
+  }
 }
 
 export const soundEngine = new SoundEngine();

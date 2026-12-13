@@ -1092,6 +1092,7 @@ export const NEW_SSR_CHARACTERS: CharacterCardDefinition[] = [
     signature: '蔡敬仲',
     portraitUrl: './portraits/cailun.jpg',
     portraitPosition: '50% 18%',
+    portraitCaption: '后世想象｜非历史肖像',
     formulaWatermark: '蔡侯纸 · 元兴元年 (105 CE)',
     bio: '系统总结前代麻纸经验，于汉和帝元兴元年以树皮、麻头、敝布与鱼网为原料大幅改良造纸工艺，使廉价轻便的植物纤维纸取代简帛并经丝绸之路传向世界，奠定人类知识普及的物质基础。',
     quote: '《后汉书》载：伦乃造意，用树肤、麻头及敝布、鱼网以为纸……自是莫不从用焉，故天下咸称“蔡侯纸”。',

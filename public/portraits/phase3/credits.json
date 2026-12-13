@@ -17,13 +17,13 @@
     "person": "Pierre de Fermat",
     "localPath": "portraits/phase3/char-060.webp",
     "portraitType": "历史肖像",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Pierre_de_Fermat.jpg",
-    "artist": "Unknown author Unknown author",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Pierre_de_Fermat3.jpg",
+    "artist": "Rolland Lefebvre",
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Pierre_de_Fermat",
-    "edits": "等比缩放并转换 WebP",
-    "description": "A portrait of Pierre de Fermat , French lawyer and mathematician"
+    "edits": "替换为高分辨率馆藏油画肖像，等比缩放并转换 WebP",
+    "description": "Pierre de Fermat"
   },
   {
     "id": "CHAR-061",
@@ -43,13 +43,13 @@
     "person": "Pierre-Simon Laplace",
     "localPath": "portraits/phase3/char-062.webp",
     "portraitType": "历史肖像",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Laplace,_Pierre-Simon,_marquis_de.jpg",
-    "artist": "James Posselwhite",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Pierre-Simon,_marquis_de_Laplace_(1745-1827)_-_Gu%C3%A9rin.jpg",
+    "artist": "Jean-Baptiste Paulin Guérin",
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Pierre-Simon_Laplace",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Pierre-Simon de Laplace , mathématicien et astronome, en habit de chancelier du Sénat sous l'Empire"
+    "edits": "替换为高分辨率 Guérin 油画并裁剪上半身肖像，转换 WebP",
+    "description": "Pierre Simon Marquis de Laplace (1745-1827), mathématicien et astronome, en habit de chancelier du Sénat sous l'Empire"
   },
   {
     "id": "CHAR-063",
@@ -121,13 +121,13 @@
     "person": "Kurt Gödel",
     "localPath": "portraits/phase3/char-068.webp",
     "portraitType": "历史肖像",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Kurt_g%C3%B6del.jpg",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Young_Kurt_G%C3%B6del_as_a_student_in_1925.jpg",
     "artist": "Unknown author Unknown author",
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Kurt_G%C3%B6del",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Kurt Friedrich Gödel (1906 – 1978)"
+    "edits": "替换为高分辨率 1925 年历史照片，等比缩放并转换 WebP",
+    "description": "Portrait of Kurt Gödel, one of the most significant logicians of the 20th century, as a student in Vienna."
   },
   {
     "id": "CHAR-069",
@@ -238,13 +238,13 @@
     "person": "Richard Feynman",
     "localPath": "portraits/phase3/char-077.webp",
     "portraitType": "历史肖像",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Richard_Feynman_Los_Alamos_ID_badge_(cropped).jpg",
-    "artist": "United States Army",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Richard_Feynman_1959.png",
+    "artist": "Unknown author Unknown author",
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Richard_Feynman",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Richard Feynman's Los Alamos ID badge"
+    "edits": "替换为 1959 年黑板前历史照片并居中构图裁剪，转换 WebP",
+    "description": "Richard Feynman in 1959"
   },
   {
     "id": "CHAR-078",
@@ -261,29 +261,27 @@
   },
   {
     "id": "CHAR-079",
+    "name": "张衡",
     "person": "Zhang Heng",
     "localPath": "portraits/phase3/char-079.webp",
-    "portraitType": "南阳张衡墓纪念雕像，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:20251004_Tomb_of_Zhang_Heng_03.jpg",
-    "artist": "Windmemories",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Zhang_Heng",
-    "edits": "裁出主体、等比缩放并转换 WebP",
-    "description": "Tomb of Zhang Heng"
+    "artBrief": "Eastern Han astronomer Zhang Heng in traditional Han scholar cap and dark celadon-slate/bronze cross-collared robes, faint bronze armillary sphere in muted aged silk background.",
+    "sourceNote": "替换原张衡墓现代纪念雕像摄影；无存世真容，以东汉儒官服饰与浑天仪意象进行绢本设色后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-080",
+    "name": "沈括",
     "person": "Shen Kuo",
     "localPath": "portraits/phase3/char-080.webp",
-    "portraitType": "北京古观象台展览塑像，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Beijing_Ancient_Observatory_20090715-19_(cropped).jpg",
-    "artist": "Hans A. Rosbach",
-    "license": "CC BY-SA 3.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Shen_Kuo",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Exhibition description: Shen Kuo (1031-1095 AD) A prominent scientist and astrononmer of the Song Dynasty. Shen Kuo was the head official of the Bureau of Astronomy in the Song court, where he improved the design of several local astronomical instruments, including the amillary aphere, the gnomon and the clepsydra clock. He also formulated a solar calendar named the Twelve Solar Terms Calendar, which was used in agriculture. His work are summed up in his Dream Pool Essays, one of the greatest books of that time."
+    "artBrief": "Northern Song polymath Shen Kuo in muted olive-charcoal Song official round-collared robe and dark gauze cap against faint Mengxi garden ink wash on aged silk.",
+    "sourceNote": "替换原古观象台现代户外青铜塑像摄影；无存世真容，以北宋士大夫服饰与梦溪山水意象进行绢本设色后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-081",
@@ -313,16 +311,15 @@
   },
   {
     "id": "CHAR-083",
+    "name": "曹雪芹",
     "person": "Cao Xueqin",
     "localPath": "portraits/phase3/char-083.webp",
-    "portraitType": "曹雪芹纪念雕像，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Statue_of_Cao_Xueqin.JPG",
-    "artist": "User:Yongxinge",
-    "license": "CC BY-SA 3.0",
-    "licenseUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Cao_Xueqin",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Statue of Cao Xueqin, the author of Hongloumeng ."
+    "artBrief": "Qing literatus Cao Xueqin in humble indigo-grey scholar robe holding slender writing brush and folded manuscript scroll, faint autumn bamboo and Western Hills mist on aged silk.",
+    "sourceNote": "替换原户外现代纪念石像摄影；史料无确证生前肖像，以清代文人布衣写经意象进行绢本设色后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-084",
@@ -406,14 +403,14 @@
     "id": "CHAR-090",
     "person": "Augustus",
     "localPath": "portraits/phase3/char-090.webp",
-    "portraitType": "普里马波塔奥古斯都雕像的馆藏照片",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Augustus_of_Prima_Porta.jpg",
-    "artist": "Justin Benttinen",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "portraitType": "大都会艺术博物馆古代大理石头像",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Marble_portrait_of_the_emperor_Augustus_MET_DT298.jpg",
+    "artist": "Roman (Metropolitan Museum of Art collection)",
+    "license": "CC0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
     "historicalReference": "https://en.wikipedia.org/wiki/Augustus",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Augustus of Prima Porta"
+    "edits": "替换为大都会艺术博物馆 CC0 古代奥古斯都大理石头像，等比缩放并转换 WebP",
+    "description": "Marble portrait of the emperor Augustus, ca. 14–37 CE, Metropolitan Museum of Art (CC0)"
   },
   {
     "id": "CHAR-091",
@@ -451,7 +448,7 @@
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Emperor_Taizong_of_Tang",
-    "edits": "等比缩放并转换 WebP",
+    "edits": "裁剪人物上半身构图以适配卡牌视口并转换 WebP",
     "description": "This depicts Emperor Taizong of Tang (唐太宗)."
   },
   {
@@ -459,39 +456,37 @@
     "person": "Sima Qian",
     "localPath": "portraits/phase3/char-094.webp",
     "portraitType": "后世传统画像",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Si_maqian.jpg",
-    "artist": "未标明，见文件页",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Sima_Qian_(painted_portrait).jpg",
+    "artist": "Unknown author",
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Sima_Qian",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Portrait of Sima Qian 司馬遷画像"
+    "edits": "替换为高分辨率传统设色画像，裁剪构图并转换 WebP",
+    "description": "portrait of Sima Qian"
   },
   {
     "id": "CHAR-095",
+    "name": "阿育王",
     "person": "Ashoka",
     "localPath": "portraits/phase3/char-095.webp",
-    "portraitType": "卡纳加纳哈利佛塔阿育王铭文浮雕，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Kanaganahalli_Asoka_with_inscription.jpg",
-    "artist": "Top: Wikimapia [1] Bottom: Non creative photograph of a 2-D object dating to the 1st-3rd century CE, therefore subject to PD-Art. From A History of Ancient and Early Medieval India: From the Stone Age to the ... By Upinder Singh p.333 [2]",
-    "license": "Public domain",
-    "licenseUrl": null,
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Ashoka",
-    "edits": "裁出主体、等比缩放并转换 WebP",
-    "description": "Kanaganahalli Asoka with inscription"
+    "artBrief": "Mauryan Emperor Ashoka in antique saffron-ochre and ivory handwoven drapery, gold torque, and classical royal turban against aged ochre fresco with faint Dharma wheel pillar capital.",
+    "sourceNote": "替换原破损低清佛塔石雕残片；无存世写实肖像，参考桑奇与阿旃陀古典艺术语汇进行后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-096",
+    "name": "伊本·赫勒敦",
     "person": "Ibn Khaldun",
     "localPath": "portraits/phase3/char-096.webp",
-    "portraitType": "贝贾亚卡斯巴胸像，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Bust_of_Ibn_Khaldun_(Casbah_of_Bejaia,_Algeria).jpg",
-    "artist": "Reda Kerbush",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Ibn_Khaldun",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Bust of Ibn Khaldoun in the entrance of the Kasbah of Bejaia, Algeria."
+    "artBrief": "14th-century Maghrebi historian Ibn Khaldun in ivory-cream linen imamah and deep indigo-bronze wool robe before warm chiaroscuro arched library stone background.",
+    "sourceNote": "替换原贝贾亚现代红砖墙前纪念铜胸像摄影；史料无确证肖像，参考14世纪马格里布学者装束进行古典油画风格后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-097",
@@ -521,16 +516,15 @@
   },
   {
     "id": "CHAR-099",
+    "name": "刘徽",
     "person": "Liu Hui",
     "localPath": "portraits/phase3/char-099.webp",
-    "portraitType": "现代纪念造像，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Liu_hui.jpg",
-    "artist": "Unknown",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Liu_Hui",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Lui Hui"
+    "artBrief": "Wei-Jin mathematician Liu Hui in muted teal-grey cross-collared scholar robes and cloth headwrap with bamboo counting rods and faint inscribed polygon-circle diagram on aged silk.",
+    "sourceNote": "替换原152×180低清现代造像照片；史料无存世真容，以魏晋宽袖学者与算筹割圆意象进行绢本设色后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-100",
@@ -580,7 +574,7 @@
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Sophie_Germain",
-    "edits": "等比缩放并转换 WebP",
+    "edits": "构图裁剪、古籍纸本底色校色并转换 WebP",
     "description": "Œuvres_philosophiques"
   },
   {
@@ -614,13 +608,13 @@
     "person": "John McCarthy (computer scientist)",
     "localPath": "portraits/phase3/char-106.webp",
     "portraitType": "历史肖像",
-    "filePage": "https://commons.wikimedia.org/wiki/File:John_McCarthy_Stanford.jpg",
-    "artist": "\"null0\"",
+    "filePage": "https://commons.wikimedia.org/wiki/File:John_McCarthy_(2314859532).jpg",
+    "artist": "Jeff Kubina from Columbia, Maryland",
     "license": "CC BY-SA 2.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
     "historicalReference": "https://en.wikipedia.org/wiki/John_McCarthy_%28computer_scientist%29",
-    "edits": "等比缩放并转换 WebP",
-    "description": "جون مكارثي ، عالم حاسوب أمريكي."
+    "edits": "替换为舞台暗底清晰历史摄影并裁剪上半身构图，转换 WebP",
+    "description": "John McCarthy"
   },
   {
     "id": "CHAR-107",
@@ -806,16 +800,15 @@
   },
   {
     "id": "CHAR-121",
+    "name": "郭守敬",
     "person": "Guo Shoujing",
     "localPath": "portraits/phase3/char-121.webp",
-    "portraitType": "北京郭守敬纪念雕像，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Guo_Shoujing-beijing.JPG",
-    "artist": "Shizhao",
-    "license": "CC BY 2.5",
-    "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Guo_Shoujing",
-    "edits": "等比缩放并转换 WebP",
-    "description": "en:Guo Shoujing , a Chinese astronomer, engineer, and mathematician born in Xingtai, Hebei and living during the Yuan Dynasty"
+    "artBrief": "Yuan astronomer and hydraulic engineer Guo Shoujing in restrained dark slate-brown and ochre scholar robes and dark cap before faint bronze gnomon and celestial rings on aged silk.",
+    "sourceNote": "替换原纪念馆门前现代白色石膏胸像摄影；无存世真容，以元代天算学者与高表简仪意象进行绢本设色后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-122",
@@ -847,14 +840,14 @@
     "id": "CHAR-124",
     "person": "Johannes Vermeer",
     "localPath": "portraits/phase3/char-124.webp",
-    "portraitType": "画作中被推测为维米尔的形象，身份未获证实",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Cropped_version_of_Jan_Vermeer_van_Delft_002.jpg",
+    "portraitType": "传统归属有争议",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Johannes_Vermeer_-_The_Procuress_-_Google_Art_Project_(cropped).jpg",
     "artist": "Johannes Vermeer",
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Johannes_Vermeer",
-    "edits": "等比缩放并转换 WebP",
-    "description": "The only supposed portrait of Jan Vermeer."
+    "edits": "替换为 Google Art Project 高分辨率局部裁剪并转换 WebP",
+    "description": null
   },
   {
     "id": "CHAR-125",
@@ -944,7 +937,7 @@
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Su_Shi",
-    "edits": "等比缩放并转换 WebP",
+    "edits": "替换为高分辨率赵孟頫绘苏轼像并裁剪上半身肖像，转换 WebP",
     "description": "This painting, depicting Su Shi (蘇軾), appears as the frontispiece in the Album of Both Odes on the Red Cliff (赤壁二賦冊), a calligraphic work by Zhao Mengfu. It was painted by Zhao Mengfu to supplement his calligraphy."
   },
   {
@@ -1042,27 +1035,26 @@
     "id": "CHAR-139",
     "person": "Wu Zetian",
     "localPath": "portraits/phase3/char-139.webp",
-    "portraitType": "《唐后行从图》中的后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:%E5%94%90%E5%90%8E%E8%A1%8C%E5%BE%9E%E5%9C%96_(%E5%B1%80%E9%83%A8)_-_%E6%AD%A6%E5%89%87%E5%A4%A9.png",
-    "artist": "Likely to be Zhang Xuan (张萱)",
+    "portraitType": "后世传统画像",
+    "filePage": "https://commons.wikimedia.org/wiki/File:%E5%89%87%E5%A4%A9%E5%A4%A7%E8%81%96%E7%9A%87%E5%B8%9D%E5%83%8F%E5%9C%96.jpg",
+    "artist": "Unknown author Unknown author",
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Wu_Zetian",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Tang Empress' Travel painting in detail, depicting Wu Zetian and her attendants"
+    "edits": "替换为清宫旧藏《则天大圣皇帝像图》单人传世画像并转换 WebP",
+    "description": "Portrait of Zhou dynasty's Emperor Zetian about Qing dynasty."
   },
   {
     "id": "CHAR-140",
+    "name": "郑和",
     "person": "Zheng He",
     "localPath": "portraits/phase3/char-140.webp",
-    "portraitType": "马六甲纪念雕像，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:2016_Malakka,_Stadhuys_(09).jpg",
-    "artist": "Marcin Konsek",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Zheng_He",
-    "edits": "等比缩放并转换 WebP",
-    "description": "This is a photo of a monument in Malaysia, identified by ID"
+    "artBrief": "Clean-shaven Ming Dynasty Grand Envoy Admiral Zheng He in dark wushamao cap and navy/crimson embroidered cloud-and-wave Ming official robes before faint misty ocean and treasure ship silhouette on aged silk.",
+    "sourceNote": "替换原马六甲户外现代水泥纪念雕像摄影；无存世真容，依明代航海大太监无须官服与宝船海疆意象进行绢本设色后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-141",
@@ -1093,14 +1085,14 @@
     "id": "CHAR-143",
     "person": "Saladin",
     "localPath": "portraits/phase3/char-143.webp",
-    "portraitType": "586 年回历萨拉丁钱币上端坐的君主形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Al-Nasir_I_Salah_al-Din_Yusuf_(Saladin)._AH_564-589_(1169-1193_CE)_%C3%86_Dirham_(30.1mm,_13.28_g,_6h)._Without_mint-name._Dated_AH_586_(AD_1190-91)._Sultan_sitting_facing,_cross-legged,_on_high-backed_throne_(obverse).jpg",
-    "artist": "Classical Numismatic Group (CNG)",
-    "license": "CC BY-SA 2.5",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+    "portraitType": "十六世纪乌菲齐美术馆油画肖像",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Cristofano_dell%27Altissimo_Saladin,_Sultan_von_Aegypten.jpg",
+    "artist": "Cristofano dell'Altissimo",
+    "license": "Public domain",
+    "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Saladin",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Al-Nasir I Salah al-Din Yusuf (Saladin). AH 564-589 (1169-1193 CE) Æ Dirham (30.1mm, 13.28 g, 6h). Without mint-name. Dated AH 586 (AD 1190-91). Sultan sitting facing, cross-legged, on high-backed throne (obverse)"
+    "edits": "替换为 16 世纪乌菲齐美术馆萨拉丁油画，裁除画框并转换 WebP",
+    "description": "Saladin, Sultan von Ägypten"
   },
   {
     "id": "CHAR-144",
@@ -1129,16 +1121,15 @@
   },
   {
     "id": "CHAR-146",
+    "name": "海伦",
     "person": "Hero of Alexandria",
     "localPath": "portraits/phase3/char-146.webp",
-    "portraitType": "拜占庭抄本中的后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Heron_Alexandrie.jpg",
-    "artist": "Unknown author Unknown author",
-    "license": "Public domain",
-    "licenseUrl": null,
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Hero_of_Alexandria",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Hero of Alexandria . Codex of Saint Gregory Nazianzenos. Greek manuscript of the ninth century."
+    "artBrief": "1st-century Greco-Roman Alexandrian scholar-engineer Hero of Alexandria in terracotta-umber and cream linen himation holding brass dividers before shadowed bronze aeolipile.",
+    "sourceNote": "替换原横向构图裁切失衡的低清中世纪抄本残图；无存世写实肖像，以亚历山大里亚学者与汽转球意象进行古典油画风格后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-147",
@@ -1210,13 +1201,13 @@
     "person": "James Joseph Sylvester",
     "localPath": "portraits/phase3/char-152.webp",
     "portraitType": "历史肖像",
-    "filePage": "https://commons.wikimedia.org/wiki/File:James_Joseph_Sylvester.jpg",
-    "artist": "未标明，见文件页",
-    "license": "Public domain",
-    "licenseUrl": null,
+    "filePage": "https://commons.wikimedia.org/wiki/File:James_Joseph_Sylvester._Stipple_engraving_by_G._J._Stodart,_Wellcome_V0005697.jpg",
+    "artist": "Unknown author",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
     "historicalReference": "https://en.wikipedia.org/wiki/James_Joseph_Sylvester",
-    "edits": "等比缩放并转换 WebP",
-    "description": "19th century photograph"
+    "edits": "替换为高分辨率 Wellcome 馆藏铜版点刻像，裁除白边并转换 WebP",
+    "description": "James Joseph Sylvester. Stipple engraving by G. J. Stodart, 1889, after J. Silliart. Iconographic Collections Keywords: portrait prints; James Joseph Sylvester; stipple prints"
   },
   {
     "id": "CHAR-153",
@@ -1236,13 +1227,13 @@
     "person": "Friedrich Wilhelm Bessel",
     "localPath": "portraits/phase3/char-154.webp",
     "portraitType": "历史肖像",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Friedrich_Wilhelm_Bessel_(1839_painting).jpg",
-    "artist": "Christian Albrecht Jensen",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Friedrich_Wilhelm_Bessel.jpeg",
+    "artist": "Johann Eduard Wolff",
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Friedrich_Wilhelm_Bessel",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Portrait of the German mathematician Friedrich Wilhelm Bessel by the Danish portrait painter Christian Albrecht Jensen"
+    "edits": "替换为高分辨率 Wolff 绘贝塞尔肖像并转换 WebP",
+    "description": "Friedrich Wilhelm Bessel (1784–1846) was a German mathematician, astronomer, and systematizer of the Bessel functions."
   },
   {
     "id": "CHAR-155",
@@ -1390,13 +1381,13 @@
     "person": "Léon Foucault",
     "localPath": "portraits/phase3/char-166.webp",
     "portraitType": "历史肖像",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Foucault_portre_crop.jpg",
-    "artist": "Bertall & Cie. Fizped",
+    "filePage": "https://commons.wikimedia.org/wiki/File:Portrait_Leon_Foucault_1860.jpg",
+    "artist": "Unknown author Unknown author",
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/L%C3%A9on_Foucault",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Portrait of Léon Foucault french physicist, astronomer(1819–1868)"
+    "edits": "替换为高分辨率 1860 年傅科历史肖像，裁除底字并转换 WebP",
+    "description": "Portrait Léon Foucault"
   },
   {
     "id": "CHAR-167",
@@ -1473,7 +1464,7 @@
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Wang_Wei",
-    "edits": "等比缩放并转换 WebP",
+    "edits": "构图裁剪、古籍纸本底色校色并转换 WebP",
     "description": null
   },
   {
@@ -1486,7 +1477,7 @@
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Meng_Haoran",
-    "edits": "等比缩放并转换 WebP",
+    "edits": "裁除大段题跋留白、调整人物居中构图、施加古籍宣纸底色校色并转换 WebP",
     "description": null
   },
   {
@@ -1499,7 +1490,7 @@
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Gao_Shi",
-    "edits": "等比缩放并转换 WebP",
+    "edits": "裁剪人物主体构图以适配卡牌视口、适度缩放并转换 WebP",
     "description": "Portrait of the Tang dynasty poet Gao Shi (c. 700–765), from the handscroll Thirty-Six Chinese Poets . Attributed to the Japanese Edo period painter Kano Tsunenobu. Collection of the Museum of Fine Arts, Boston."
   },
   {
@@ -1512,7 +1503,7 @@
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Li_He",
-    "edits": "等比缩放并转换 WebP",
+    "edits": "构图裁剪、古籍纸本底色校色并转换 WebP",
     "description": null
   },
   {
@@ -1538,7 +1529,7 @@
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Huang_Tingjian",
-    "edits": "等比缩放并转换 WebP",
+    "edits": "构图裁剪、古籍纸本底色校色并转换 WebP",
     "description": "Huang Tingjian(Chinese: 黄庭堅, 1045—1105), a calligrapher"
   },
   {
@@ -1668,7 +1659,7 @@
     "license": "Public domain",
     "licenseUrl": null,
     "historicalReference": "https://en.wikipedia.org/wiki/Ban_Gu",
-    "edits": "等比缩放并转换 WebP",
+    "edits": "构图裁剪、古籍纸本底色校色并转换 WebP",
     "description": null
   },
   {
@@ -1685,16 +1676,15 @@
   },
   {
     "id": "CHAR-189",
+    "name": "贾思勰",
     "person": "Jia Sixie",
     "localPath": "portraits/phase3/char-189.webp",
-    "portraitType": "潍坊职业学院纪念雕像，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:%E8%B4%BE%E6%80%9D%E5%8B%B0%E5%83%8F.jpg",
-    "artist": "Ngguls",
-    "license": "CC BY-SA 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Jia_Sixie",
-    "edits": "裁出主体、等比缩放并转换 WebP",
-    "description": "Sculpture of Jia Sixie in Weifang Vocational College"
+    "artBrief": "Northern Wei agronomist Jia Sixie in earth-ochre and slate-olive scholar robes holding a stalk of golden millet against faint misty terraced fields on aged silk.",
+    "sourceNote": "替换原290×199低清公园现代石像摄影；无存世真容，以北魏农学家与谷穗农田意象进行绢本设色后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-190",
@@ -1735,29 +1725,27 @@
   },
   {
     "id": "CHAR-193",
+    "name": "法显",
     "person": "Faxian",
     "localPath": "portraits/phase3/char-193.webp",
-    "portraitType": "新加坡海事博物馆纪念雕像，后世形象",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Faxian_statue_in_Maritime_Experiential_Museum_%26_Aquarium_Singapore.jpg",
-    "artist": "Ms Sarah Welch",
-    "license": "CC0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Faxian",
-    "edits": "等比缩放并转换 WebP",
-    "description": "This is a derivative work, extracted from the following image available on wikimedia commons with creative commons license: Statues of Faxian and Marco Polo, Maritime Experiential Museum & Aquarium - 20111006.jpg Please see the photo above for any requirements on attribution."
+    "artBrief": "Elderly Eastern Jin Buddhist monk traveler Faxian in muted rust-ochre and dark umber patchwork kasaya robe with woven scroll pack before faint Silk Road desert mountains and sea clouds on aged silk.",
+    "sourceNote": "替换原户外现代铜像摄影；无存世真容，以东晋求法高僧袈裟行囊意象进行绢本设色后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-194",
+    "name": "波利比乌斯",
     "person": "Polybius",
     "localPath": "portraits/phase3/char-194.webp",
-    "portraitType": "传统归属波利比乌斯的克莱托尔浮雕翻模，身份未定",
-    "filePage": "https://commons.wikimedia.org/wiki/File:Stele_des_Polybios.jpg",
-    "artist": "Jona Lendering, Livius Onderwijs",
-    "license": "Public domain",
-    "licenseUrl": null,
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
     "historicalReference": "https://en.wikipedia.org/wiki/Polybius",
-    "edits": "等比缩放并转换 WebP",
-    "description": "Cast of a relief stele found in Kleitor in Arcadia in 1880, supposedly depicting the Achaean statesman and historian Polybius, 2nd century BC. Dimensions: height of the stele, 2.18 m (7.2 ft); width of the stele, 1.11 m (3.6 ft); height of the figure of Polybios, 1.96 m (6.4 ft)."
+    "artBrief": "Hellenistic Greek historian Polybius in muted slate-olive and warm stone chlamys fastened with bronze clasp against deep sepia-umber Mediterranean colonnade.",
+    "sourceNote": "替换原255×512模糊风化浮雕照片；史料存疑且清晰度极低，以希腊化时期史学家装束进行古典油画风格后世想象创作。",
+    "edits": "等比缩放并转换 WebP"
   },
   {
     "id": "CHAR-195",

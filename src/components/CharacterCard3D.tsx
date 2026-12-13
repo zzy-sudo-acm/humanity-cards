@@ -700,6 +700,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                 className="absolute inset-0 w-full h-full object-cover scale-[1.03]"
                 style={{
                   objectPosition: character.portraitPosition || '50% 20%',
+                  height: character.portraitHeight,
                   filter:
                     craft?.frontTheme?.portraitFilter ??
                     'contrast(1.11) saturate(1.1) brightness(1.0)',

@@ -38,6 +38,7 @@ export interface CharacterCardDefinition {
   signature: string;
   portraitUrl: string;
   portraitPosition?: string;
+  portraitHeight?: string;
   portraitCaption?: string;
   formulaWatermark?: string;
   bio: string;

@@ -1490,8 +1490,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-001', 'CHAR-004'],
     edges: [['CHAR-001', 'CHAR-004']],
     lore: '17世纪末科学史上最著名的优先权之争：牛顿以“流数术”先人一步，莱布尼茨以优雅的 ∫ 与 dx 率先发表，两人隔海交锋数十年，却共同把人类数学推入微积分时代。',
-    rewardCoins: 360,
-    rewardXp: 240,
+    rewardCoins: 90,
+    rewardXp: 110,
     color: '#c98818',
   },
   {
@@ -1502,8 +1502,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-005', 'CHAR-001'],
     edges: [['CHAR-005', 'CHAR-001']],
     lore: '1642年伽利略在佛罗伦萨辞世，同年牛顿在英格兰林肯郡降生——望远镜与自由落体实验点燃的火炬，恰好交到了万有引力奠基人的手中。',
-    rewardCoins: 320,
-    rewardXp: 200,
+    rewardCoins: 80,
+    rewardXp: 100,
     color: '#2d7fa3',
   },
   {
@@ -1514,9 +1514,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-001', 'CHAR-002'],
     edges: [['CHAR-001', 'CHAR-002']],
     lore: '牛顿用绝对时空与万有引力定律统御宇宙两百余年；爱因斯坦写下“牛顿啊，请原谅我”，以弯曲时空的广义相对论将引力带向星辰深处。',
-    rewardCoins: 500,
-    rewardXp: 360,
-    rewardPackId: 'ach-solvay-folio',
+    rewardCoins: 120,
+    rewardXp: 150,
     color: '#d49a1a',
   },
   {
@@ -1530,9 +1529,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-001', 'CHAR-002'],
     ],
     lore: '欧几里得以《几何原本》确立平直空间的公理秩序，牛顿以欧氏几何证明万有引力，而爱因斯坦以黎曼弯曲几何完成终极跃迁——三代宗师共同写就空间的史诗。',
-    rewardCoins: 560,
-    rewardXp: 400,
-    rewardPackId: 'level-silver-astrolabe',
+    rewardCoins: 130,
+    rewardXp: 160,
     color: '#2a5f9e',
   },
   {
@@ -1547,8 +1545,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-009', 'CHAR-006'],
     ],
     lore: '1927年第五届索尔维会议汇聚人类物理学黄金一代：爱因斯坦与玻尔就量子随机性针锋相对，玛丽·居里端坐前排见证核物理与量子时代并肩起航。',
-    rewardCoins: 460,
-    rewardXp: 320,
+    rewardCoins: 100,
+    rewardXp: 130,
     color: '#3483b8',
   },
   {
@@ -1563,8 +1561,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-008', 'CHAR-004'],
     ],
     lore: '从莱布尼茨的微分符号，到欧拉无所不包的“上帝公式”，再到高斯“少而精”的数论皇冠——三位欧陆巨人共同铸就近代数学最锋利的理性殿堂。',
-    rewardCoins: 420,
-    rewardXp: 280,
+    rewardCoins: 95,
+    rewardXp: 120,
     color: '#7348b5',
   },
   {
@@ -1575,8 +1573,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-007', 'CHAR-018'],
     edges: [['CHAR-007', 'CHAR-018']],
     lore: '跨越百年的程序对话：阿达·洛芙莱斯在1843年写下人类第一段算法并提出“机器能否思考”，百年后艾伦·图灵以通用图灵机与图灵测试正面回应了她的预言。',
-    rewardCoins: 300,
-    rewardXp: 200,
+    rewardCoins: 75,
+    rewardXp: 100,
     color: '#1b8a82',
   },
   {
@@ -1587,8 +1585,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-027', 'CHAR-007'],
     edges: [['CHAR-027', 'CHAR-007']],
     lore: '古登堡以铅铸活字打破抄本垄断，让知识奔流至千家万户；五百年后图灵以通用机器开启数字计算，将人类文明推向无限复制与运算的新纪元。',
-    rewardCoins: 520,
-    rewardXp: 360,
+    rewardCoins: 110,
+    rewardXp: 140,
     color: '#2d7a73',
   },
   {
@@ -1603,8 +1601,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-017', 'CHAR-013'],
     ],
     lore: '苏格拉底启发了柏拉图，柏拉图培育了亚里士多德。短短三代师徒在雅典阳光下的思辨，定义了西方两千余年哲学、政治与逻辑学的基本坐标。',
-    rewardCoins: 320,
-    rewardXp: 220,
+    rewardCoins: 100,
+    rewardXp: 120,
     rewardPackId: 'ach-relic-vault',
     color: '#a36b2c',
   },
@@ -1619,9 +1617,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-020', 'CHAR-022'],
     ],
     lore: '公元前6至前4世纪，雅典学园的柏拉图、曲阜杏坛的孔子与恒河畔的释迦牟尼虽远隔山海，却在同一文明轴心纪元点燃了理性、仁礼与觉悟的永恒灯火。',
-    rewardCoins: 580,
-    rewardXp: 420,
-    rewardPackId: 'level-gold-sovereign',
+    rewardCoins: 130,
+    rewardXp: 160,
     color: '#b8821c',
   },
   {
@@ -1636,9 +1633,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-022', 'CHAR-024'],
     ],
     lore: '菩提觉悟的慈悲中道、永恒之光的博爱宽恕、以及启发黄金时代学术星辉的信仰共同体——三大精神传统塑造了数以十亿计人类的艺术、伦理与文明史诗。',
-    rewardCoins: 620,
-    rewardXp: 460,
-    rewardPackId: 'level-prism-chronicle',
+    rewardCoins: 140,
+    rewardXp: 180,
     color: '#9c7120',
   },
   {
@@ -1652,8 +1648,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-020', 'CHAR-021'],
     ],
     lore: '亚里士多德思索城邦政体，孔子构筑礼乐伦理，马克思解剖工业资本与历史演进——三位横跨古今的思想巨擘不断叩问“人类社会如何走向更良善的秩序”。',
-    rewardCoins: 520,
-    rewardXp: 380,
+    rewardCoins: 115,
+    rewardXp: 140,
     color: '#9e3b2e',
   },
   {
@@ -1668,8 +1664,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-012', 'CHAR-014'],
     ],
     lore: '达·芬奇的神秘微笑、莫扎特的天启旋律与梵高燃烧的星夜——他们用截然不同的媒介，为人类留下了对抗时间流逝的最美回响。',
-    rewardCoins: 420,
-    rewardXp: 280,
+    rewardCoins: 95,
+    rewardXp: 120,
     color: '#b84848',
   },
   {
@@ -1684,8 +1680,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-025', 'CHAR-026'],
     ],
     lore: '达·芬奇穷尽视觉与机械的可能，莎士比亚构筑人性的戏剧穹顶，巴赫编织声音的永恒赋格——画笔、羽毛笔与管风琴共同奏响人类美学的最高和弦。',
-    rewardCoins: 580,
-    rewardXp: 420,
+    rewardCoins: 125,
+    rewardXp: 160,
     color: '#8f3045',
   },
   {
@@ -1700,8 +1696,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-005', 'CHAR-011'],
     ],
     lore: '伽利略仰望星空，达尔文俯察万物演化，特斯拉驯服高频闪电——三位特立独行的探索者在不同维度撬动了自然法则的神秘锁扣。',
-    rewardCoins: 340,
-    rewardXp: 240,
+    rewardCoins: 85,
+    rewardXp: 110,
     color: '#2b8268',
   },
   {
@@ -1712,9 +1708,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-028', 'CHAR-029'],
     edges: [['CHAR-028', 'CHAR-029']],
     lore: '秦始皇以郡县、小篆与长城凝聚农耕华夏的大一统秩序；千年后成吉思汗在长生天之下策马横越欧亚草原，两位雄主以迥异方式重写了大陆疆界。',
-    rewardCoins: 540,
-    rewardXp: 380,
-    rewardPackId: 'ach-relic-vault',
+    rewardCoins: 115,
+    rewardXp: 140,
     color: '#7d4d18',
   },
   {
@@ -1725,9 +1720,9 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-404A', 'CHAR-404B'],
     edges: [['CHAR-404A', 'CHAR-404B']],
     lore: '当“已读不回”撞上“赛博木鱼连点”，凌晨三点的群聊终于突破因果律收容协议——恭喜发现异常区隐藏彩蛋！',
-    rewardCoins: 520,
-    rewardXp: 380,
-    rewardPackId: 'ach-404-breach',
+    rewardCoins: 150,
+    rewardXp: 180,
+    rewardPackId: 'mystery-uncatalogued',
     color: '#0e8c7c',
   },
   // =========================================================================
@@ -1745,9 +1740,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-040', 'CHAR-009'],
     ],
     lore: '1900年普朗克提出能量量子化假说，1905年爱因斯坦以光量子阐释光电效应，1913年玻尔将量子引入原子能级——三位巨匠接力揭开了微观世界的神秘面纱。',
-    rewardCoins: 500,
-    rewardXp: 340,
-    rewardPackId: 'ach-solvay-folio',
+    rewardCoins: 105,
+    rewardXp: 130,
     color: '#2c5ba3',
   },
   {
@@ -1762,9 +1756,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-032', 'CHAR-033'],
     ],
     lore: '图灵定义了计算的数学边界，冯·诺依曼确立了存储程序硬件体系，香农以比特与信息熵构建数字通信理论——三人共同绘就整个信息时代的底层蓝图。',
-    rewardCoins: 520,
-    rewardXp: 360,
-    rewardPackId: 'level-silver-astrolabe',
+    rewardCoins: 110,
+    rewardXp: 135,
     color: '#1b7a78',
   },
   {
@@ -1779,8 +1772,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-025', 'CHAR-043'],
     ],
     lore: '巴赫奠定复调对位与平均律的建筑基石，莫扎特抵达古典旋律的晶莹纯境，贝多芬在无声深渊中以交响曲推开浪漫主义时代——德奥音乐史上最壮丽的星链。',
-    rewardCoins: 480,
-    rewardXp: 320,
+    rewardCoins: 100,
+    rewardXp: 125,
     color: '#8c2939',
   },
   {
@@ -1795,8 +1788,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-036', 'CHAR-011'],
     ],
     lore: '法拉第凭实验直觉提出电磁感应与无形力线，麦克斯韦用四组方程将电、磁与光融为一体，特斯拉再将交流电磁场转化为点亮城市的工业脉搏。',
-    rewardCoins: 420,
-    rewardXp: 280,
+    rewardCoins: 90,
+    rewardXp: 115,
     color: '#2b6b9e',
   },
   {
@@ -1810,8 +1803,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-005', 'CHAR-001'],
     ],
     lore: '哥白尼将太阳置于天体中枢，伽利略以望远镜观测木星四卫为日心说提供铁证，牛顿最终用万有引力定律完成天地力学的宏大统一。',
-    rewardCoins: 480,
-    rewardXp: 320,
+    rewardCoins: 100,
+    rewardXp: 125,
     color: '#a34a24',
   },
   {
@@ -1825,8 +1818,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-042', 'CHAR-006'],
     ],
     lore: '拉瓦锡以质量守恒终结炼金与燃素时代，门捷列夫编织元素周期律并预言未知元素，居里夫人以钋与镭的放射性揭示原子内部更深层的蜕变。',
-    rewardCoins: 460,
-    rewardXp: 300,
+    rewardCoins: 95,
+    rewardXp: 120,
     color: '#2a6e68',
   },
   {
@@ -1841,8 +1834,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-015', 'CHAR-039'],
     ],
     lore: '19世纪生命科学三线并进：达尔文揭示自然选择的演化长河，孟德尔在豌豆田里破译遗传定律，巴斯德则终结自然发生论并开启现代微生物与免疫学。',
-    rewardCoins: 480,
-    rewardXp: 320,
+    rewardCoins: 100,
+    rewardXp: 125,
     color: '#2d7a4c',
   },
   {
@@ -1857,8 +1850,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-030', 'CHAR-034'],
     ],
     lore: '欧几里得铸就公理演绎之柱，阿基米德以穷竭法将古典几何推向极致，千年后花拉子米在巴格达智慧宫融汇希腊几何与印度算术，催生代数学与算法。',
-    rewardCoins: 460,
-    rewardXp: 300,
+    rewardCoins: 95,
+    rewardXp: 120,
     color: '#9c6c20',
   },
   {
@@ -1872,8 +1865,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-008', 'CHAR-031'],
     ],
     lore: '欧拉写下连接素数与无穷级数的乘积公式，高斯在哥廷根猜想素数密度律并提携年轻的黎曼，黎曼最终将素数奥秘映射至复平面临界线上的零点。',
-    rewardCoins: 460,
-    rewardXp: 300,
+    rewardCoins: 95,
+    rewardXp: 120,
     color: '#345294',
   },
   {
@@ -1888,8 +1881,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-045', 'CHAR-044'],
     ],
     lore: '但丁在佛罗伦萨以母语长诗《神曲》揭开文艺复兴序幕；两百年后达·芬奇与米开朗琪罗同城竞艺，以绘画、解剖、雕塑与穹顶建筑攀上人文主义绝巅。',
-    rewardCoins: 500,
-    rewardXp: 340,
+    rewardCoins: 105,
+    rewardXp: 130,
     color: '#9c3626',
   },
   {
@@ -1903,8 +1896,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-026', 'CHAR-047'],
     ],
     lore: '从爱琴海畔荷马的英雄吟唱，到伊丽莎白时代莎士比亚的人性剧场，再到19世纪托尔斯泰笔下的《战争与和平》，三座文学丰碑照见人类永恒悲欢。',
-    rewardCoins: 480,
-    rewardXp: 320,
+    rewardCoins: 100,
+    rewardXp: 125,
     color: '#7a4f28',
   },
   {
@@ -1915,8 +1908,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-012', 'CHAR-048'],
     edges: [['CHAR-012', 'CHAR-048']],
     lore: '梵高以炽烈主观色彩与厚涂笔触打破学院摹写，紧随其后的毕加索则以立体主义瓦解单一透视——两人接力开启了奔放自由的20世纪现代艺术。',
-    rewardCoins: 360,
-    rewardXp: 240,
+    rewardCoins: 80,
+    rewardXp: 100,
     color: '#2c5b8c',
   },
   {
@@ -1927,9 +1920,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-049', 'CHAR-020'],
     edges: [['CHAR-049', 'CHAR-020']],
     lore: '《史记》载孔子曾适周问礼于老子：一者入世修礼乐仁义，一者超然悟道法自然，儒道互补成为绵延中华两千五百余年的精神双璧。',
-    rewardCoins: 480,
-    rewardXp: 340,
-    rewardPackId: 'region-east-asia',
+    rewardCoins: 95,
+    rewardXp: 120,
     color: '#2f6b5c',
   },
   {
@@ -1943,8 +1935,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-027', 'CHAR-052'],
     ],
     lore: '东汉蔡伦改良造纸术经丝绸之路西传欧洲，为美因茨的古登堡活字印刷提供轻盈载体；半世纪后马丁·路德的论纲与译本乘印刷浪潮席卷欧陆，彻底改变知识史。',
-    rewardCoins: 500,
-    rewardXp: 340,
+    rewardCoins: 105,
+    rewardXp: 130,
     color: '#8f4624',
   },
   {
@@ -1959,8 +1951,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-051', 'CHAR-021'],
     ],
     lore: '康德为人类理性与道德自律立法，亚当·斯密剖析分工与市场交换机制，马克思则批判继承古典政治经济学与德国哲学——三者共同塑造了现代思想的核心议题。',
-    rewardCoins: 500,
-    rewardXp: 340,
+    rewardCoins: 105,
+    rewardXp: 130,
     color: '#344c7a',
   },
   {
@@ -1974,8 +1966,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
       ['CHAR-053', 'CHAR-054'],
     ],
     lore: '亚里士多德曾授业于少年亚历山大，马其顿铁骑播撒希腊化文明却留下无尽战火；两千年后拿破仑景仰古典统帅的征途，以《民法典》与滑铁卢定格帝国黄昏。',
-    rewardCoins: 480,
-    rewardXp: 320,
+    rewardCoins: 100,
+    rewardXp: 125,
     color: '#7d2f24',
   },
   {
@@ -1986,8 +1978,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-031', 'CHAR-066', 'CHAR-068'],
     edges: [['CHAR-031', 'CHAR-066'], ['CHAR-066', 'CHAR-068']],
     lore: '学术传承。希尔伯特第八问题包含黎曼假设，体现了他用明确难题组织研究的方式。哥德尔的不完备性定理则为希尔伯特纲领的一部分设定了限制。这两条联系分属数论研究和数学基础。',
-    rewardCoins: 210,
-    rewardXp: 160,
+    rewardCoins: 75,
+    rewardXp: 95,
     color: '#365e9c',
   },
   {
@@ -1998,8 +1990,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-097', 'CHAR-033', 'CHAR-007'],
     edges: [['CHAR-097', 'CHAR-033'], ['CHAR-033', 'CHAR-007']],
     lore: '思想传承与历史交往。布尔以代数表达逻辑，香农用布尔关系描述继电器电路；图灵用抽象机器说明可计算性。香农和图灵二战期间在贝尔实验室有交流。',
-    rewardCoins: 210,
-    rewardXp: 160,
+    rewardCoins: 75,
+    rewardXp: 95,
     color: '#387597',
   },
   {
@@ -2010,8 +2002,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-063', 'CHAR-062', 'CHAR-061'],
     edges: [['CHAR-061', 'CHAR-063'], ['CHAR-062', 'CHAR-063']],
     lore: '实际授课关系。傅里叶在 1795 年进入巴黎高等师范学校学习，拉格朗日与拉普拉斯均在该校授课。三人的后续研究分别以热传导、天体力学及分析力学著称。',
-    rewardCoins: 190,
-    rewardXp: 150,
+    rewardCoins: 70,
+    rewardXp: 90,
     color: '#8564a0',
   },
   {
@@ -2022,8 +2014,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-040', 'CHAR-009', 'CHAR-074', 'CHAR-075'],
     edges: [['CHAR-040', 'CHAR-075'], ['CHAR-009', 'CHAR-074'], ['CHAR-074', 'CHAR-075']],
     lore: '学术传承与实际合作。普朗克的量子假设是理论背景，玻尔与海森堡在哥本哈根有合作与讨论。海森堡的矩阵力学与薛定谔的波动力学是两种不同表述，后来被证明在适当条件下等价。',
-    rewardCoins: 260,
-    rewardXp: 185,
+    rewardCoins: 90,
+    rewardXp: 110,
     color: '#486f97',
   },
   {
@@ -2034,8 +2026,8 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-099', 'CHAR-056', 'CHAR-100'],
     edges: [['CHAR-099', 'CHAR-056'], ['CHAR-056', 'CHAR-100']],
     lore: '跨时代的算学传统。刘徽注解《九章算术》并以割圆逼近圆周率，祖冲之将精度推进到新的水平。秦九韶在《数书九章》中讨论历算、测量与方程等问题；三人分属不同时代。',
-    rewardCoins: 175,
-    rewardXp: 145,
+    rewardCoins: 70,
+    rewardXp: 90,
     color: '#5e7862',
   },
   {
@@ -2046,14 +2038,16 @@ export const CHARACTER_BONDS: CharacterBondDefinition[] = [
     characterIds: ['CHAR-081', 'CHAR-082', 'CHAR-172'],
     edges: [['CHAR-081', 'CHAR-082'], ['CHAR-082', 'CHAR-172']],
     lore: '历史交往与同代文学。李白和杜甫在 744 年相识，杜甫多次写诗忆及李白。王维以山水诗与他们并列为盛唐代表，图中的第二条连线表示同代文学脉络。',
-    rewardCoins: 180,
-    rewardXp: 145,
+    rewardCoins: 70,
+    rewardXp: 90,
     color: '#9c583e',
   },
 ];
 
 // =========================================================================
-// CURATOR LEVEL MILESTONES (Lv.1 -> Lv.10 with Free Exclusive Gift Packs!)
+// CURATOR LEVEL MILESTONES (Lv.1 -> Lv.18 spanning the full 200-card journey)
+// Lv.1..Lv.10 XP thresholds preserved identically for 100% legacy v2 save compatibility.
+// Lv.16..Lv.18 award prestige Titles, Commemorative Badges & Archival Coins (zero dead packs!).
 // =========================================================================
 export interface CuratorLevelDef {
   level: number;
@@ -2061,20 +2055,31 @@ export interface CuratorLevelDef {
   xpRequired: number;
   rewardCoins: number;
   rewardPackId?: PackId;
+  rewardTitle?: string;
+  rewardBadgeName?: string;
+  certificateTier?: 'standard' | 'honors' | 'grand';
   rewardNote: string;
 }
 
 export const CURATOR_LEVELS: CuratorLevelDef[] = [
-  { level: 1, title: '见习档案馆员', xpRequired: 0, rewardCoins: 0, rewardNote: '开启群星收藏之旅' },
-  { level: 2, title: '星象抄录官', xpRequired: 220, rewardCoins: 180, rewardPackId: 'level-bronze-curio', rewardNote: '赠「青铜启封包」×1' },
-  { level: 3, title: '羊皮卷鉴定师', xpRequired: 520, rewardCoins: 240, rewardNote: '赠 240 馆藏币' },
-  { level: 4, title: '古典星盘学者', xpRequired: 900, rewardCoins: 280, rewardPackId: 'level-bronze-curio', rewardNote: '赠「青铜启封包」×1' },
-  { level: 5, title: '皇家学会研究员', xpRequired: 1380, rewardCoins: 340, rewardPackId: 'level-silver-astrolabe', rewardNote: '赠「星银星盘包 (6张)」×1' },
-  { level: 6, title: '启蒙沙龙策展人', xpRequired: 1960, rewardCoins: 400, rewardNote: '赠 400 馆藏币' },
-  { level: 7, title: '光影棱镜大师', xpRequired: 2650, rewardCoins: 460, rewardPackId: 'level-silver-astrolabe', rewardNote: '赠「星银星盘包 (6张)」×1' },
-  { level: 8, title: '群星殿堂副馆长', xpRequired: 3500, rewardCoins: 550, rewardPackId: 'level-prism-chronicle', rewardNote: '赠「星河编年史大包 (8张)」×1' },
-  { level: 9, title: '文明纪元守望者', xpRequired: 4550, rewardCoins: 680, rewardNote: '赠 680 馆藏币' },
-  { level: 10, title: '人类群星大馆长', xpRequired: 5800, rewardCoins: 880, rewardPackId: 'level-gold-sovereign', rewardNote: '赠「群星皇冠包 (必出UR)」×1' },
+  { level: 1, title: '见习档案馆员', xpRequired: 0, rewardCoins: 0, certificateTier: 'standard', rewardNote: '开启群星收藏之旅' },
+  { level: 2, title: '星象抄录官', xpRequired: 220, rewardCoins: 70, rewardPackId: 'level-bronze-curio', certificateTier: 'standard', rewardNote: '赠普通礼匣「青铜启封包」×1' },
+  { level: 3, title: '羊皮卷鉴定师', xpRequired: 520, rewardCoins: 90, certificateTier: 'standard', rewardNote: '赠 90 馆藏币' },
+  { level: 4, title: '古典星盘学者', xpRequired: 900, rewardCoins: 100, certificateTier: 'standard', rewardNote: '赠 100 馆藏币' },
+  { level: 5, title: '皇家学会研究员', xpRequired: 1380, rewardCoins: 110, rewardPackId: 'omni-standard', rewardTitle: '皇家学会研究员', certificateTier: 'honors', rewardNote: '赠「文明群星标准包」×1 · 解锁称号' },
+  { level: 6, title: '启蒙沙龙策展人', xpRequired: 1960, rewardCoins: 120, certificateTier: 'standard', rewardNote: '赠 120 馆藏币' },
+  { level: 7, title: '光影棱镜大师', xpRequired: 2650, rewardCoins: 130, certificateTier: 'standard', rewardNote: '赠 130 馆藏币' },
+  { level: 8, title: '群星殿堂副馆长', xpRequired: 3500, rewardCoins: 140, rewardPackId: 'level-silver-astrolabe', rewardTitle: '群星殿堂副馆长', certificateTier: 'honors', rewardNote: '赠高级礼匣「星银星盘包 (6张)」×1 · 解锁称号' },
+  { level: 9, title: '文明纪元守望者', xpRequired: 4550, rewardCoins: 150, certificateTier: 'standard', rewardNote: '赠 150 馆藏币' },
+  { level: 10, title: '人类群星大馆长', xpRequired: 5800, rewardCoins: 180, rewardPackId: 'level-gold-sovereign', rewardTitle: '人类群星大馆长', rewardBadgeName: '星穹金印', certificateTier: 'honors', rewardNote: '赠限定礼匣「群星皇冠包 (必出UR)」×1 · 荣衔徽章' },
+  { level: 11, title: '群星编目总长', xpRequired: 8000, rewardCoins: 150, certificateTier: 'standard', rewardNote: '赠 150 馆藏币' },
+  { level: 12, title: '文明谱系院士', xpRequired: 10600, rewardCoins: 160, rewardPackId: 'craft-holo-prism', rewardTitle: '文明谱系院士', certificateTier: 'honors', rewardNote: '赠高级工艺包「棱镜全息臻选包」×1 · 解锁称号' },
+  { level: 13, title: '典藏星穹首席', xpRequired: 13800, rewardCoins: 170, certificateTier: 'standard', rewardNote: '赠 170 馆藏币' },
+  { level: 14, title: '鎏金秘库执掌者', xpRequired: 17400, rewardCoins: 180, rewardPackId: 'tier-prestige-ssr', rewardTitle: '鎏金秘库执掌者', certificateTier: 'honors', rewardNote: '赠高级典藏包「辉光精选典藏包」×1 · 解锁称号' },
+  { level: 15, title: '跨纪元天文宗师', xpRequired: 21500, rewardCoins: 200, rewardBadgeName: '天文子午徽', certificateTier: 'honors', rewardNote: '赠 200 馆藏币 · 荣誉徽章「天文子午徽」' },
+  { level: 16, title: '文明火种守护人', xpRequired: 26200, rewardCoins: 220, rewardTitle: '文明火种守护人', rewardBadgeName: '火种金印', certificateTier: 'honors', rewardNote: '荣衔称号 · 纪念徽章「火种金印」' },
+  { level: 17, title: '群星圣殿荣誉院长', xpRequired: 31200, rewardCoins: 240, rewardTitle: '群星圣殿荣誉院长', rewardBadgeName: '星穹玉玺', certificateTier: 'honors', rewardNote: '荣衔称号 · 纪念徽章「星穹玉玺」' },
+  { level: 18, title: '人类群星永恒馆长', xpRequired: 36800, rewardCoins: 360, rewardTitle: '人类群星永恒馆长', rewardBadgeName: '永恒星冕', certificateTier: 'grand', rewardNote: '至高纪念荣衔 · 专属徽章「永恒星冕」' },
 ];
 
 export function computeCuratorLevel(xp: number): {
@@ -2096,159 +2101,540 @@ export function computeCuratorLevel(xp: number): {
 }
 
 // =========================================================================
-// MUSEUM ACHIEVEMENTS LEDGER (11 Milestones with Coins / XP / Exclusive Packs)
+// MUSEUM ACHIEVEMENTS LEDGER (34 Milestones across 6 categories + Hidden Secrets)
+// Preserves all 12 legacy achievement IDs while adding rich domain, rarity,
+// cumulative bond, collection milestone, and hidden historical achievements.
+// Completionist pinnacles award Titles & Commemorative Badges (NEVER dead packs).
 // =========================================================================
+export type AchievementCategory =
+  | 'collection'
+  | 'domain'
+  | 'rarity'
+  | 'bonds'
+  | 'packs'
+  | 'hidden';
+
+export type AchievementCelebrationTier = 'minor' | 'major' | 'grand';
+
 export interface AchievementMetrics {
   packsOpened: number;
   uniqueOwned: number;
   totalOwnedCards: number;
-  urOwnedCount: number;
+  nOwnedCount: number;
+  rOwnedCount: number;
+  srOwnedCount: number;
   ssrOwnedCount: number;
+  urOwnedCount: number;
   exOwnedCount: number;
+  mathOwnedCount: number;
+  scienceOwnedCount: number;
+  artsOwnedCount: number;
+  historyOwnedCount: number;
+  gildedOwnedCount: number;
+  enhancedFinishCount: number;
   hasNewton: boolean;
   unlockedBondsCount: number;
   level: number;
   uniquePackTypesOpened: number;
+  /** Exact owned ID lookup for hidden historical ensemble achievements */
+  hasCharacter: (id: string) => boolean;
 }
 
 export interface MuseumAchievementDef {
   id: string;
+  category: AchievementCategory;
+  celebrationTier: AchievementCelebrationTier;
   title: string;
   description: string;
+  /** Optional poetic hint shown for locked hidden achievements */
+  hidden?: boolean;
+  hint?: string;
   badgeIcon: string;
   target: number;
   getValue: (m: AchievementMetrics) => number;
   rewardCoins: number;
   rewardXp: number;
   rewardPackId?: PackId;
+  rewardTitle?: string;
+  rewardBadgeName?: string;
 }
 
+export const ACHIEVEMENT_CATEGORY_LABELS: Record<'all' | AchievementCategory, string> = {
+  all: '全部荣誉',
+  collection: '收藏里程碑',
+  domain: '领域专精',
+  rarity: '稀有度典藏',
+  bonds: '羁绊星链',
+  packs: '启封阅历',
+  hidden: '隐藏秘藏',
+};
+
+const countIds = (m: AchievementMetrics, ids: string[]) =>
+  ids.reduce((sum, id) => sum + (m.hasCharacter(id) ? 1 : 0), 0);
+
 export const MUSEUM_ACHIEVEMENTS: MuseumAchievementDef[] = [
+  // ---- A. 启封阅历 (Pack Opening & Craft Exploration) ----
   {
     id: 'ach-first-rip',
+    category: 'packs',
+    celebrationTier: 'minor',
     title: '初次启封',
     description: '亲手撕开你的第 1 个文明人物卡包。',
     badgeIcon: '✂',
     target: 1,
     getValue: (m) => m.packsOpened,
-    rewardCoins: 160,
-    rewardXp: 80,
-  },
-  {
-    id: 'ach-newton-summon',
-    title: '于是一切遂成光明',
-    description: '成功抽中并收录至高 UR 人物「艾萨克·牛顿」。',
-    badgeIcon: '✦',
-    target: 1,
-    getValue: (m) => (m.hasNewton ? 1 : 0),
-    rewardCoins: 380,
-    rewardXp: 260,
-    rewardPackId: 'ach-solvay-folio',
-  },
-  {
-    id: 'ach-ur-pantheon',
-    title: '群星殿堂典藏家',
-    description: '在人物藏馆中收录至少 6 位至高 UR 旗舰人物。',
-    badgeIcon: '★',
-    target: 6,
-    getValue: (m) => m.urOwnedCount,
-    rewardCoins: 600,
-    rewardXp: 420,
-    rewardPackId: 'level-gold-sovereign',
-  },
-  {
-    id: 'ach-ssr-hall',
-    title: '殿堂群英鉴赏家',
-    description: '在人物藏馆中收录至少 8 位 SSR 殿堂巨匠人物。',
-    badgeIcon: '◈',
-    target: 8,
-    getValue: (m) => m.ssrOwnedCount,
-    rewardCoins: 460,
-    rewardXp: 300,
-    rewardPackId: 'tier-prestige-ssr',
-  },
-  {
-    id: 'ach-collect-5',
-    title: '星火初聚',
-    description: '在人物藏馆中收录 5 位不同历史人物。',
-    badgeIcon: '★',
-    target: 5,
-    getValue: (m) => m.uniqueOwned,
-    rewardCoins: 240,
-    rewardXp: 150,
-  },
-  {
-    id: 'ach-collect-12',
-    title: '群星策展人',
-    description: '在人物藏馆中收录 12 位不同历史人物。',
-    badgeIcon: '♛',
-    target: 12,
-    getValue: (m) => m.uniqueOwned,
-    rewardCoins: 420,
-    rewardXp: 280,
-    rewardPackId: 'ach-relic-vault',
-  },
-  {
-    id: 'ach-collect-all',
-    title: '人类群星全图鉴',
-    description: `集齐当前版本全部 ${CHARACTER_CATALOG.length} 位历史与异常人物。`,
-    badgeIcon: '◈',
-    target: CHARACTER_CATALOG.length,
-    getValue: (m) => m.uniqueOwned,
-    rewardCoins: 1200,
-    rewardXp: 800,
-    rewardPackId: 'mystery-singularity',
-  },
-  {
-    id: 'ach-first-bond',
-    title: '历史的连线',
-    description: '在人物羁绊星图中点亮至少 1 组历史人物羁绊。',
-    badgeIcon: '☍',
-    target: 1,
-    getValue: (m) => m.unlockedBondsCount,
-    rewardCoins: 220,
-    rewardXp: 140,
-  },
-  {
-    id: 'ach-five-bonds',
-    title: '群星羁绊编织者',
-    description: '在人物羁绊星图中点亮 5 组历史人物羁绊。',
-    badgeIcon: '✧',
-    target: 5,
-    getValue: (m) => m.unlockedBondsCount,
-    rewardCoins: 520,
-    rewardXp: 360,
-    rewardPackId: 'level-gold-sovereign',
+    rewardCoins: 60,
+    rewardXp: 50,
   },
   {
     id: 'ach-pack-explorer',
+    category: 'packs',
+    celebrationTier: 'minor',
     title: '卡包鉴赏家',
     description: '开启过至少 5 种不同主题与材质的卡包。',
     badgeIcon: '❖',
     target: 5,
     getValue: (m) => m.uniquePackTypesOpened,
-    rewardCoins: 300,
-    rewardXp: 200,
-  },
-  {
-    id: 'ach-404-contact',
-    title: '第404区接触者',
-    description: '抽中任意 1 张隐藏 EX 异常档案人物。',
-    badgeIcon: '⚡',
-    target: 1,
-    getValue: (m) => m.exOwnedCount,
-    rewardCoins: 360,
-    rewardXp: 240,
-    rewardPackId: 'ach-404-breach',
+    rewardCoins: 80,
+    rewardXp: 100,
+    rewardPackId: 'omni-mini',
   },
   {
     id: 'ach-veteran-ripper',
+    category: 'packs',
+    celebrationTier: 'minor',
     title: '十包连启',
     description: '累计开启 10 个卡包。',
     badgeIcon: '❖',
     target: 10,
     getValue: (m) => m.packsOpened,
-    rewardCoins: 350,
+    rewardCoins: 90,
+    rewardXp: 110,
+  },
+
+  // ---- B. 收藏里程碑 (Collection Progression 5 -> 200) ----
+  {
+    id: 'ach-collect-5',
+    category: 'collection',
+    celebrationTier: 'minor',
+    title: '星火初聚',
+    description: '在人物藏馆中收录 5 位不同历史人物。',
+    badgeIcon: '★',
+    target: 5,
+    getValue: (m) => m.uniqueOwned,
+    rewardCoins: 60,
+    rewardXp: 60,
+  },
+  {
+    id: 'ach-collect-12',
+    category: 'collection',
+    celebrationTier: 'minor',
+    title: '群星策展人',
+    description: '在人物藏馆中收录 12 位不同历史人物。',
+    badgeIcon: '♛',
+    target: 12,
+    getValue: (m) => m.uniqueOwned,
+    rewardCoins: 80,
+    rewardXp: 100,
+  },
+  {
+    id: 'ach-collect-25',
+    category: 'collection',
+    celebrationTier: 'minor',
+    title: '展厅初成',
+    description: '在人物藏馆中收录 25 位不同历史人物。',
+    badgeIcon: '★',
+    target: 25,
+    getValue: (m) => m.uniqueOwned,
+    rewardCoins: 100,
+    rewardXp: 120,
+  },
+  {
+    id: 'ach-collect-50',
+    category: 'collection',
+    celebrationTier: 'major',
+    title: '四分星河',
+    description: '人物藏馆收藏达到 50 位，跨越四分之一文明群星。',
+    badgeIcon: '✦',
+    target: 50,
+    getValue: (m) => m.uniqueOwned,
+    rewardCoins: 120,
+    rewardXp: 160,
+    rewardPackId: 'omni-deluxe',
+    rewardTitle: '星河巡览官',
+  },
+  {
+    id: 'ach-collect-100',
+    category: 'collection',
+    celebrationTier: 'major',
+    title: '半壁群星',
+    description: '人物藏馆收藏达到 100 位，点亮半片文明苍穹。',
+    badgeIcon: '♛',
+    target: 100,
+    getValue: (m) => m.uniqueOwned,
+    rewardCoins: 160,
     rewardXp: 220,
+    rewardPackId: 'level-prism-chronicle',
+    rewardTitle: '半穹策展人',
+    rewardBadgeName: '百星银章',
+  },
+  {
+    id: 'ach-collect-150',
+    category: 'collection',
+    celebrationTier: 'major',
+    title: '文明大成',
+    description: '人物藏馆收藏达到 150 位，获赠神话级「奇点·人类群星终焉匣」。',
+    badgeIcon: '◈',
+    target: 150,
+    getValue: (m) => m.uniqueOwned,
+    rewardCoins: 200,
+    rewardXp: 280,
+    rewardPackId: 'mystery-singularity',
+    rewardTitle: '奇点观测者',
+    rewardBadgeName: '奇点棱镜徽',
+  },
+  {
+    id: 'ach-collect-all',
+    category: 'collection',
+    celebrationTier: 'grand',
+    title: '人类群星全图鉴',
+    description: `集齐当前版本全部 ${CHARACTER_CATALOG.length} 位历史与异常人物，镌刻博物馆永恒荣衔。`,
+    badgeIcon: '♛',
+    target: CHARACTER_CATALOG.length,
+    getValue: (m) => m.uniqueOwned,
+    rewardCoins: 420,
+    rewardXp: 600,
+    rewardTitle: '群星永恒守望者',
+    rewardBadgeName: '全图鉴鎏金星冠',
+  },
+
+  // ---- C. 稀有度典藏 (Rarity Tiers Mastery) ----
+  {
+    id: 'ach-newton-summon',
+    category: 'rarity',
+    celebrationTier: 'major',
+    title: '于是一切遂成光明',
+    description: '成功抽中并收录至高 UR 人物「艾萨克·牛顿」。',
+    badgeIcon: '✦',
+    target: 1,
+    getValue: (m) => (m.hasNewton ? 1 : 0),
+    rewardCoins: 110,
+    rewardXp: 140,
+    rewardPackId: 'ach-solvay-folio',
+    rewardTitle: '追光者',
+  },
+  {
+    id: 'ach-rarity-n-30',
+    category: 'rarity',
+    celebrationTier: 'minor',
+    title: '星火燎原',
+    description: '在星火档案展厅中收录至少 30 位 N 级人物。',
+    badgeIcon: '★',
+    target: 30,
+    getValue: (m) => m.nOwnedCount,
+    rewardCoins: 80,
+    rewardXp: 100,
+  },
+  {
+    id: 'ach-rarity-r-30',
+    category: 'rarity',
+    celebrationTier: 'minor',
+    title: '典藏有序',
+    description: '在典藏书阁展厅中收录至少 30 位 R 级人物。',
+    badgeIcon: '◈',
+    target: 30,
+    getValue: (m) => m.rOwnedCount,
+    rewardCoins: 90,
+    rewardXp: 110,
+  },
+  {
+    id: 'ach-rarity-sr-25',
+    category: 'rarity',
+    celebrationTier: 'major',
+    title: '传奇列阵',
+    description: '在传奇展柜中收录至少 25 位 SR 级历史先驱。',
+    badgeIcon: '✧',
+    target: 25,
+    getValue: (m) => m.srOwnedCount,
+    rewardCoins: 110,
+    rewardXp: 140,
+  },
+  {
+    id: 'ach-ssr-hall',
+    category: 'rarity',
+    celebrationTier: 'major',
+    title: '殿堂群英鉴赏家',
+    description: '在人物藏馆中收录至少 8 位 SSR 殿堂巨匠人物。',
+    badgeIcon: '◈',
+    target: 8,
+    getValue: (m) => m.ssrOwnedCount,
+    rewardCoins: 120,
+    rewardXp: 150,
+  },
+  {
+    id: 'ach-rarity-ssr-25',
+    category: 'rarity',
+    celebrationTier: 'major',
+    title: '殿堂满辉',
+    description: '在殿堂长廊中收录至少 25 位 SSR 殿堂巨匠。',
+    badgeIcon: '◈',
+    target: 25,
+    getValue: (m) => m.ssrOwnedCount,
+    rewardCoins: 160,
+    rewardXp: 190,
+    rewardTitle: '殿堂鉴赏宗师',
+  },
+  {
+    id: 'ach-ur-pantheon',
+    category: 'rarity',
+    celebrationTier: 'major',
+    title: '群星殿堂典藏家',
+    description: '在人物藏馆中收录至少 6 位至高 UR 旗舰人物。',
+    badgeIcon: '★',
+    target: 6,
+    getValue: (m) => m.urOwnedCount,
+    rewardCoins: 150,
+    rewardXp: 180,
+  },
+  {
+    id: 'ach-ur-all',
+    category: 'rarity',
+    celebrationTier: 'grand',
+    title: '十八群星毕至',
+    description: '集齐全部 18 位至高 UR 旗舰文明人物，点亮完整群星主厅。',
+    badgeIcon: '♛',
+    target: 18,
+    getValue: (m) => m.urOwnedCount,
+    rewardCoins: 300,
+    rewardXp: 420,
+    rewardTitle: '群星主厅执掌者',
+    rewardBadgeName: '十八星辉徽章',
+  },
+  {
+    id: 'ach-404-contact',
+    category: 'rarity',
+    celebrationTier: 'major',
+    title: '第404区接触者',
+    description: '抽中任意 1 张隐藏 EX 异常档案人物。',
+    badgeIcon: '⚡',
+    target: 1,
+    getValue: (m) => m.exOwnedCount,
+    rewardCoins: 110,
+    rewardXp: 140,
+    rewardPackId: 'ach-404-breach',
+    rewardTitle: '404 观测员',
+  },
+
+  // ---- D. 领域专精 (Domain Collection Mastery) ----
+  {
+    id: 'ach-domain-math-20',
+    category: 'domain',
+    celebrationTier: 'minor',
+    title: '公理之光',
+    description: '在数学殿堂星团中点亮至少 20 位数学与逻辑先驱。',
+    badgeIcon: '◈',
+    target: 20,
+    getValue: (m) => m.mathOwnedCount,
+    rewardCoins: 95,
+    rewardXp: 110,
+  },
+  {
+    id: 'ach-domain-science-20',
+    category: 'domain',
+    celebrationTier: 'minor',
+    title: '自然律动',
+    description: '在科学革命星团中点亮至少 20 位科学家与发明先驱。',
+    badgeIcon: '✦',
+    target: 20,
+    getValue: (m) => m.scienceOwnedCount,
+    rewardCoins: 95,
+    rewardXp: 110,
+  },
+  {
+    id: 'ach-domain-arts-20',
+    category: 'domain',
+    celebrationTier: 'minor',
+    title: '缪斯回响',
+    description: '在文学艺术星团中点亮至少 20 位诗画与音乐大师。',
+    badgeIcon: '✧',
+    target: 20,
+    getValue: (m) => m.artsOwnedCount,
+    rewardCoins: 95,
+    rewardXp: 110,
+  },
+  {
+    id: 'ach-domain-history-20',
+    category: 'domain',
+    celebrationTier: 'minor',
+    title: '轴心长卷',
+    description: '在历史思想星团中点亮至少 20 位哲人与历史开拓者。',
+    badgeIcon: '★',
+    target: 20,
+    getValue: (m) => m.historyOwnedCount,
+    rewardCoins: 95,
+    rewardXp: 110,
+  },
+  {
+    id: 'ach-domain-quad-master',
+    category: 'domain',
+    celebrationTier: 'major',
+    title: '四域通览',
+    description: '数学、科学、文学艺术、历史思想四大领域各收藏至少 25 位人物。',
+    badgeIcon: '♛',
+    target: 4,
+    getValue: (m) =>
+      Number(m.mathOwnedCount >= 25) +
+      Number(m.scienceOwnedCount >= 25) +
+      Number(m.artsOwnedCount >= 25) +
+      Number(m.historyOwnedCount >= 25),
+    rewardCoins: 150,
+    rewardXp: 200,
+    rewardPackId: 'craft-gilded-atelier',
+    rewardTitle: '通史博物家',
+    rewardBadgeName: '四域罗盘徽',
+  },
+
+  // ---- E. 羁绊星链 (Cumulative Bonds) ----
+  {
+    id: 'ach-first-bond',
+    category: 'bonds',
+    celebrationTier: 'minor',
+    title: '历史的连线',
+    description: '在文明羁绊星图中点亮至少 1 组历史人物羁绊。',
+    badgeIcon: '☍',
+    target: 1,
+    getValue: (m) => m.unlockedBondsCount,
+    rewardCoins: 65,
+    rewardXp: 70,
+  },
+  {
+    id: 'ach-five-bonds',
+    category: 'bonds',
+    celebrationTier: 'major',
+    title: '群星羁绊编织者',
+    description: '在文明羁绊星图中点亮 5 组历史人物羁绊。',
+    badgeIcon: '✧',
+    target: 5,
+    getValue: (m) => m.unlockedBondsCount,
+    rewardCoins: 120,
+    rewardXp: 140,
+    rewardPackId: 'level-gold-sovereign',
+  },
+  {
+    id: 'ach-bonds-12',
+    category: 'bonds',
+    celebrationTier: 'major',
+    title: '星链初织',
+    description: '在文明羁绊星图中累计点亮 12 组星链羁绊。',
+    badgeIcon: '☍',
+    target: 12,
+    getValue: (m) => m.unlockedBondsCount,
+    rewardCoins: 130,
+    rewardXp: 160,
+  },
+  {
+    id: 'ach-bonds-24',
+    category: 'bonds',
+    celebrationTier: 'major',
+    title: '文明经纬',
+    description: '在文明羁绊星图中累计点亮 24 组星链羁绊。',
+    badgeIcon: '✦',
+    target: 24,
+    getValue: (m) => m.unlockedBondsCount,
+    rewardCoins: 170,
+    rewardXp: 210,
+    rewardTitle: '文明经纬官',
+  },
+  {
+    id: 'ach-bonds-all',
+    category: 'bonds',
+    celebrationTier: 'grand',
+    title: '群星连线终章',
+    description: `点亮星图中全部 ${CHARACTER_BONDS.length} 组文明羁绊，完整编织人类思想星穹。`,
+    badgeIcon: '♛',
+    target: CHARACTER_BONDS.length,
+    getValue: (m) => m.unlockedBondsCount,
+    rewardCoins: 340,
+    rewardXp: 460,
+    rewardTitle: '星穹连线大宗师',
+    rewardBadgeName: '全星图织梦章',
+  },
+
+  // ---- F. 隐藏秘藏 (Hidden Historical Achievements) ----
+  {
+    id: 'ach-hidden-axial-dawn',
+    category: 'hidden',
+    celebrationTier: 'major',
+    hidden: true,
+    hint: '当曲阜杏坛、雅典学园与恒河菩提的先哲在同一藏馆重逢……',
+    title: '轴心纪元之光',
+    description: '同时收录孔子、柏拉图、亚里士多德与释迦牟尼四位轴心时代圣哲。',
+    badgeIcon: '✦',
+    target: 4,
+    getValue: (m) => countIds(m, ['CHAR-020', 'CHAR-016', 'CHAR-013', 'CHAR-022']),
+    rewardCoins: 140,
+    rewardXp: 160,
+    rewardTitle: '轴心行者',
+  },
+  {
+    id: 'ach-hidden-renaissance-night',
+    category: 'hidden',
+    celebrationTier: 'major',
+    hidden: true,
+    hint: '阿诺河畔的画笔、凿石、诗篇与望远镜齐聚一堂之时……',
+    title: '佛罗伦萨之夜',
+    description: '同时收录达·芬奇、米开朗琪罗、但丁与伽利略四位托斯卡纳群星。',
+    badgeIcon: '✧',
+    target: 4,
+    getValue: (m) => countIds(m, ['CHAR-003', 'CHAR-044', 'CHAR-045', 'CHAR-005']),
+    rewardCoins: 140,
+    rewardXp: 160,
+  },
+  {
+    id: 'ach-hidden-high-tang-moon',
+    category: 'hidden',
+    celebrationTier: 'major',
+    hidden: true,
+    hint: '长安盛世的诗仙、诗圣、诗佛与贞观明君同映一轮明月……',
+    title: '盛唐明月',
+    description: '同时收录李白、杜甫、王维与唐太宗四位大唐群星。',
+    badgeIcon: '★',
+    target: 4,
+    getValue: (m) => countIds(m, ['CHAR-081', 'CHAR-082', 'CHAR-172', 'CHAR-093']),
+    rewardCoins: 130,
+    rewardXp: 150,
+    rewardTitle: '长安诗客',
+  },
+  {
+    id: 'ach-hidden-quantum-summit',
+    category: 'hidden',
+    celebrationTier: 'major',
+    hidden: true,
+    hint: '1927 年布鲁塞尔的合影中，六位缔造微观物理的巨匠并肩而立……',
+    title: '1927 索尔维峰会',
+    description: '同时收录爱因斯坦、玻尔、普朗克、居里夫人、海森堡与薛定谔。',
+    badgeIcon: '◈',
+    target: 6,
+    getValue: (m) =>
+      countIds(m, ['CHAR-002', 'CHAR-009', 'CHAR-040', 'CHAR-006', 'CHAR-074', 'CHAR-075']),
+    rewardCoins: 170,
+    rewardXp: 190,
+    rewardTitle: '索尔维见证者',
+  },
+  {
+    id: 'ach-hidden-gilded-curator',
+    category: 'hidden',
+    celebrationTier: 'major',
+    hidden: true,
+    hint: '唯有不断邂逅 24K 鎏金重工工艺的策展人方能开启……',
+    title: '鎏金之手',
+    description: '在私人藏馆中累计收录至少 5 张「鎏金」工艺人物卡牌。',
+    badgeIcon: '♛',
+    target: 5,
+    getValue: (m) => m.gildedOwnedCount,
+    rewardCoins: 160,
+    rewardXp: 180,
+    rewardTitle: '鎏金典藏家',
+    rewardBadgeName: '24K 鉴藏金章',
   },
 ];

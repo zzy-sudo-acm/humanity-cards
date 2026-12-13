@@ -358,6 +358,82 @@
   box-shadow: 0 6px 16px rgba(92, 66, 142, 0.14), 0 0 0 1px rgba(156, 128, 212, 0.34);
 }
 
+/* ---------------- 7. TACTILE PACK INVENTORY THUMBNAILS ---------------- */
+
+.pack-inventory-tile {
+  position: relative;
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.88, 0.24, 1),
+    border-color 180ms ease,
+    box-shadow 220ms ease,
+    background-color 180ms ease;
+}
+
+.pack-inventory-tile:hover {
+  transform: translateY(-2px);
+}
+
+.pack-thumb-stage {
+  perspective: 420px;
+}
+
+.pack-thumb-sheen {
+  background: linear-gradient(
+    118deg,
+    transparent 24%,
+    rgba(255, 252, 240, 0.08) 40%,
+    rgba(255, 255, 250, 0.52) 50%,
+    rgba(255, 244, 210, 0.1) 60%,
+    transparent 76%
+  );
+  transform: translate3d(-135%, 0, 0);
+  transition: transform 520ms cubic-bezier(0.22, 0.9, 0.28, 1);
+  mix-blend-mode: screen;
+}
+
+.pack-inventory-tile:hover .pack-thumb-sheen,
+.pack-inventory-tile:focus-visible .pack-thumb-sheen,
+.pack-thumb-selected .pack-thumb-sheen {
+  transform: translate3d(135%, 0, 0);
+}
+
+.pack-inventory-tile:hover .pack-thumb-body {
+  transform: translateY(-2px) rotateY(-8deg) rotateX(4deg);
+}
+
+.pack-thumb-selected .pack-thumb-body {
+  transform: translateY(-3px) rotateY(-6deg) rotateX(3deg) scale(1.03);
+}
+
+.pack-thumb-stack-mid,
+.pack-thumb-stack-back {
+  transition: transform 240ms cubic-bezier(0.2, 0.88, 0.26, 1);
+}
+
+.pack-inventory-tile:hover .pack-thumb-stack-mid {
+  transform: translate3d(-5px, -3px, 0) rotate(-6.5deg) scale(0.97) !important;
+}
+
+.pack-inventory-tile:hover .pack-thumb-stack-back {
+  transform: translate3d(7px, -4px, 0) rotate(8deg) scale(0.95) !important;
+}
+
+@keyframes packArrivalPulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(196, 136, 36, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(196, 136, 36, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(196, 136, 36, 0);
+  }
+}
+
+.pack-inventory-new {
+  animation: packArrivalPulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) 2;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pack-unseal-pack-recede,
   .pack-unseal-deck-rise,
@@ -371,7 +447,16 @@
   .tier-exit-sr,
   .tier-exit-ssr,
   .tier-exit-ur,
-  .results-card-unfurl {
+  .results-card-unfurl,
+  .pack-inventory-new {
     animation: none !important;
+  }
+
+  .pack-inventory-tile,
+  .pack-thumb-sheen,
+  .pack-thumb-body,
+  .pack-thumb-stack-mid,
+  .pack-thumb-stack-back {
+    transition: none !important;
   }
 }

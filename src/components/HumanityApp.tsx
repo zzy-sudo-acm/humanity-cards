@@ -4,11 +4,12 @@ import type { CharacterCardDefinition } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
 import { useMuseumGameState } from '../hooks/useMuseumGameState';
 import type { CardFinish } from '../types/game';
+import { CelebrationOverlay } from './CelebrationOverlay';
 import { CharacterCard3D } from './CharacterCard3D';
 import { CollectionVaultView } from './CollectionVaultView';
 import { UrDebugStudioModal } from './dev/UrDebugStudioModal';
 import { DrawStageView } from './DrawStageView';
-import { HonorsAndBondsView } from './HonorsAndBondsView';
+import { HonorsAndBondsView, type HonorsSubTab } from './HonorsAndBondsView';
 import { MuseumSettings } from './MuseumSettings';
 import { UrTheaterModal } from './UrTheaterModal';
 
@@ -24,6 +25,9 @@ export const HumanityApp: React.FC = () => {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
   const [focusedBondCharId, setFocusedBondCharId] = useState<string | null>(null);
+  const [honorsSubTab, setHonorsSubTab] = useState<HonorsSubTab>('achievements');
+  const [honorsNavNonce, setHonorsNavNonce] = useState(0);
+  const [isRevealBusy, setIsRevealBusy] = useState(false);
   const [globalInspectChar, setGlobalInspectChar] = useState<CharacterCardDefinition | null>(null);
   const [globalInspectFlipped, setGlobalInspectFlipped] = useState(false);
   const [urDebugOpen, setUrDebugOpen] = useState(false);
@@ -47,6 +51,24 @@ export const HumanityApp: React.FC = () => {
 
   const handleJumpToBondGraph = (characterId: string) => {
     setFocusedBondCharId(characterId);
+    setHonorsSubTab('bonds');
+    setHonorsNavNonce((n) => n + 1);
+    setActiveTab('honors');
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
+  };
+
+  const handleJumpToConstellation = () => {
+    setFocusedBondCharId(null);
+    setHonorsSubTab('bonds');
+    setHonorsNavNonce((n) => n + 1);
+    setActiveTab('honors');
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
+  };
+
+  const handleJumpToHonors = () => {
+    setFocusedBondCharId(null);
+    setHonorsSubTab('achievements');
+    setHonorsNavNonce((n) => n + 1);
     setActiveTab('honors');
     window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
   };
@@ -135,6 +157,9 @@ export const HumanityApp: React.FC = () => {
               data-testid="nav-honors"
               onClick={() => {
                 setFocusedBondCharId(null);
+                if (activeTab !== 'honors') {
+                  setHonorsSubTab('achievements');
+                }
                 setActiveTab('honors');
               }}
               className={`relative px-2.5 max-[359px]:px-1.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
@@ -178,7 +203,7 @@ export const HumanityApp: React.FC = () => {
         </div>
       </header>
       {saveNotice && (
-        <div role="status" className="fixed left-1/2 top-17 z-[90] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex items-center gap-3 rounded-xl border border-[#d6c9ae] bg-[#fbf9f4] py-2 pl-4 pr-2 text-sm text-[#a04733] shadow-md">
+        <div role="status" className="fixed left-1/2 top-17 z-[100] w-max max-w-[calc(100%-2rem)] -translate-x-1/2 flex items-center gap-3 rounded-xl border border-[#d6c9ae] bg-[#fbf9f4] py-2 pl-4 pr-2 text-sm text-[#a04733] shadow-md">
           {saveNotice}
           <button type="button" aria-label="关闭提示" onClick={() => setSaveNotice('')} className="museum-icon-button shrink-0">×</button>
         </div>
@@ -191,12 +216,18 @@ export const HumanityApp: React.FC = () => {
         coins={game.save.coins}
         rotatingShelfIds={game.save.rotatingShelfIds}
         packInventory={game.save.packInventory}
+        recentInventoryPackIds={game.recentInventoryPackIds}
         reducedMotion={reducedMotion}
         canOpenPack={game.canOpenPack}
         stipendAvailable={game.stipendAvailable}
         onOpenPack={game.openPack}
         onRefreshRotating={() => void runSaveAction(game.refreshRotatingShelf)}
         onClaimStipend={() => void runSaveAction(game.claimFreeStipend)}
+        onExchangeUnusablePack={(packId) =>
+          void runSaveAction(() => game.exchangeUnusablePack(packId))
+        }
+        onAcknowledgeNewPack={game.acknowledgeNewPack}
+        onRevealBusyChange={setIsRevealBusy}
         onJumpToVault={() => setActiveTab('vault')}
         onPreviewNewton={() => {
           soundEngine.playClick();
@@ -225,7 +256,7 @@ export const HumanityApp: React.FC = () => {
       {/* ================= VIEW 3: HONORS, LEVEL & CONNECTED BOND CONSTELLATION ================= */}
       {activeTab === 'honors' && (
         <HonorsAndBondsView
-          key={`${saveRevision}-${focusedBondCharId ?? ''}`}
+          key={`${saveRevision}-${focusedBondCharId ?? ''}-${honorsNavNonce}`}
           xp={game.save.xp}
           levelInfo={game.levelInfo}
           metrics={game.metrics}
@@ -235,6 +266,16 @@ export const HumanityApp: React.FC = () => {
           claimedBondIds={game.save.claimedBondIds}
           claimedAchievementIds={game.save.claimedAchievementIds}
           focusedCharacterId={focusedBondCharId}
+          initialSubTab={honorsSubTab}
+          reducedMotion={reducedMotion}
+          seenStarIds={game.save.seenStarIds}
+          seenLitBondIds={game.save.seenLitBondIds}
+          unlockedTitles={game.unlockedTitles}
+          activeTitle={game.activeTitle}
+          onEquipTitle={(title) => void runSaveAction(() => game.equipTitle(title))}
+          onMarkConstellationSeen={(stars, bonds) =>
+            void runSaveAction(() => game.markConstellationSeen(stars, bonds))
+          }
           onClaimLevel={(level) => void runSaveAction(() => game.claimLevelReward(level))}
           onClaimBond={(id) => void runSaveAction(() => game.claimBondReward(id))}
           onClaimAchievement={(id) => void runSaveAction(() => game.claimAchievementReward(id))}
@@ -290,6 +331,20 @@ export const HumanityApp: React.FC = () => {
           setDirectReplayChar(null);
           setDirectReplayFinish('standard');
         }}
+      />
+
+      {/* Unified Achievement, Promotion, Bond & Reward Celebration Queue */}
+      <CelebrationOverlay
+        events={game.pendingCelebrations}
+        paused={isRevealBusy || urTheaterOpen || Boolean(directReplayChar)}
+        reducedMotion={reducedMotion}
+        onAcknowledge={(event) => void runSaveAction(() => game.acknowledgeCelebration(event))}
+        onAcknowledgeAll={() => void runSaveAction(game.acknowledgeAllCelebrations)}
+        onClaimAchievement={(id) => void runSaveAction(() => game.claimAchievementReward(id))}
+        onClaimBond={(id) => void runSaveAction(() => game.claimBondReward(id))}
+        onClaimLevel={(level, equip) => void runSaveAction(() => game.claimLevelReward(level, equip))}
+        onJumpToConstellation={handleJumpToConstellation}
+        onJumpToHonors={handleJumpToHonors}
       />
 
       {/* Dev-Mode Exclusive UR Craft & Cinematic Debug Studio */}

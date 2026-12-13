@@ -17,6 +17,7 @@ import type { PackDefinition, PackId } from '../types/game';
 import '../styles/drawStage.css';
 import { CharacterCard3D, CharacterCardThumbnail } from './CharacterCard3D';
 import { MuseumDialog } from './MuseumDialog';
+import { PackThumbnail } from './PackThumbnail';
 import {
   getPackShimmerMeta,
   TactilePack3D,
@@ -59,12 +60,16 @@ interface DrawStageViewProps {
   coins: number;
   rotatingShelfIds: PackId[];
   packInventory: Partial<Record<PackId, number>>;
+  recentInventoryPackIds?: PackId[];
   reducedMotion?: boolean;
   canOpenPack: (packId: PackId) => PackAccess;
   stipendAvailable: boolean;
   onOpenPack: (packId: PackId, quote: PackQuote) => Promise<PackOpening>;
   onRefreshRotating: () => void;
   onClaimStipend: () => void;
+  onExchangeUnusablePack?: (packId: PackId) => void;
+  onAcknowledgeNewPack?: (packId: PackId) => void;
+  onRevealBusyChange?: (busy: boolean) => void;
   onJumpToVault: () => void;
   onPreviewNewton: () => void;
   onOpenUrTheater?: () => void;
@@ -75,12 +80,16 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   coins,
   rotatingShelfIds,
   packInventory,
+  recentInventoryPackIds = [],
   reducedMotion = false,
   canOpenPack,
   stipendAvailable,
   onOpenPack,
   onRefreshRotating,
   onClaimStipend,
+  onExchangeUnusablePack,
+  onAcknowledgeNewPack,
+  onRevealBusyChange,
   onJumpToVault,
   onPreviewNewton,
   onOpenUrTheater,
@@ -178,6 +187,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
     if (openingRef.current) return;
     soundEngine.playClick();
     setSelectedPackId(id);
+    if (recentInventoryPackIds.includes(id)) onAcknowledgeNewPack?.(id);
     setOpenNotice('');
     setPackResetKey((k) => k + 1);
   };
@@ -195,6 +205,14 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
       mountedRef.current = false;
     };
   }, []);
+
+  // Notify parent whenever the draw stage is actively running a pack rip / card reveal sequence
+  // so celebration events wait respectfully until the results tray or sealed tabletop.
+  const isRevealBusy = phase !== 'sealed' && phase !== 'results';
+  useEffect(() => {
+    onRevealBusyChange?.(isRevealBusy);
+    return () => onRevealBusyChange?.(false);
+  }, [isRevealBusy, onRevealBusyChange]);
 
   // Reset per-card UI states cleanly on every card change
   useEffect(() => {
@@ -564,21 +582,55 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
             </div>
           </div>
 
-          <section aria-labelledby="owned-pack-heading" className="mb-4 w-full max-w-3xl border-t border-[#ddd2bd] pt-3">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 id="owned-pack-heading" className="text-base font-bold text-[#302519]">我的卡包</h2>
-              <span className="font-mono-archival text-xs text-[#705d3b]">共 {totalInventoryPacks} 包</span>
+          <section
+            aria-labelledby="owned-pack-heading"
+            data-testid="owned-packs-tray"
+            className="mb-5 w-full max-w-4xl border-t border-[#ddd2bd] pt-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <h2 id="owned-pack-heading" className="text-base font-bold tracking-[0.03em] text-[#2b2217]">
+                  我的卡包
+                </h2>
+                {recentInventoryPackIds.some((id) => (packInventory[id] ?? 0) > 0) && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#fff3d6] border border-[#dfc074] px-2 py-0.5 text-[10.5px] font-bold text-[#8a5b0c]">
+                    ✦ 新礼匣入库
+                  </span>
+                )}
+              </div>
+              <span className="font-mono-archival text-xs font-semibold tabular-nums text-[#705d3b]">
+                库存 {totalInventoryPacks} 包 · {inventoryPackIds.length} 款
+              </span>
             </div>
             {inventoryPackIds.length === 0 ? (
-              <p className="mt-2 text-xs text-[#6d6253]">暂无库存卡包</p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-dashed border-[#d9ceb8] bg-[#fbf9f4]/75 px-4 py-3 text-xs text-[#6d6253]">
+                <span>当前暂无待拆库存卡包。完成晋升、羁绊与成就可免费获赠限定礼匣。</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setShelfTab('permanent');
+                    setPackDrawerOpen(true);
+                  }}
+                  className="font-semibold text-[#875c14] underline decoration-[#ccb68c] hover:text-[#4e3307] cursor-pointer"
+                >
+                  浏览 25 款货架卡包
+                </button>
+              </div>
             ) : (
-              <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {inventoryPackIds.map((id) => {
                   const pack = PACK_MAP[id];
+                  if (!pack) return null;
+                  const qty = packInventory[id] ?? 0;
                   const access = canOpenPack(id);
                   const selected = selectedPackId === id;
+                  const isNew = recentInventoryPackIds.includes(id);
+                  const tierMeta = PACK_TIER_META[pack.tier];
+                  const shimmer = getPackShimmerMeta(pack);
+                  const canExchange = !access.usesInventory && Boolean(onExchangeUnusablePack);
                   return (
-                    <li key={id} className="min-w-0">
+                    <li key={id} className="min-w-0 relative">
                       <button
                         type="button"
                         data-testid={`owned-pack-${id}`}
@@ -586,31 +638,98 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                         onClick={() => {
                           if (openingRef.current) return;
                           selectPack(id);
-                          window.scrollTo({ top: 0, behavior: 'instant' });
+                          window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
                           stageHeadingRef.current?.focus({ preventScroll: true });
                         }}
-                        className={`flex min-h-14 w-full items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8c661e] ${
-                          selected ? 'border-[#a67628] bg-[#fff7e3]' : 'border-[#ded5c2] bg-[#fbf9f4] hover:border-[#b58b35]'
-                        }`}
+                        className={`pack-inventory-tile flex min-h-[108px] w-full items-center gap-3.5 rounded-2xl border px-3.5 py-2.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8c661e] ${
+                          selected
+                            ? 'border-[#b88628] bg-[#fff9ea] shadow-[0_12px_28px_rgba(148,108,32,0.16)]'
+                            : 'border-[#dfd5c1] bg-[#fbf9f4]/95 hover:border-[#b88b34] hover:shadow-[0_10px_22px_rgba(52,40,22,0.09)]'
+                        } ${isNew && !reducedMotion ? 'pack-inventory-new' : ''}`}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="h-9 w-6 shrink-0 rounded-sm border-y-2"
-                          style={{
-                            background: `linear-gradient(155deg, ${pack.visual.foilSecondary}, ${pack.visual.foilPrimary})`,
-                            borderColor: pack.visual.foilHighlight,
-                          }}
+                        <PackThumbnail
+                          pack={pack}
+                          quantity={qty}
+                          size="md"
+                          selected={selected}
+                          isNew={isNew}
+                          reducedMotion={reducedMotion}
                         />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-bold text-[#1f1912]">{pack.name}</span>
-                          <span className="mt-0.5 block text-[11px] text-[#6b5941]">
-                            {access.ok
-                              ? access.usesInventory ? `可拆 · ${access.count} 张` : `可另购 · ${access.cost} 币`
-                              : '暂不可拆'}
+                        <span className="min-w-0 flex-1 flex flex-col justify-between self-stretch py-0.5">
+                          <span>
+                            <span className={`flex items-center gap-1.5 ${canExchange ? 'pr-16' : ''}`}>
+                              <span className="text-[13px] font-bold text-[#1f1912] truncate">
+                                {pack.name}
+                              </span>
+                            </span>
+                            <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <span
+                                className="inline-flex items-center rounded px-1.5 py-[1px] text-[9.5px] font-bold"
+                                style={{
+                                  color: tierMeta.color,
+                                  backgroundColor: `${tierMeta.color}14`,
+                                }}
+                              >
+                                {tierMeta.label}
+                              </span>
+                              {shimmer.badgeLabel && (
+                                <span
+                                  className="inline-flex items-center rounded px-1.5 py-[1px] text-[9.5px] font-bold"
+                                  style={{
+                                    color: shimmer.badgeColor,
+                                    backgroundColor: `${shimmer.badgeColor}14`,
+                                  }}
+                                >
+                                  {shimmer.badgeLabel}
+                                </span>
+                              )}
+                            </span>
+                          </span>
+                          <span className="mt-2 flex items-center justify-between gap-2">
+                            <span
+                              className={`text-[11px] font-medium ${
+                                access.ok
+                                  ? access.usesInventory
+                                    ? 'text-[#6c5222]'
+                                    : 'text-[#4e606e]'
+                                  : 'text-[#8c5a3c]'
+                              }`}
+                            >
+                              {selected
+                                ? access.ok && access.usesInventory
+                                  ? `已置桌台 · 可拆 ${access.count} 张`
+                                  : '已置桌台'
+                                : access.ok
+                                  ? access.usesInventory
+                                    ? `免费启封 · ${access.count} 张`
+                                    : `可另购 · ${access.cost} 币`
+                                  : access.reason === 'complete'
+                                    ? '图鉴已满 · 纪念留存'
+                                    : access.reason === 'capacity' || access.reason === 'funds'
+                                      ? '余池不足 · 可典藏折换'
+                                      : '保底卡池已空'}
+                            </span>
+                            <span className="shrink-0 inline-flex items-center rounded-full bg-[#241d15] px-2 py-0.5 font-mono-archival text-[11px] font-extrabold tabular-nums text-[#ffebb3]">
+                              ×{qty}
+                            </span>
                           </span>
                         </span>
-                        <span className="shrink-0 font-mono-archival text-xs font-bold text-[#805b1d]">×{packInventory[id]}</span>
                       </button>
+                      {canExchange && (
+                        <button
+                          type="button"
+                          data-testid={`btn-exchange-pack-${id}`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            soundEngine.playClick();
+                            onExchangeUnusablePack?.(id);
+                          }}
+                          className="absolute right-3 top-2.5 z-20 rounded-full border border-[#d6b365] bg-[#fff5d8] px-2.5 py-0.5 text-[10px] font-bold text-[#7d520c] hover:bg-[#ffebb8] cursor-pointer"
+                          title="剩余人物不足以完整拆包，可将此礼匣折换为馆藏币"
+                        >
+                          典藏折换
+                        </button>
+                      )}
                     </li>
                   );
                 })}
@@ -754,23 +873,20 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
                         selectPack(p.id);
                         setPackDrawerOpen(false);
                       }}
-                      className={`w-full text-left p-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-3 ${
+                      className={`pack-inventory-tile w-full text-left p-3 rounded-2xl border transition-all cursor-pointer flex items-center gap-3.5 ${
                         isSel
                           ? 'bg-[#fff9e8] border-[#c9962e] shadow-xs ring-1 ring-[#c9962e]/30'
                           : 'bg-[#fbf9f4] hover:bg-[#f5f0e5] border-[#e5dcc9]'
                       }`}
                     >
-                      <div
-                        className="w-11 h-14 rounded-lg shrink-0 flex flex-col items-center justify-center relative overflow-hidden border shadow-xs"
-                        style={{
-                          background: `linear-gradient(155deg, ${p.visual.foilSecondary}, ${p.visual.foilPrimary})`,
-                          borderColor: `${p.visual.foilHighlight}88`,
-                        }}
-                      >
-                        <span className="font-mono-archival text-[8px] font-extrabold px-1 rounded bg-black/35 text-white">
-                          {p.cardsPerPack}张
-                        </span>
-                      </div>
+                      <PackThumbnail
+                        pack={p}
+                        quantity={Math.max(1, invQty)}
+                        size="sm"
+                        selected={isSel}
+                        isNew={recentInventoryPackIds.includes(p.id)}
+                        reducedMotion={reducedMotion}
+                      />
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">

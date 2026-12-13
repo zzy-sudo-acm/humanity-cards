@@ -1,0 +1,14 @@
+[
+  {
+    "id": "CHAR-055",
+    "name": "蔡伦",
+    "person": "Cai Lun",
+    "localPath": "portraits/cailun.jpg",
+    "portraitType": "后世想象｜非历史肖像",
+    "createdWith": "Google Gemini Nano Banana（内置图像创作模型）",
+    "historicalReference": "https://zh.wikisource.org/wiki/%E5%BE%8C%E6%BC%A2%E6%9B%B8/%E5%8D%B778",
+    "artBrief": "Clean-shaven Eastern Han court official Cai Lun in black jinxianguan cap and deep bronze-umber/vermilion cross-collared Han robes, inspecting a fresh sheet of cream mulberry-bark paper against aged silk with faint wooden lattice and mulberry branches.",
+    "sourceNote": "替换原低分辨率现代鎏金塑像照片（含边缘黑块伪影）；依《后汉书·宦者列传》无须宦官与蔡侯纸史实进行绢本设色后世想象创作。",
+    "edits": "等比缩放至 720×1080 并输出高品 JPEG"
+  }
+]
