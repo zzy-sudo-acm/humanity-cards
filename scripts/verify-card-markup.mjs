@@ -31,5 +31,7 @@ try {
       }
     }
   }
-  console.log(count,'renders SHA256',digest.digest('hex'));
+  const hash = digest.digest('hex');
+  console.log(count,'renders SHA256',hash);
+  if (process.argv[2]) assert.equal(hash, process.argv[2]);
 } finally { await vite.close(); }

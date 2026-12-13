@@ -1,0 +1,356 @@
+{
+  "baseline": {
+    "total": {
+      "files": 97,
+      "lines": 71571,
+      "bytes": 2794651,
+      "clean": 61928,
+      "dup": 8232,
+      "percent": 13.29
+    },
+    "stages": {
+      "files": 18,
+      "lines": 29148,
+      "bytes": 1036385,
+      "clean": 24361,
+      "dup": 6149,
+      "percent": 25.24
+    },
+    "crafts": {
+      "files": 18,
+      "lines": 11279,
+      "bytes": 473489,
+      "clean": 9465,
+      "dup": 1126,
+      "percent": 11.9
+    },
+    "css": {
+      "files": 6,
+      "lines": 3035,
+      "bytes": 80770,
+      "clean": 2654,
+      "dup": 24,
+      "percent": 0.9
+    },
+    "edges": [
+      [
+        "static",
+        217
+      ],
+      [
+        "lazy",
+        21
+      ],
+      [
+        "type",
+        103
+      ]
+    ],
+    "startup": 72,
+    "maxStaticFanOut": 21,
+    "cycles": [],
+    "unreachable": [
+      "reveal/types.ts",
+      "types/events.ts",
+      "types/game.ts",
+      "vite-env.d.ts"
+    ],
+    "packages": [
+      "react",
+      "lucide-react",
+      "react-dom"
+    ],
+    "js": {
+      "files": 24,
+      "bytes": 1665227,
+      "gzip": 519624
+    },
+    "styles": {
+      "files": 1,
+      "bytes": 157434,
+      "gzip": 30470
+    },
+    "images": {
+      "files": 200,
+      "bytes": 25196230,
+      "gzip": 25019831
+    },
+    "distBytes": 27113707,
+    "startupBench": {
+      "chrome": "158.0.8127.109",
+      "rows": [
+        {
+          "js": 343136,
+          "fcp": 1108,
+          "lcp": 1108,
+          "frames": 229,
+          "p95": 6.2000000000000455,
+          "taskMs": 58.850000000000016,
+          "heapMB": 4.568212,
+          "nodes": 410
+        },
+        {
+          "js": 343136,
+          "fcp": 488,
+          "lcp": 488,
+          "frames": 330,
+          "p95": 6.2000000000000455,
+          "taskMs": 96.02000000000002,
+          "heapMB": 4.559972,
+          "nodes": 410
+        },
+        {
+          "js": 343136,
+          "fcp": 492,
+          "lcp": 492,
+          "frames": 330,
+          "p95": 6.2000000000000455,
+          "taskMs": 119.349,
+          "heapMB": 4.56002,
+          "nodes": 410
+        },
+        {
+          "js": 343136,
+          "fcp": 528,
+          "lcp": 528,
+          "frames": 331,
+          "p95": 6.2000000000000455,
+          "taskMs": 105.63599999999998,
+          "heapMB": 4.559968,
+          "nodes": 410
+        },
+        {
+          "js": 343136,
+          "fcp": 508,
+          "lcp": 508,
+          "frames": 330,
+          "p95": 6.2000000000000455,
+          "taskMs": 104.00800000000002,
+          "heapMB": 4.559888,
+          "nodes": 410
+        }
+      ],
+      "median": {
+        "js": 343136,
+        "fcp": 508,
+        "lcp": 508,
+        "frames": 330,
+        "p95": 6.2000000000000455,
+        "taskMs": 104.00800000000002,
+        "heapMB": 4.559972,
+        "nodes": 410
+      }
+    },
+    "cardBench": {
+      "rows": [
+        {
+          "scriptMs": 16.039999999999985,
+          "taskMs": 88.17799999999993,
+          "heapMB": 5.463572
+        },
+        {
+          "scriptMs": 14.464000000000004,
+          "taskMs": 82.34000000000002,
+          "heapMB": 5.249944
+        },
+        {
+          "scriptMs": 13.69100000000001,
+          "taskMs": 80.015,
+          "heapMB": 5.251096
+        },
+        {
+          "scriptMs": 13.736999999999998,
+          "taskMs": 80.11500000000005,
+          "heapMB": 5.251028
+        },
+        {
+          "scriptMs": 13.843999999999996,
+          "taskMs": 80.94100000000005,
+          "heapMB": 5.251096
+        }
+      ],
+      "median": {
+        "scriptMs": 13.843999999999996,
+        "taskMs": 80.94100000000005,
+        "heapMB": 5.251096
+      }
+    }
+  },
+  "after": {
+    "total": {
+      "files": 105,
+      "lines": 70146,
+      "bytes": 2750527,
+      "clean": 60647,
+      "dup": 6775,
+      "percent": 11.17
+    },
+    "stages": {
+      "files": 18,
+      "lines": 27676,
+      "bytes": 991513,
+      "clean": 23054,
+      "dup": 4957,
+      "percent": 21.5
+    },
+    "crafts": {
+      "files": 18,
+      "lines": 11117,
+      "bytes": 468371,
+      "clean": 9303,
+      "dup": 869,
+      "percent": 9.34
+    },
+    "css": {
+      "files": 6,
+      "lines": 3035,
+      "bytes": 80770,
+      "clean": 2654,
+      "dup": 24,
+      "percent": 0.9
+    },
+    "edges": [
+      [
+        "static",
+        243
+      ],
+      [
+        "lazy",
+        26
+      ],
+      [
+        "type",
+        107
+      ]
+    ],
+    "startup": 39,
+    "maxStaticFanOut": 21,
+    "cycles": [],
+    "unreachable": [
+      "reveal/types.ts",
+      "types/events.ts",
+      "types/game.ts",
+      "vite-env.d.ts"
+    ],
+    "packages": [
+      "react",
+      "lucide-react",
+      "react-dom"
+    ],
+    "js": {
+      "files": 32,
+      "bytes": 1646057,
+      "gzip": 521846
+    },
+    "styles": {
+      "files": 1,
+      "bytes": 157434,
+      "gzip": 30470
+    },
+    "images": {
+      "files": 200,
+      "bytes": 25196230,
+      "gzip": 25019831
+    },
+    "distBytes": 27094456,
+    "startupBench": {
+      "chrome": "158.0.8127.109",
+      "rows": [
+        {
+          "js": 232509,
+          "fcp": 1080,
+          "lcp": 1080,
+          "frames": 222,
+          "p95": 6.2000000000000455,
+          "taskMs": 61.29199999999999,
+          "heapMB": 4.292216,
+          "nodes": 408
+        },
+        {
+          "js": 232509,
+          "fcp": 440,
+          "lcp": 440,
+          "frames": 329,
+          "p95": 6.2000000000000455,
+          "taskMs": 87.03400000000003,
+          "heapMB": 4.292288,
+          "nodes": 408
+        },
+        {
+          "js": 232509,
+          "fcp": 436,
+          "lcp": 436,
+          "frames": 331,
+          "p95": 6.2000000000000455,
+          "taskMs": 96.41699999999997,
+          "heapMB": 4.292264,
+          "nodes": 408
+        },
+        {
+          "js": 232509,
+          "fcp": 448,
+          "lcp": 448,
+          "frames": 331,
+          "p95": 6.2000000000000455,
+          "taskMs": 110.46399999999998,
+          "heapMB": 4.292236,
+          "nodes": 408
+        },
+        {
+          "js": 232509,
+          "fcp": 440,
+          "lcp": 440,
+          "frames": 331,
+          "p95": 6.2000000000000455,
+          "taskMs": 86.77200000000002,
+          "heapMB": 4.292088,
+          "nodes": 408
+        }
+      ],
+      "median": {
+        "js": 232509,
+        "fcp": 440,
+        "lcp": 440,
+        "frames": 331,
+        "p95": 6.2000000000000455,
+        "taskMs": 87.03400000000003,
+        "heapMB": 4.292236,
+        "nodes": 408
+      }
+    },
+    "cardBench": {
+      "rows": [
+        {
+          "scriptMs": 8.520999999999987,
+          "taskMs": 74.68999999999998,
+          "heapMB": 5.206348
+        },
+        {
+          "scriptMs": 8.162000000000003,
+          "taskMs": 73.67000000000002,
+          "heapMB": 4.993884
+        },
+        {
+          "scriptMs": 8.341000000000001,
+          "taskMs": 73.76599999999999,
+          "heapMB": 4.993552
+        },
+        {
+          "scriptMs": 8.335999999999997,
+          "taskMs": 73.72100000000003,
+          "heapMB": 4.9918
+        },
+        {
+          "scriptMs": 8.411999999999988,
+          "taskMs": 73.83999999999996,
+          "heapMB": 4.993484
+        }
+      ],
+      "median": {
+        "scriptMs": 8.341000000000001,
+        "taskMs": 73.76599999999999,
+        "heapMB": 4.993552
+      }
+    }
+  }
+}

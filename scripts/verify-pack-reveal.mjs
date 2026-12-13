@@ -7,6 +7,19 @@ try {
   const { initialPackReveal, packRevealReducer } = await vite.ssrLoadModule('/src/reveal/packRevealFlow.ts');
   const { resolveRevealDirector } = await vite.ssrLoadModule('/src/reveal/revealRegistry.ts');
   const { CHARACTER_CATALOG } = await vite.ssrLoadModule('/src/data/charactersCatalog.ts');
+  const exclusive = new Set();
+  for (const character of CHARACTER_CATALOG) {
+    const director = resolveRevealDirector(character);
+    const expected = { UR: 'character-exclusive', SSR: 'ssr-domain', EX: 'anomaly-ex' }[character.rarity];
+    assert.equal(director?.archetype, expected, character.id);
+    if (!director) continue;
+    const component = await director.load();
+    assert.equal(typeof component, 'function', character.id);
+    assert.equal(await director.load(), component);
+    if (character.rarity === 'UR') exclusive.add(component);
+  }
+  assert.equal(exclusive.size, 18);
+  console.log('PASS 200 director mappings, 18 distinct UR stages and SSR/EX imports.');
   const cards = ['N', 'SSR', 'SSR', 'UR', 'EX'].map((rarity, index) => {
     const character = CHARACTER_CATALOG.filter((item) => item.rarity === rarity)[index === 2 ? 1 : 0];
     return { character, finish: 'standard', xpGained: 0, director: resolveRevealDirector(character) };
