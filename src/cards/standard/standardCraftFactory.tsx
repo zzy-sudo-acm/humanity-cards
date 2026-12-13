@@ -49,7 +49,7 @@ export function buildStandardCharacterCraft(
 
     return {
       id: `std-sr-${domain}-${character.id.toLowerCase()}`,
-      label: `SR 银箔紫晶模板 · ${domainVisual.label}`,
+      label: `SR 传奇萌星 Q版模板 · ${domainVisual.label}`,
       chassisClassName: 'std-chassis-sr',
       plateClassName: 'std-plate-sr',
       chassisStyle: cssVars,
@@ -98,11 +98,13 @@ export function buildStandardCharacterCraft(
         mottoColor: domainVisual.srAccent,
         englishColor: 'rgba(232, 225, 246, 0.9)',
         signatureColor: '#ebe4fa',
-        footerTag: 'SILVER FOIL',
-        footerTagColor: 'rgba(198, 186, 224, 0.82)',
-        epithetColor: '#e6dff2',
-        epithetDividerColor: 'rgba(198, 184, 232, 0.24)',
-        scoreColor: '#dfd3f7',
+        footerTag: 'CHIBI SILVER',
+        footerTagColor: 'rgba(218, 206, 246, 0.88)',
+        epithetColor: '#ece4f8',
+        epithetDividerColor: 'rgba(198, 184, 232, 0.28)',
+        scoreColor: '#e4d8fa',
+        vignetteBackground:
+          'linear-gradient(180deg, rgba(44, 28, 76, 0.16) 0%, transparent 16%, transparent 64%, rgba(36, 22, 66, 0.56) 86%, rgba(24, 15, 44, 0.84) 100%)',
         holoStyle: cssVars,
       },
       backTheme: {
@@ -129,7 +131,7 @@ export function buildStandardCharacterCraft(
 
     return {
       id: `std-r-${domain}-${character.id.toLowerCase()}`,
-      label: `R 典藏釉面模板 · ${domainVisual.label}`,
+      label: `R 典藏萌星 Q版模板 · ${domainVisual.label}`,
       chassisClassName: 'std-chassis-r',
       plateClassName: 'std-plate-r',
       chassisStyle: cssVars,
@@ -180,11 +182,13 @@ export function buildStandardCharacterCraft(
         mottoColor: '#a6d2ec',
         englishColor: 'rgba(218, 234, 245, 0.88)',
         signatureColor: '#e4f1fa',
-        footerTag: 'CURATED EDITION',
-        footerTagColor: 'rgba(170, 206, 226, 0.8)',
-        epithetColor: '#dde8ef',
-        epithetDividerColor: 'rgba(154, 198, 224, 0.24)',
-        scoreColor: '#b4dcf2',
+        footerTag: 'CHIBI GLAZE',
+        footerTagColor: 'rgba(188, 224, 244, 0.86)',
+        epithetColor: '#e3f0f7',
+        epithetDividerColor: 'rgba(154, 198, 224, 0.28)',
+        scoreColor: '#bfe3f7',
+        vignetteBackground:
+          'linear-gradient(180deg, rgba(22, 62, 88, 0.12) 0%, transparent 16%, transparent 66%, rgba(18, 48, 70, 0.5) 86%, rgba(14, 34, 50, 0.8) 100%)',
         holoStyle: cssVars,
       },
       backTheme: {
@@ -211,7 +215,7 @@ export function buildStandardCharacterCraft(
 
   return {
     id: `std-n-${domain}-${character.id.toLowerCase()}`,
-    label: `N 档案馆纸质目录模板 · ${domainVisual.label}`,
+    label: `N 星火萌星 Q版手账模板 · ${domainVisual.label}`,
     chassisClassName: 'std-chassis-n',
     plateClassName: 'std-plate-n',
     chassisStyle: cssVars,
@@ -260,16 +264,13 @@ export function buildStandardCharacterCraft(
       mottoColor: '#756651',
       englishColor: '#5f5343',
       signatureColor: '#3e3428',
-      footerTag: 'ARCHIVE CATALOG',
+      footerTag: 'CHIBI SKETCH',
       footerTagColor: '#7d6f5b',
       epithetColor: '#453b2f',
       epithetDividerColor: 'rgba(116, 102, 82, 0.26)',
       scoreColor: '#6b5a42',
-      portraitFilter: 'contrast(1.04) saturate(0.92) brightness(1.01) sepia(0.05)',
-      vignetteBackground: `
-        radial-gradient(ellipse 88% 68% at 50% 34%, transparent 52%, rgba(28, 22, 15, 0.42) 100%),
-        linear-gradient(180deg, rgba(28, 22, 15, 0.28) 0%, transparent 18%, transparent 54%, rgba(26, 20, 14, 0.68) 84%, rgba(22, 17, 12, 0.84) 100%)
-      `,
+      vignetteBackground:
+        'linear-gradient(180deg, rgba(126, 102, 68, 0.08) 0%, transparent 14%, transparent 68%, rgba(154, 128, 92, 0.26) 88%, rgba(128, 104, 72, 0.44) 100%)',
       holoStyle: cssVars,
     },
     backTheme: {

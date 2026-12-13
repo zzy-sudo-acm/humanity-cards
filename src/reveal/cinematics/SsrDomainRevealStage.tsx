@@ -65,7 +65,6 @@ interface ArrivalMote {
 export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
   character,
   isNew,
-  finish = 'standard',
   pack,
   totalCards,
   runId,
@@ -84,14 +83,11 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
       ? character.domain
       : 'history');
   const domainMeta = SSR_DOMAIN_META[domain];
-  const normalizedFinish: 'standard' | 'holo' | 'gilded' =
-    finish === 'holo' ? 'holo' : finish === 'gilded' || finish === 'anomaly' ? 'gilded' : 'standard';
+  const normalizedFinish: 'gilded' = 'gilded';
   const finishMeta = SSR_FINISH_LABELS[normalizedFinish];
 
-  const glowHex =
-    normalizedFinish === 'gilded' ? '#f5cf72' : profile?.reveal.glowHex ?? '#e8c472';
-  const secondaryHex =
-    normalizedFinish === 'holo' ? '#8de4f8' : profile?.reveal.secondaryHex ?? '#9ec5e6';
+  const glowHex = '#f5cf72';
+  const secondaryHex = profile?.reveal.secondaryHex ?? '#ffe49e';
   const themeTitle = profile?.themeTitle ?? character.epithet;
   const epigraph = profile?.reveal.epigraph ?? character.epithet;
   const symbols = profile?.reveal.symbols ?? domainMeta.defaultSymbols;
@@ -634,7 +630,7 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
                 >
                   {beat === 'breach' ? '✦ SSR · 殿堂' : 'HUMANITY'}
                 </div>
-                {beat === 'breach' && normalizedFinish !== 'standard' && (
+                {beat === 'breach' && (
                   <span
                     className="relative z-10 mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-mono-archival font-bold tracking-widest border"
                     style={{
@@ -671,12 +667,8 @@ export const SsrDomainRevealStage: React.FC<RevealStageProps> = ({
             }}
           >
             <span>SSR · {domainMeta.label}</span>
-            {normalizedFinish !== 'standard' && (
-              <>
-                <span className="opacity-50">|</span>
-                <span style={{ color: finishMeta.badgeText }}>{finishMeta.cn}</span>
-              </>
-            )}
+            <span className="opacity-50">|</span>
+            <span style={{ color: finishMeta.badgeText }}>{finishMeta.cn}</span>
           </div>
 
           <div

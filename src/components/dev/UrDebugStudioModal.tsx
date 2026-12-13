@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { resolveCharacterCardCraft } from '../../cards/cardCraftRegistry';
+import { ChibiPortraitArt } from '../../cards/chibi/ChibiPortraitArt';
 import {
   SSR_FINISH_LABELS,
   getSsrVisualProfile,
@@ -14,6 +15,7 @@ import {
 } from '../../cards/standard/standardTierProfiles';
 import { PACKS } from '../../config/packs';
 import {
+  CHARACTER_CATALOG,
   SSR_CHARACTER_ROSTER,
   STANDARD_CHARACTER_ROSTER,
   UR_CHARACTER_ROSTER,
@@ -33,10 +35,11 @@ export interface UrDebugStudioModalProps {
   onClose: () => void;
 }
 
-type StudioTab = 'UR' | 'SSR' | 'STD';
+type StudioTab = 'UR' | 'SSR' | 'STD' | 'EX';
 type TiltPresetId = 'free' | 'flat' | 'left' | 'right';
-type SsrFinishOption = 'standard' | 'holo' | 'gilded';
 type StdRarityFilter = 'all' | StandardTierRarity;
+
+const EX_CHARACTER_ROSTER = CHARACTER_CATALOG.filter((c) => c.rarity === 'EX');
 
 const TILT_PRESETS: Record<TiltPresetId, { label: string; tilt: { rx: number; ry: number } | null }> = {
   free: { label: '自由交互', tilt: null },
@@ -77,7 +80,6 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
       UR_CHARACTER_ROSTER[0]?.id ||
       'CHAR-056'
   );
-  const [ssrFinish, setSsrFinish] = useState<SsrFinishOption>('holo');
   const [flipped, setFlipped] = useState(false);
   const [cardSize, setCardSize] = useState<'lg' | 'md'>('lg');
   const [tiltPreset, setTiltPreset] = useState<TiltPresetId>('free');
@@ -88,6 +90,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
 
   const activeRoster = useMemo(() => {
     if (studioTab === 'UR') return UR_CHARACTER_ROSTER;
+    if (studioTab === 'EX') return EX_CHARACTER_ROSTER;
     if (studioTab === 'STD') {
       if (stdRarityFilter === 'all') return STANDARD_CHARACTER_ROSTER;
       return STANDARD_CHARACTER_ROSTER.filter((c) => c.rarity === stdRarityFilter);
@@ -102,7 +105,8 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
   }, [activeRoster, selectedId]);
 
   const selectedChar: CharacterCardDefinition | undefined = activeRoster[selectedIndex];
-  const activeFinish: CardFinish = studioTab === 'SSR' ? ssrFinish : 'standard';
+  const activeFinish: CardFinish =
+    studioTab === 'SSR' ? 'gilded' : studioTab === 'EX' ? 'anomaly' : 'standard';
 
   const craftSpec = useMemo(
     () => (selectedChar ? resolveCharacterCardCraft(selectedChar, activeFinish) : null),
@@ -120,6 +124,8 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
     () => (selectedChar ? resolveLowTierFlipEffect(selectedChar.rarity, reducedMotion) : null),
     [reducedMotion, selectedChar]
   );
+  // Must stay above early return to preserve React Hook order across open/close toggles.
+  const DirectorComponent = useRevealDirector(open && playingCinematic ? director : null);
 
   if (!open || !selectedChar) return null;
 
@@ -135,7 +141,9 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
         ? UR_CHARACTER_ROSTER
         : nextTab === 'SSR'
           ? SSR_CHARACTER_ROSTER
-          : STANDARD_CHARACTER_ROSTER;
+          : nextTab === 'EX'
+            ? EX_CHARACTER_ROSTER
+            : STANDARD_CHARACTER_ROSTER;
     if (list[0]) setSelectedId(list[0].id);
   };
 
@@ -168,8 +176,6 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
   };
 
   // Fullscreen exclusive/domain cinematic theater overlay inside DEV studio
-  const DirectorComponent = useRevealDirector(playingCinematic ? director : null);
-
   if (playingCinematic && director) {
     return (
       <div
@@ -185,25 +191,9 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
           {studioTab === 'SSR' && (
             <>
               <span className="text-[#d6b15e]/40">|</span>
-              {(['standard', 'holo', 'gilded'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => {
-                    soundEngine.stopCinematicAudio();
-                    setSsrFinish(f);
-                    setTriumphReached(false);
-                    setCinematicRunId((r) => r + 1);
-                  }}
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
-                    ssrFinish === f
-                      ? 'bg-[#e8c266] text-[#221504]'
-                      : 'bg-white/10 text-[#ebe0c8] hover:bg-white/20'
-                  }`}
-                >
-                  {SSR_FINISH_LABELS[f].shortCn}
-                </button>
-              ))}
+              <span className="px-2 py-0.5 rounded-full bg-[#e8c266] text-[#221504] text-[10px] font-extrabold">
+                {SSR_FINISH_LABELS.gilded.shortCn}
+              </span>
             </>
           )}
           <span className="text-[#d6b15e]/40">|</span>
@@ -301,7 +291,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                     : 'text-[#e8dec6] hover:bg-white/10'
                 }`}
               >
-                SR/R/N 样板 ({STANDARD_CHARACTER_ROSTER.length})
+                Q版 SR/R/N ({STANDARD_CHARACTER_ROSTER.length})
               </button>
               <button
                 type="button"
@@ -313,7 +303,7 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                     : 'text-[#e8dec6] hover:bg-white/10'
                 }`}
               >
-                SSR 殿堂 ({SSR_CHARACTER_ROSTER.length})
+                SSR 24K ({SSR_CHARACTER_ROSTER.length})
               </button>
               <button
                 type="button"
@@ -326,6 +316,18 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                 }`}
               >
                 UR 旗舰 ({UR_CHARACTER_ROSTER.length})
+              </button>
+              <button
+                type="button"
+                data-testid="debug-tab-EX"
+                onClick={() => switchTab('EX')}
+                className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                  studioTab === 'EX'
+                    ? 'bg-[#5df5d8] text-[#092420]'
+                    : 'text-[#b8f7eb] hover:bg-white/10'
+                }`}
+              >
+                EX ({EX_CHARACTER_ROSTER.length})
               </button>
             </div>
             <h2 className="hidden md:block text-sm font-bold truncate text-[#f2e4c2]">
@@ -447,11 +449,17 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
                         : 'bg-[#fbf9f4] hover:bg-[#efe8d8] text-[#1f1912] border-[#e2d8c3]'
                     }`}
                   >
-                    <img
-                      src={char.portraitUrl}
-                      alt={char.name}
-                      className="w-10 h-10 rounded-lg object-cover object-top shrink-0 border border-[#c9a350]/50"
-                    />
+                    {isStandardTierRarity(char.rarity) ? (
+                      <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-[#c9a350]/50">
+                        <ChibiPortraitArt character={char} idSuffix={`dbg-${char.id}`} variant="avatar" className="w-full h-full" />
+                      </div>
+                    ) : (
+                      <img
+                        src={char.portraitUrl}
+                        alt={char.name}
+                        className="w-10 h-10 rounded-lg object-cover object-top shrink-0 border border-[#c9a350]/50"
+                      />
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-bold truncate">
@@ -584,32 +592,15 @@ export const UrDebugStudioModal: React.FC<UrDebugStudioModalProps> = ({
               </div>
             </div>
 
-            {/* SSR Material Finish Switcher Bar (Instant Live Preview of Standard / Holo / 24K Gilded) */}
+            {/* SSR 24K Gilded Bullion Banner */}
             {studioTab === 'SSR' && (
               <div className="px-5 py-2.5 bg-[#f5f0e5]/90 border-b border-[#e3d9c5] flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-bold text-[#6b5d49]">
-                  SSR 动态材质版本预览：
+                  SSR 殿堂统一材质：
                 </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(['standard', 'holo', 'gilded'] as const).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      data-testid={`ssr-debug-finish-${f}`}
-                      onClick={() => {
-                        soundEngine.playClick();
-                        setSsrFinish(f);
-                      }}
-                      className={`px-3.5 py-1 rounded-full text-xs font-bold border transition-all cursor-pointer ${
-                        ssrFinish === f
-                          ? 'bg-[#1f1912] text-[#ffefc2] border-[#c99b3c] shadow-xs'
-                          : 'bg-[#fbf9f4] text-[#4d4234] border-[#d6cab2] hover:border-[#b58b35]'
-                      }`}
-                    >
-                      {SSR_FINISH_LABELS[f].cn} ({f.toUpperCase()})
-                    </button>
-                  ))}
-                </div>
+                <span className="px-3.5 py-1 rounded-full text-xs font-bold bg-[#1f1912] text-[#ffefc2] border border-[#c99b3c] shadow-xs">
+                  ✦ 24K 镀金浮雕典藏卡 + 左上→右下流光扫印
+                </span>
               </div>
             )}
 

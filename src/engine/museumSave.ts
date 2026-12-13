@@ -160,10 +160,10 @@ export function createInitialSave(): MuseumSaveData {
       'CHAR-017': 1, // 苏格拉底 (SSR)
     },
     ownedFinishes: {
-      'CHAR-005': ['standard'],
+      'CHAR-005': ['gilded'],
       'CHAR-013': ['standard'],
       'CHAR-016': ['standard'],
-      'CHAR-017': ['standard'],
+      'CHAR-017': ['gilded'],
     },
     packInventory: {
       'level-bronze-curio': 1,

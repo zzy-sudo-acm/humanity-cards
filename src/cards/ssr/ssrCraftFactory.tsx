@@ -17,10 +17,9 @@ import {
   type SsrDomainTemplate,
 } from './ssrVisualProfiles';
 
-function normalizeSsrFinish(finish?: CardFinish): 'standard' | 'holo' | 'gilded' {
-  if (finish === 'holo') return 'holo';
-  if (finish === 'gilded' || finish === 'anomaly') return 'gilded';
-  return 'standard';
+function normalizeSsrFinish(_finish?: CardFinish): 'gilded' {
+  // All SSR Hall-of-Fame cards are unified as flagship 24K Gilded Bullion editions.
+  return 'gilded';
 }
 
 function buildFallbackProfile(character: CharacterCardDefinition): SsrCharacterVisualProfile {
@@ -80,8 +79,6 @@ export function buildSsrCharacterCraft(
   const f = normalizeSsrFinish(finish);
   const { palette, domain } = profile;
   const domainMeta = SSR_DOMAIN_META[domain];
-  const isGilded = f === 'gilded';
-  const isHolo = f === 'holo';
 
   const cssVars = {
     '--ssr-deep': palette.deep,
@@ -91,111 +88,55 @@ export function buildSsrCharacterCraft(
     '--ssr-ink': palette.inkLight,
   } as React.CSSProperties;
 
-  const chassisClassName =
-    f === 'gilded'
-      ? 'ssr-chassis-gilded'
-      : f === 'holo'
-        ? 'ssr-chassis-holo'
-        : 'ssr-chassis-standard';
-
-  const plateClassName =
-    f === 'gilded'
-      ? 'ssr-plate-gilded ssr-gilded-fillet'
-      : f === 'holo'
-        ? 'ssr-plate-holo'
-        : 'ssr-plate-standard';
-
-  const chassisShadow = isGilded
-    ? '0 24px 52px rgba(38, 26, 8, 0.32), 0 6px 18px rgba(42, 28, 10, 0.2), 0 0 0 1px rgba(176, 128, 34, 0.72), 0 0 26px rgba(235, 186, 74, 0.26)'
-    : isHolo
-      ? '0 22px 48px rgba(16, 22, 34, 0.3), 0 6px 16px rgba(16, 22, 34, 0.18), 0 0 0 1px rgba(128, 186, 218, 0.56), 0 0 20px rgba(132, 210, 240, 0.18)'
-      : '0 20px 42px rgba(32, 26, 18, 0.24), 0 5px 14px rgba(32, 26, 18, 0.14), 0 0 0 1px rgba(128, 114, 92, 0.5)';
-
-  const backChassisShadow = isGilded
-    ? '0 22px 46px rgba(38, 26, 10, 0.26), 0 0 0 1px rgba(166, 120, 34, 0.6)'
-    : '0 20px 40px rgba(32, 26, 18, 0.2), 0 0 0 1px rgba(128, 114, 92, 0.45)';
-
-  const optical = isGilded
-    ? {
-        diffractionStrength: 0.56,
-        specularStrength: 0.9,
-        metalRimStrength: 0.96,
-        diamondSparkleStrength: 0.72,
-        portraitVarnishStrength: 0.42,
-        hasLatentFoil: true,
-        thicknessPx: 5,
-        edgePalette: {
-          base: '#a6751d',
-          highlight: '#fae096',
-          shadow: '#54380a',
-        },
-      }
-    : isHolo
-      ? {
-          diffractionStrength: 0.68,
-          specularStrength: 0.78,
-          metalRimStrength: 0.84,
-          diamondSparkleStrength: 0.56,
-          portraitVarnishStrength: 0.38,
-          hasLatentFoil: true,
-          thicknessPx: 4.2,
-          edgePalette: {
-            base: palette.secondary,
-            highlight: '#eef6fc',
-            shadow: palette.deep,
-          },
-        }
-      : {
-          diffractionStrength: 0.0,
-          specularStrength: 0.44,
-          metalRimStrength: 0.62,
-          diamondSparkleStrength: 0.0,
-          portraitVarnishStrength: 0.32,
-          hasLatentFoil: false,
-          thicknessPx: 3.5,
-          edgePalette: {
-            base: palette.primary,
-            highlight: palette.inkLight,
-            shadow: palette.deep,
-          },
-        };
-
   return {
     id: `ssr-${domain}-${character.id.toLowerCase()}-${f}`,
     label: `${domainMeta.label}模板 · ${profile.themeTitle}（${SSR_FINISH_LABELS[f].cn}）`,
-    chassisClassName,
-    plateClassName,
+    chassisClassName: 'ssr-chassis-gilded',
+    plateClassName: 'ssr-plate-gilded ssr-gilded-fillet',
     chassisStyle: cssVars,
-    chassisShadow,
-    backChassisShadow,
-    optical,
+    chassisShadow:
+      '0 26px 56px rgba(42, 28, 6, 0.36), 0 8px 20px rgba(46, 30, 8, 0.22), 0 0 0 1px rgba(196, 144, 38, 0.82), 0 0 32px rgba(242, 194, 78, 0.32)',
+    backChassisShadow:
+      '0 22px 46px rgba(38, 26, 10, 0.28), 0 0 0 1px rgba(176, 128, 34, 0.68)',
+    optical: {
+      diffractionStrength: 0.64,
+      specularStrength: 0.94,
+      metalRimStrength: 0.98,
+      diamondSparkleStrength: 0.78,
+      portraitVarnishStrength: 0.44,
+      hasLatentFoil: true,
+      thicknessPx: 5.2,
+      edgePalette: {
+        base: '#ad7a1c',
+        highlight: '#fff0ad',
+        shadow: '#543608',
+      },
+    },
     frontTheme: {
-      badgeBg: isGilded
-        ? 'linear-gradient(135deg, rgba(44, 28, 6, 0.94), rgba(114, 76, 16, 0.88))'
-        : `linear-gradient(135deg, ${palette.deep}ee, ${palette.primary}e0)`,
-      badgeBorder: isGilded ? 'rgba(248, 214, 122, 0.92)' : `${palette.accent}b8`,
-      nameplateBorder: isGilded ? 'rgba(246, 206, 108, 0.72)' : `${palette.accent}78`,
+      badgeBg: 'linear-gradient(135deg, rgba(46, 28, 5, 0.95), rgba(126, 84, 16, 0.9))',
+      badgeBorder: 'rgba(252, 220, 128, 0.95)',
+      badgeBoxShadow:
+        '0 6px 18px rgba(26, 15, 2, 0.52), inset 0 1px 0 rgba(255, 248, 214, 0.5)',
+      nameplateBg: 'rgba(20, 14, 6, 0.84)',
+      nameplateBorder: 'rgba(248, 210, 112, 0.82)',
+      nameplateShadow:
+        '0 14px 30px rgba(14, 9, 2, 0.72), inset 0 1px 0 rgba(255, 242, 196, 0.32)',
       holoStyle: cssVars,
       footerTag: SSR_FINISH_LABELS[f].en,
-      finishPill:
-        f === 'standard'
-          ? undefined
-          : {
-              label: SSR_FINISH_LABELS[f].shortCn,
-              bg: SSR_FINISH_LABELS[f].badgeBg,
-              color: SSR_FINISH_LABELS[f].badgeText,
-              border: SSR_FINISH_LABELS[f].badgeBorder,
-            },
+      finishPill: {
+        label: SSR_FINISH_LABELS[f].shortCn,
+        bg: SSR_FINISH_LABELS[f].badgeBg,
+        color: SSR_FINISH_LABELS[f].badgeText,
+        border: SSR_FINISH_LABELS[f].badgeBorder,
+      },
     },
     backTheme: {
       paperBackground: palette.paperTint,
-      outerBorderColor: isGilded ? 'rgba(148, 104, 24, 0.42)' : `${palette.primary}4a`,
-      innerBorderColor: isGilded ? 'rgba(198, 146, 44, 0.52)' : `${palette.secondary}66`,
-      badgeGradient: isGilded
-        ? 'linear-gradient(135deg, #9c6b12, #dfb04a)'
-        : `linear-gradient(135deg, ${palette.primary}, ${palette.secondary})`,
-      badgeBorderColor: isGilded ? '#7d530b' : palette.deep,
-      accentTextColor: isGilded ? '#8c5c0e' : palette.backAccent,
+      outerBorderColor: 'rgba(158, 112, 24, 0.48)',
+      innerBorderColor: 'rgba(212, 158, 48, 0.58)',
+      badgeGradient: 'linear-gradient(135deg, #9c6b12, #e5b74e)',
+      badgeBorderColor: '#7d530b',
+      accentTextColor: '#8c5c0e',
       archiveStamp: profile.archiveStamp,
     },
     renderFrontPlate: ({ idSuffix }) => (

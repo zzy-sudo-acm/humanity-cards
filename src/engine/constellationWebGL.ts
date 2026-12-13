@@ -8,6 +8,8 @@ export interface ConstellationShaderCamera {
   tiltY: number;
   timeSec: number;
   reducedMotion: boolean;
+  /** 0.0 = Cluster Atlas mode, 1.0 = Chronological Epoch Orrery mode */
+  orreryBlend: number;
 }
 
 const VERTEX_SHADER = `
@@ -20,11 +22,12 @@ const VERTEX_SHADER = `
 `;
 
 /**
- * Deep Museum Planetarium Sky Shader:
- * - Midnight indigo-obsidian celestial dome with subtle warm brass horizon vignette
- * - Five domain star-cluster nebulae projected directly from live camera coordinates
- * - Three parallax layers of crisp background micro-stars (analytic hash, zero textures)
- * - Ultra-clean, restrained astronomical clarity (never noisy particle soup!)
+ * Royal Lapis-Obsidian & Golden Milky-Way Planetarium Sky Shader:
+ * - Rich sapphire-to-velvet-indigo celestial vault with warm antique-brass horizon vignette
+ * - Layered organic FBM golden-amber + sapphire galactic dust nebula ribbon
+ * - Smoothly crossfades between 5 domain cluster nebulae (Cluster Atlas) and concentric
+ *   golden chronological halo waves (Epoch Orrery) via u_orreryBlend
+ * - Four crisp parallax background starfields with jewel temperature tinting
  */
 const FRAGMENT_SHADER = `
   precision highp float;
@@ -36,6 +39,7 @@ const FRAGMENT_SHADER = `
   uniform vec2 u_tilt;
   uniform float u_time;
   uniform float u_motion;
+  uniform float u_orreryBlend;
   uniform vec4 u_clusters[5];
   uniform vec3 u_colors[5];
   uniform float u_activity[5];
@@ -46,65 +50,110 @@ const FRAGMENT_SHADER = `
     return fract(p.x * p.y);
   }
 
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i + vec2(0.0, 0.0)), hash21(i + vec2(1.0, 0.0)), u.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+    for (int i = 0; i < 4; i++) {
+      v += a * noise(p);
+      p = rot * p * 2.02;
+      a *= 0.5;
+    }
+    return v;
+  }
+
   float starField(vec2 uv, float scale, float density, float parallax, float seedOffset) {
-    vec2 shifted = uv * scale + u_cam * parallax * 0.0018 + u_tilt * parallax * 0.12 + seedOffset;
+    vec2 shifted = uv * scale + u_cam * parallax * 0.0017 + u_tilt * parallax * 0.11 + seedOffset;
     vec2 gv = fract(shifted) - 0.5;
     vec2 id = floor(shifted);
     float rnd = hash21(id);
     if (rnd < density) return 0.0;
     vec2 off = vec2(hash21(id + 11.7) - 0.5, hash21(id + 27.3) - 0.5) * 0.68;
     float d = length(gv - off);
-    float twinkle = 0.72 + 0.28 * sin(u_time * (0.9 + fract(rnd * 19.3) * 1.6) * u_motion + rnd * 62.83);
-    float core = smoothstep(0.085, 0.0, d);
-    return core * core * twinkle * (0.35 + 0.65 * fract(rnd * 73.1));
+    float twinkle = 0.68 + 0.32 * sin(u_time * (1.0 + fract(rnd * 19.3) * 1.8) * u_motion + rnd * 62.83);
+    float core = smoothstep(0.088, 0.0, d);
+    return core * core * twinkle * (0.38 + 0.62 * fract(rnd * 73.1));
   }
 
   void main() {
     vec2 fragPx = vec2(v_uv.x * u_res.x, (1.0 - v_uv.y) * u_res.y);
-    vec2 centered = (fragPx - u_res * 0.5);
+    vec2 centered = fragPx - u_res * 0.5;
     float minDim = max(1.0, min(u_res.x, u_res.y));
     vec2 aspectUv = centered / minDim;
 
-    // World coordinate matching our 2D observatory projection
+    // World coordinates aligned with the 2D celestial overlay
     vec2 world = centered / max(0.2, u_zoom) + u_cam;
-
-    // Deep midnight observatory dome gradient
     float radial = length(aspectUv);
-    vec3 skyTop = vec3(0.036, 0.052, 0.095);
-    vec3 skyMid = vec3(0.056, 0.078, 0.132);
-    vec3 skyEdge = vec3(0.028, 0.036, 0.064);
-    vec3 col = mix(skyMid, skyTop, smoothstep(0.0, 0.75, v_uv.y));
-    col = mix(col, skyEdge, smoothstep(0.35, 1.05, radial));
 
-    // Faint galactic milky-way diagonal ribbon across the observatory
-    float diag = dot(aspectUv + u_cam * 0.00018, normalize(vec2(0.55, 0.83)));
-    float band = exp(-diag * diag * 7.5) * 0.055;
-    col += vec3(0.45, 0.54, 0.78) * band;
+    // 1. Royal lapis-indigo observatory dome base
+    vec3 zenith = vec3(0.028, 0.042, 0.086);
+    vec3 heart  = vec3(0.058, 0.082, 0.150);
+    vec3 abyss  = vec3(0.022, 0.028, 0.056);
+    vec3 col = mix(heart, zenith, smoothstep(0.0, 0.85, v_uv.y));
+    col = mix(col, abyss, smoothstep(0.32, 1.08, radial));
 
-    // Five domain star-cluster nebulae (brighten subtly as the player discovers stars in each cluster)
-    for (int i = 0; i < 5; i++) {
-      vec2 cPos = u_clusters[i].xy;
-      float cRad = u_clusters[i].z;
-      vec2 delta = (world - cPos) / vec2(cRad * 1.28, cRad * 0.96);
-      float d2 = dot(delta, delta);
-      float breath = 1.0 + 0.045 * sin(u_time * 0.42 * u_motion + float(i) * 1.4);
-      float nebula = exp(-d2 * 1.42) * breath;
-      float innerCore = exp(-d2 * 4.4) * 0.35;
-      float boost = 0.11 + u_activity[i] * 0.17;
-      col += u_colors[i] * (nebula + innerCore) * boost;
+    // 2. Organic Milky-Way Golden-Sapphire Nebula Band
+    vec2 nebCoord = aspectUv * 2.2 + u_cam * 0.00024 + vec2(u_time * 0.006 * u_motion, 0.0);
+    float cloud = fbm(nebCoord);
+    float cloudFine = fbm(nebCoord * 2.3 + vec2(3.7, -2.1));
+    float diag = dot(aspectUv + u_cam * 0.00016, normalize(vec2(0.58, 0.81)));
+    float ribbon = exp(-diag * diag * 5.2);
+    vec3 sapphireMist = vec3(0.24, 0.42, 0.78) * ribbon * (0.14 + 0.22 * cloud);
+    vec3 goldDust = vec3(0.86, 0.67, 0.34) * ribbon * smoothstep(0.42, 0.82, cloudFine) * 0.14;
+    col += sapphireMist + goldDust;
+
+    // 3A. Five Domain Star-Cluster Nebulae (Cluster Atlas Mode)
+    float clusterWeight = 1.0 - u_orreryBlend;
+    if (clusterWeight > 0.01) {
+      for (int i = 0; i < 5; i++) {
+        vec2 cPos = u_clusters[i].xy;
+        float cRad = u_clusters[i].z;
+        vec2 delta = (world - cPos) / vec2(cRad * 1.24, cRad * 0.94);
+        float d2 = dot(delta, delta);
+        float swirl = 0.86 + 0.28 * cloudFine;
+        float breath = 1.0 + 0.05 * sin(u_time * 0.48 * u_motion + float(i) * 1.4);
+        float nebula = exp(-d2 * 1.38) * breath * swirl;
+        float coreGlow = exp(-d2 * 4.8) * 0.34;
+        float boost = (0.13 + u_activity[i] * 0.21) * clusterWeight;
+        col += u_colors[i] * (nebula + coreGlow) * boost;
+      }
     }
 
-    // Three delicate parallax background dust-star layers
-    float sFar  = starField(aspectUv, 34.0, 0.915, 0.18, 1.7);
-    float sMid  = starField(aspectUv, 22.0, 0.942, 0.34, 9.3);
-    float sNear = starField(aspectUv, 14.0, 0.965, 0.55, 21.1);
-    col += vec3(0.76, 0.84, 0.98) * sFar * 0.42;
-    col += vec3(0.95, 0.89, 0.76) * sMid * 0.52;
-    col += vec3(0.86, 0.94, 1.00) * sNear * 0.45;
+    // 3B. Chronological Golden Orrery Aura (Epoch Timeline Mode)
+    if (u_orreryBlend > 0.01) {
+      vec2 ell = vec2(world.x / 1.24, world.y / 0.86);
+      float r = length(ell);
+      float sunCore = exp(-(r * r) / (130.0 * 130.0)) * 0.26;
+      float ringWave = 0.5 + 0.5 * cos((r - 145.0) * 0.052);
+      float ringGlow = exp(-abs(r - 330.0) * 0.0038) * (0.08 + 0.07 * ringWave);
+      col += (vec3(0.95, 0.76, 0.38) * sunCore + vec3(0.45, 0.64, 0.95) * ringGlow) * u_orreryBlend;
+    }
 
-    // Gentle warm brass astrolabe rim vignette
-    float rim = smoothstep(0.62, 1.18, radial);
-    col = mix(col, vec3(0.022, 0.026, 0.042), rim * 0.58);
+    // 4. Four-Layer Jewelled Background Starfield
+    float sFar   = starField(aspectUv, 42.0, 0.915, 0.14, 1.7);
+    float sMid   = starField(aspectUv, 26.0, 0.940, 0.28, 9.3);
+    float sWarm  = starField(aspectUv, 18.0, 0.962, 0.44, 15.6);
+    float sNear  = starField(aspectUv, 12.0, 0.974, 0.62, 23.4);
+    col += vec3(0.74, 0.84, 1.00) * sFar * 0.44;
+    col += vec3(0.98, 0.91, 0.76) * sMid * 0.58;
+    col += vec3(1.00, 0.84, 0.58) * sWarm * 0.52;
+    col += vec3(0.88, 0.96, 1.00) * sNear * 0.50;
+
+    // 5. Antique Brass Astrolabe Rim Vignette
+    float rim = smoothstep(0.62, 1.22, radial);
+    col = mix(col, vec3(0.026, 0.024, 0.036), rim * 0.55);
+    col += vec3(0.32, 0.24, 0.10) * smoothstep(0.85, 1.18, radial) * 0.12;
 
     gl_FragColor = vec4(col, 1.0);
   }
@@ -133,6 +182,7 @@ export class ConstellationSkyWebGL {
     tilt: WebGLUniformLocation | null;
     time: WebGLUniformLocation | null;
     motion: WebGLUniformLocation | null;
+    orreryBlend: WebGLUniformLocation | null;
     clusters: WebGLUniformLocation | null;
     colors: WebGLUniformLocation | null;
     activity: WebGLUniformLocation | null;
@@ -163,6 +213,7 @@ export class ConstellationSkyWebGL {
       tilt: gl.getUniformLocation(program, 'u_tilt'),
       time: gl.getUniformLocation(program, 'u_time'),
       motion: gl.getUniformLocation(program, 'u_motion'),
+      orreryBlend: gl.getUniformLocation(program, 'u_orreryBlend'),
       clusters: gl.getUniformLocation(program, 'u_clusters[0]'),
       colors: gl.getUniformLocation(program, 'u_colors[0]'),
       activity: gl.getUniformLocation(program, 'u_activity[0]'),
@@ -246,6 +297,7 @@ export class ConstellationSkyWebGL {
     gl.uniform2f(this.uniforms.tilt, camera.tiltX, camera.tiltY);
     gl.uniform1f(this.uniforms.time, camera.timeSec);
     gl.uniform1f(this.uniforms.motion, camera.reducedMotion ? 0.0 : 1.0);
+    gl.uniform1f(this.uniforms.orreryBlend, camera.orreryBlend);
     gl.uniform4fv(this.uniforms.clusters, this.clusterVec);
     gl.uniform3fv(this.uniforms.colors, this.colorVec);
     gl.uniform1fv(this.uniforms.activity, domainActivity);

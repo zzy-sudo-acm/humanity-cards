@@ -114,6 +114,7 @@ function rollFinish(
   random: () => number,
 ): CardFinish {
   if (rarity === 'EX') return 'anomaly';
+  if (rarity === 'SSR') return 'gilded';
   const rates = pack.poolRule.finishRateOverride ?? FINISH_WEIGHTS;
   const minRank = minimum ? FINISHES.indexOf(minimum) : 0;
   const choices = FINISHES.filter((finish, index) => index >= minRank && (rates[finish] ?? 0) > 0);

@@ -132,6 +132,15 @@ export const CharacterCardBack = memo(function CharacterCardBack({
           )}
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
+              {(character.rarity === 'SR' || character.rarity === 'R' || character.rarity === 'N') && (
+                <img
+                  src={character.portraitUrl}
+                  alt={`${character.name} 史料原像`}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-8 h-8 rounded-full object-cover object-top border border-[#b59c72] shadow-xs shrink-0"
+                />
+              )}
               <span
                 className="font-display font-extrabold text-xs px-2 py-0.5 rounded-[5px] text-[#fff6da] shadow-sm shrink-0"
                 style={{

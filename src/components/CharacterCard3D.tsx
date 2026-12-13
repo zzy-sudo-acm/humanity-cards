@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CharacterCardBack } from './CharacterCardBack';
+import { ChibiPortraitArt } from '../cards/chibi/ChibiPortraitArt';
+import { GildedFoilStampOverlay } from '../cards/GildedFoilStampOverlay';
 import { resolveCharacterCardCraft } from '../cards/cardCraftRegistry';
 import type {
   CharacterCardDefinition,
@@ -557,6 +559,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
 
   const frontChassisClass = craft ? craft.chassisClassName : 'ur-gold-chassis';
   const frontChassisShadow = craft ? craft.chassisShadow : rSpec.shadowGlow;
+  const isChibiTier = character.rarity === 'SR' || character.rarity === 'R' || character.rarity === 'N';
   return (
     <div className="relative flex items-center justify-center">
       {/* Grounded museum table cast shadow */}
@@ -575,6 +578,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
         data-testid={thumbnail ? undefined : `character-card-${character.id}`}
         data-card-craft={craft?.id ?? 'standard'}
         data-card-finish={finish}
+        data-portrait-archive={isChibiTier ? character.portraitUrl : undefined}
         data-raf-active={rafRunning ? 'true' : 'false'}
         data-flipped={flipped ? 'true' : 'false'}
         className={thumbnail ? 'relative w-[356px] h-[518px]' : `ur-card-scene relative ${dimsClass} cursor-grab active:cursor-grabbing`}
@@ -620,35 +624,44 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
           >
             {/* Sculpted brushed-gold outer bezel bevel & chamfer reflection (metal zone) */}
             <div className="ur-metal-bevel-overlay" aria-hidden="true" />
+            {(character.rarity === 'UR' || character.rarity === 'SSR') && !thumbnail && !reducedMotion && (
+              <div className="chassis-diagonal-glint" aria-hidden="true" />
+            )}
 
             <div
               className={`relative w-full h-full rounded-[12.5px] overflow-hidden bg-[#16120e] ur-recessed-plate ${craft?.plateClassName ?? ''}`}
               style={craft?.frontTheme?.holoStyle}
             >
-              {/* Portrait Zone: crisp museum oil painting */}
-              <img
-                src={character.portraitUrl}
-                alt={`${character.name} (${character.englishName})`}
-                draggable={false}
-                loading={thumbnail ? 'lazy' : undefined}
-                decoding={thumbnail ? 'async' : undefined}
-                className="absolute inset-0 w-full h-full object-cover scale-[1.03]"
-                style={{
-                  objectPosition: character.portraitPosition || '50% 20%',
-                  height: character.portraitHeight,
-                  filter:
-                    craft?.frontTheme?.portraitFilter ??
-                    'contrast(1.11) saturate(1.1) brightness(1.0)',
-                }}
-              />
+              {/* Portrait Zone: Q-version Chibi Illustration for SR/R/N, Museum Oil Painting for UR/SSR/EX */}
+              {isChibiTier ? (
+                <ChibiPortraitArt character={character} idSuffix={idSuffix} variant="card" />
+              ) : (
+                <>
+                  <img
+                    src={character.portraitUrl}
+                    alt={`${character.name} (${character.englishName})`}
+                    draggable={false}
+                    loading={thumbnail ? 'lazy' : undefined}
+                    decoding={thumbnail ? 'async' : undefined}
+                    className="absolute inset-0 w-full h-full object-cover scale-[1.03]"
+                    style={{
+                      objectPosition: character.portraitPosition || '50% 20%',
+                      height: character.portraitHeight,
+                      filter:
+                        craft?.frontTheme?.portraitFilter ??
+                        'contrast(1.11) saturate(1.1) brightness(1.0)',
+                    }}
+                  />
 
-              {character.portraitCaption && (
-                <span
-                  data-testid="portrait-caption"
-                  className="absolute z-20 bottom-[38%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[#292117]/80 px-1.5 py-0.5 text-[9px] text-[#fbf1dc] pointer-events-none"
-                >
-                  {character.portraitCaption}
-                </span>
+                  {character.portraitCaption && (
+                    <span
+                      data-testid="portrait-caption"
+                      className="absolute z-20 bottom-[38%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[#292117]/80 px-1.5 py-0.5 text-[9px] text-[#fbf1dc] pointer-events-none"
+                    >
+                      {character.portraitCaption}
+                    </span>
+                  )}
+                </>
               )}
 
               {/* Gallery vignette framing portrait & legibility backing for nameplate */}
@@ -710,6 +723,16 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
                     </text>
                   )}
                 </svg>
+              )}
+
+              {/* Embossed 24K Gold Foil Brocade Stamps + Synchronized Top-Left -> Bottom-Right Sweep (UR & SSR) */}
+              {(character.rarity === 'UR' || character.rarity === 'SSR') && (
+                <GildedFoilStampOverlay
+                  character={character}
+                  idSuffix={idSuffix}
+                  reducedMotion={reducedMotion}
+                  thumbnail={thumbnail}
+                />
               )}
 
               {/* Layered Angle-Driven Optical Foil Stack (face strictly protected!) */}

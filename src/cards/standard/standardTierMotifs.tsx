@@ -3,7 +3,6 @@ import type { CharacterCardDefinition } from '../../data/charactersSchema';
 import type {
   StandardCardConfig,
   StandardDomainVisual,
-  StandardMotifPreset,
   StandardTierRarity,
 } from './standardTierProfiles';
 
@@ -15,131 +14,7 @@ interface MotifContext {
 }
 
 /**
- * Reusable lower-band domain/discipline emblem for SR (silver-amethyst etched craft).
- * Strictly keeps the upper-center portrait face zone (x=96..248, y=72..258) 100% clear.
- */
-function renderSrLowerCrest(
-  preset: StandardMotifPreset,
-  gradId: string,
-  accent: string,
-  soft: string,
-  sealGlyph: string
-): React.ReactNode {
-  if (preset === 'pi-astrolabe') {
-    // Precision Eastern calculating rods (算筹), inscribed circle-polygon arc & celestial calendar ticks
-    return (
-      <g stroke={`url(#${gradId})`}>
-        {/* Horizontal horizon rule + fine graduated astronomical calendar scale */}
-        <line x1="24" y1="316" x2="320" y2="316" strokeWidth="0.7" opacity="0.62" />
-        {[38, 52, 66, 80, 94, 108, 236, 250, 264, 278, 292, 306].map((x, idx) => (
-          <line
-            key={x}
-            x1={x}
-            y1={idx % 2 === 0 ? 310 : 312.5}
-            x2={x}
-            y2="316"
-            strokeWidth="0.65"
-            opacity="0.58"
-          />
-        ))}
-        {/* Left: Inscribed polygon / circle approximation medallion (割圆术) */}
-        <g transform="translate(56, 290)" opacity="0.88">
-          <circle cx="0" cy="0" r="19" strokeWidth="0.95" />
-          <circle cx="0" cy="0" r="13.5" strokeWidth="0.55" strokeDasharray="2 2.5" opacity="0.7" />
-          <polygon
-            points="0,-19 16.5,-9.5 16.5,9.5 0,19 -16.5,9.5 -16.5,-9.5"
-            strokeWidth="0.75"
-            fill={accent}
-            fillOpacity="0.08"
-          />
-          <circle cx="0" cy="0" r="2" fill={soft} stroke="none" />
-        </g>
-        {/* Right: Classical vertical/horizontal counting rods (算筹 3-5-5 / 1-1-3 rhythm) */}
-        <g transform="translate(248, 279)" opacity="0.82" strokeWidth="1.05">
-          {/* 3 vertical rods */}
-          <line x1="0" y1="2" x2="0" y2="16" />
-          <line x1="4.5" y1="2" x2="4.5" y2="16" />
-          <line x1="9" y1="2" x2="9" y2="16" />
-          {/* divider dot */}
-          <circle cx="17" cy="9" r="1.1" fill={soft} stroke="none" />
-          {/* 5 horizontal/vertical rod group */}
-          <line x1="23" y1="3" x2="36" y2="3" />
-          <line x1="25" y1="7" x2="25" y2="16" />
-          <line x1="29.5" y1="7" x2="29.5" y2="16" />
-          <line x1="34" y1="7" x2="34" y2="16" />
-          {/* subtle circular seal crest */}
-          <circle cx="52" cy="9" r="9.5" strokeWidth="0.75" fill={accent} fillOpacity="0.08" />
-          <text
-            x="52"
-            y="12.2"
-            textAnchor="middle"
-            fontSize="8.5"
-            fill={soft}
-            stroke="none"
-            fontWeight="600"
-          >
-            {sealGlyph}
-          </text>
-        </g>
-      </g>
-    );
-  }
-
-  if (preset === 'science-instrument') {
-    return (
-      <g stroke={`url(#${gradId})`} opacity="0.84">
-        <line x1="26" y1="314" x2="318" y2="314" strokeWidth="0.65" opacity="0.58" />
-        <g transform="translate(56, 292)">
-          <circle cx="0" cy="0" r="17" strokeWidth="0.85" />
-          <ellipse cx="0" cy="0" rx="22" ry="7.5" transform="rotate(-22)" strokeWidth="0.75" />
-          <circle cx="0" cy="0" r="2.2" fill={soft} stroke="none" />
-        </g>
-        <path
-          d="M 232 296 Q 246 280 260 296 T 288 296 T 314 296"
-          strokeWidth="0.95"
-          opacity="0.78"
-        />
-      </g>
-    );
-  }
-
-  if (preset === 'arts-scroll') {
-    return (
-      <g stroke={`url(#${gradId})`} opacity="0.82">
-        <path d="M 26 308 Q 92 290 172 308 T 318 308" strokeWidth="0.85" />
-        <path d="M 42 315 Q 112 302 172 315 T 302 315" strokeWidth="0.55" strokeDasharray="3 3" opacity="0.6" />
-        <g transform="translate(294, 290)">
-          <rect x="-10" y="-10" width="20" height="20" rx="3" strokeWidth="0.8" fill={accent} fillOpacity="0.08" />
-          <text x="0" y="3.2" textAnchor="middle" fontSize="9" fill={soft} stroke="none" fontWeight="600">
-            {sealGlyph}
-          </text>
-        </g>
-      </g>
-    );
-  }
-
-  // Default math-draft / history-archive / general SR heraldry
-  return (
-    <g stroke={`url(#${gradId})`} opacity="0.82">
-      <line x1="26" y1="314" x2="318" y2="314" strokeWidth="0.65" opacity="0.58" />
-      <g transform="translate(54, 292)">
-        <circle cx="0" cy="0" r="15" strokeWidth="0.85" />
-        <polygon points="0,-10 10,0 0,10 -10,0" strokeWidth="0.7" fill={accent} fillOpacity="0.1" />
-      </g>
-      <g transform="translate(292, 292)">
-        <circle cx="0" cy="0" r="10.5" strokeWidth="0.75" fill={accent} fillOpacity="0.08" />
-        <text x="0" y="3.2" textAnchor="middle" fontSize="8.8" fill={soft} stroke="none" fontWeight="600">
-          {sealGlyph}
-        </text>
-      </g>
-    </g>
-  );
-}
-
-/**
- * 1. SR (传奇 · Sterling Silver & Amethyst Crystal Template)
- * Refined metallic silver double-fillet frame, domain corners, modest lower-band crest.
- * Intentionally simpler and cooler than SSR (no multi-layer parallax, no latent foil).
+ * 1. SR (传奇萌星 · Sterling Silver & Amethyst Crystal Chibi Frame)
  */
 export function renderSrFrontPlate({
   character,
@@ -148,7 +23,6 @@ export function renderSrFrontPlate({
   config,
 }: MotifContext): React.ReactNode {
   const gradId = `std-sr-silver-${idSuffix}`;
-  const preset = config.motifPreset ?? domainVisual.defaultMotif;
   const sealGlyph = config.sealGlyph ?? domainVisual.sealDefault;
   const caption = config.engravedNote || character.formulaWatermark;
 
@@ -234,23 +108,40 @@ export function renderSrFrontPlate({
         <line x1="179" y1="17" x2="198" y2="17" strokeWidth="0.55" opacity="0.45" />
       </g>
 
-      {/* Modest lower-band domain ornament (soft dark drop shadow ensures crisp silver legibility on bright portraits) */}
-      <g style={{ filter: 'drop-shadow(0 1px 2px rgba(10, 6, 20, 0.62))' }}>
-        {renderSrLowerCrest(preset, gradId, domainVisual.srAccent, domainVisual.srSoft, sealGlyph)}
+      {/* Clean framing border & corner accent — keeps Chibi hero completely unobstructed! */}
+      <g transform="translate(302, 312)">
+        <circle
+          cx="0"
+          cy="0"
+          r="12"
+          stroke={`url(#${gradId})`}
+          strokeWidth="1"
+          fill="rgba(34, 22, 58, 0.78)"
+        />
+        <text
+          x="0"
+          y="3.8"
+          textAnchor="middle"
+          fontSize="10"
+          fill={domainVisual.srSoft}
+          stroke="none"
+          fontWeight="700"
+        >
+          {sealGlyph}
+        </text>
       </g>
 
       {/* Subtle engraved formula/motto caption */}
       {caption && (
         <text
-          x="172"
-          y="332"
-          textAnchor="middle"
-          fill={domainVisual.srSoft}
-          fillOpacity="0.88"
+          x="26"
+          y="343"
+          fill="#f4eeff"
+          fillOpacity="0.92"
           fontSize="7.4"
           fontFamily="JetBrains Mono, monospace"
-          letterSpacing="0.9"
-          style={{ filter: 'drop-shadow(0 1px 2px rgba(8, 5, 16, 0.85))' }}
+          letterSpacing="0.85"
+          style={{ filter: 'drop-shadow(0 1px 2px rgba(24, 14, 44, 0.85))' }}
         >
           {caption}
         </text>
@@ -271,7 +162,6 @@ export function renderRFrontPlate({
   config,
 }: MotifContext): React.ReactNode {
   const gradId = `std-r-line-${idSuffix}`;
-  const preset = config.motifPreset ?? domainVisual.defaultMotif;
   const sealGlyph = config.sealGlyph ?? domainVisual.sealDefault;
   const caption = config.engravedNote || character.formulaWatermark;
 
@@ -311,58 +201,33 @@ export function renderRFrontPlate({
         <path d="M 316 495 L 333 495 L 333 478" />
       </g>
 
-      {/* Subtle lower-band literati/exhibition accent */}
-      <g
-        stroke={`url(#${gradId})`}
-        opacity="0.84"
-        style={{ filter: 'drop-shadow(0 1px 2px rgba(10, 22, 32, 0.58))' }}
-      >
-        {preset === 'calligraphy-seal' ? (
-          <>
-            {/* Flowing ink-brush horizontal rhythm + classical Jin literati seal mark */}
-            <path d="M 26 312 Q 86 303 142 312 T 264 310" strokeWidth="0.9" />
-            <path d="M 46 317 Q 108 313 172 317 T 250 315" strokeWidth="0.5" opacity="0.65" />
-            {/* Small classical seal stamp on lower-right */}
-            <g transform="translate(296, 304)">
-              <rect
-                x="-11"
-                y="-11"
-                width="22"
-                height="22"
-                rx="2.5"
-                stroke="#d6ecf8"
-                strokeWidth="0.85"
-                fill="rgba(18, 48, 70, 0.68)"
-              />
-              <rect x="-8.5" y="-8.5" width="17" height="17" rx="1.5" stroke="#9ecae3" strokeWidth="0.45" opacity="0.75" />
-              <text x="0" y="3.5" textAnchor="middle" fontSize="9.5" fill="#eef8ff" stroke="none" fontWeight="600">
-                {sealGlyph}
-              </text>
-            </g>
-          </>
-        ) : (
-          <>
-            <line x1="28" y1="316" x2="278" y2="316" strokeWidth="0.7" opacity="0.68" />
-            <g transform="translate(298, 308)">
-              <circle cx="0" cy="0" r="10" strokeWidth="0.8" fill="rgba(18, 46, 66, 0.58)" />
-              <text x="0" y="3.2" textAnchor="middle" fontSize="8.8" fill="#e6f5ff" stroke="none" fontWeight="600">
-                {sealGlyph}
-              </text>
-            </g>
-          </>
-        )}
+      {/* Clean corner seal accent — keeps Chibi hero unobstructed */}
+      <g transform="translate(302, 312)">
+        <rect
+          x="-11"
+          y="-11"
+          width="22"
+          height="22"
+          rx="5"
+          stroke="#d6ecf8"
+          strokeWidth="1"
+          fill="rgba(22, 58, 82, 0.82)"
+        />
+        <text x="0" y="3.8" textAnchor="middle" fontSize="9.8" fill="#eef8ff" stroke="none" fontWeight="700">
+          {sealGlyph}
+        </text>
       </g>
 
       {caption && (
         <text
           x="26"
-          y="331"
-          fill="#e2f2fc"
-          fillOpacity="0.9"
+          y="343"
+          fill="#edf7ff"
+          fillOpacity="0.94"
           fontSize="7.4"
           fontFamily="JetBrains Mono, monospace"
           letterSpacing="0.65"
-          style={{ filter: 'drop-shadow(0 1px 2.5px rgba(8, 18, 28, 0.85))' }}
+          style={{ filter: 'drop-shadow(0 1px 2.5px rgba(12, 32, 48, 0.85))' }}
         >
           {caption}
         </text>
@@ -392,15 +257,15 @@ export function renderNFrontPlate({
       fill="none"
       aria-hidden="true"
     >
-      {/* Editorial museum catalog double-hairline print border */}
+      {/* Editorial museum sketchbook double-hairline print border */}
       <rect
         x="8.5"
         y="8.5"
         width="327"
         height="489"
         rx="7.5"
-        stroke="rgba(235, 224, 202, 0.62)"
-        strokeWidth="0.9"
+        stroke="rgba(136, 114, 84, 0.56)"
+        strokeWidth="1"
       />
       <rect
         x="13"
@@ -408,95 +273,53 @@ export function renderNFrontPlate({
         width="318"
         height="480"
         rx="5"
-        stroke="rgba(220, 206, 180, 0.34)"
-        strokeWidth="0.55"
-        strokeDasharray="2 3"
+        stroke="rgba(156, 134, 102, 0.36)"
+        strokeWidth="0.65"
+        strokeDasharray="3 3"
       />
 
-      {/* Archival print corner registration ticks */}
-      <g stroke="rgba(240, 231, 212, 0.72)" strokeWidth="0.85">
+      {/* Archival sketchbook corner registration ticks */}
+      <g stroke="rgba(122, 100, 72, 0.72)" strokeWidth="1">
         <path d="M 10 24 L 10 10 L 24 10" />
         <path d="M 320 10 L 334 10 L 334 24" />
         <path d="M 10 482 L 10 496 L 24 496" />
         <path d="M 320 496 L 334 496 L 334 482" />
       </g>
 
-      {/* Subtle archival field-note / catalog ornament right above the cream paper nameplate */}
-      <g style={{ filter: 'drop-shadow(0 1px 2px rgba(24, 18, 10, 0.56))' }}>
-        {preset === 'travel-contours' ? (
-          <g stroke="rgba(246, 238, 222, 0.84)" opacity="0.92">
-            {/* Restrained hand-drawn mountain ridge & field-survey contour lines */}
-            <path d="M 22 316 Q 66 296 108 310 T 192 302 T 274 313" strokeWidth="0.85" />
-            <path
-              d="M 24 322 Q 74 308 124 318 T 226 312 T 274 320"
-              strokeWidth="0.6"
-              strokeDasharray="3 3"
-              opacity="0.78"
-            />
-            {/* Minimalist field compass marker on left */}
-            <g transform="translate(36, 300)" opacity="0.88">
-              <circle cx="0" cy="0" r="8" strokeWidth="0.7" />
-              <line x1="0" y1="-10" x2="0" y2="10" strokeWidth="0.6" />
-              <line x1="-10" y1="0" x2="10" y2="0" strokeWidth="0.6" />
-              <polygon points="0,-6.5 1.8,0 0,6.5 -1.8,0" fill="rgba(248, 240, 224, 0.84)" stroke="none" />
-            </g>
-            {/* Quiet vermilion-sepia archival stamp (印章感) */}
-            <g transform="translate(302, 308)">
-              <rect
-                x="-10.5"
-                y="-10.5"
-                width="21"
-                height="21"
-                rx="2"
-                fill="rgba(140, 62, 46, 0.84)"
-                stroke="rgba(246, 236, 216, 0.82)"
-                strokeWidth="0.8"
-              />
-              <text
-                x="0"
-                y="3.5"
-                textAnchor="middle"
-                fontSize="9.5"
-                fill="#faf4e8"
-                stroke="none"
-                fontWeight="700"
-              >
-                {sealGlyph}
-              </text>
-            </g>
-          </g>
-        ) : (
-          <g stroke="rgba(244, 235, 216, 0.78)" opacity="0.88">
-            <line x1="22" y1="318" x2="282" y2="318" strokeWidth="0.65" strokeDasharray="3 3" />
-            <g transform="translate(302, 310)">
-              <rect
-                x="-10"
-                y="-10"
-                width="20"
-                height="20"
-                rx="2"
-                fill="rgba(104, 88, 66, 0.82)"
-                stroke="rgba(244, 235, 216, 0.8)"
-                strokeWidth="0.75"
-              />
-              <text x="0" y="3.4" textAnchor="middle" fontSize="9" fill="#faf4e6" stroke="none" fontWeight="700">
-                {sealGlyph}
-              </text>
-            </g>
-          </g>
-        )}
+      {/* Cute vermilion-sepia sketchbook seal stamp on lower-right */}
+      <g transform="translate(302, 312)">
+        <rect
+          x="-11"
+          y="-11"
+          width="22"
+          height="22"
+          rx="4"
+          fill={preset === 'travel-contours' ? 'rgba(158, 66, 48, 0.88)' : 'rgba(120, 96, 68, 0.88)'}
+          stroke="#fff7e8"
+          strokeWidth="1.2"
+        />
+        <text
+          x="0"
+          y="3.8"
+          textAnchor="middle"
+          fontSize="10"
+          fill="#fffaf0"
+          stroke="none"
+          fontWeight="700"
+        >
+          {sealGlyph}
+        </text>
       </g>
 
       {caption && (
         <text
-          x="22"
-          y="333"
-          fill="#f8f2e4"
+          x="24"
+          y="343"
+          fill="#5c4c38"
           fillOpacity="0.92"
-          fontSize="7.3"
+          fontSize="7.4"
           fontFamily="JetBrains Mono, monospace"
           letterSpacing="0.5"
-          style={{ filter: 'drop-shadow(0 1px 2.5px rgba(20, 14, 8, 0.88))' }}
         >
           {caption}
         </text>

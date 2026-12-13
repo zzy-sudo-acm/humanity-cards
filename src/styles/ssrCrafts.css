@@ -54,28 +54,36 @@
     );
 }
 
-/* FINISH C: GILDED (24K 镀金臻品 · Milled Champagne Bullion & Enamel Trim) */
+/* FINISH C: GILDED (全员 24K 镀金臻品 · Pure Milled 24K Gold Bullion Frame) */
 .ssr-chassis-gilded {
-  padding: 7px;
+  padding: 7.5px;
   background:
     repeating-linear-gradient(
       94deg,
-      rgba(255, 250, 224, 0.17) 0px,
-      rgba(94, 62, 14, 0.14) 1px,
-      transparent 2.5px
+      rgba(255, 252, 228, 0.2) 0px,
+      rgba(104, 68, 12, 0.16) 1px,
+      transparent 2.4px
     ),
     linear-gradient(
-      calc(116deg + var(--ry, 0deg) * 3.0 - var(--rx, 0deg) * 1.1),
-      #593b0b 0%,
-      #c48f2d 13%,
-      #f6d67e 25%,
-      #fff9e2 33%,
-      var(--ssr-primary, #7a5216) 46%,
-      #e8bc58 61%,
-      #fff5d0 72%,
-      #b57e22 85%,
-      #4a3008 100%
+      calc(122deg + var(--ry, 0deg) * 3.1 - var(--rx, 0deg) * 1.15),
+      #634008 0%,
+      #c99228 12%,
+      #f8d97c 23%,
+      #fffbe4 31%,
+      #b27816 44%,
+      #f2c558 58%,
+      #fff7d4 69%,
+      #c78d24 83%,
+      #593806 100%
     );
+}
+
+.ssr-chassis-gilded .ur-metal-bevel-overlay {
+  box-shadow:
+    inset 1.5px 1.5px 0 rgba(255, 252, 228, 0.85),
+    inset -1.5px -1.5px 0 rgba(68, 42, 5, 0.8),
+    inset 0 0 0 3px rgba(242, 192, 74, 0.34),
+    inset 0 0 10px rgba(42, 25, 3, 0.36);
 }
 
 /* ---------------- 2. MULTI-LAYER PARALLAX DEPTH PLANES ---------------- */

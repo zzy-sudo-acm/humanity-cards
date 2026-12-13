@@ -406,6 +406,182 @@ body,
   opacity: calc(0.32 + var(--hyp, 0) * 0.56);
 }
 
+/* =========================================================================
+   TOP-LEFT -> BOTTOM-RIGHT DIAGONAL FOIL STAMP REVEAL & 24K GLINT SWEEP
+   Shared across ALL UR (18) and SSR (35) cards!
+   Synchronized 4.2s cycle:
+   - `100% 100% -> 0% 0%` on a 135deg gradient sweeps strictly Top-Left -> Bottom-Right.
+   - Simultaneously awakens the embossed 24K brocade/floral/domain stamps AND
+     glides a crisp metallic highlight beam across both inner plate & outer bezel!
+   ========================================================================= */
+@keyframes diagFoilSweepPos {
+  0% {
+    background-position: 100% 100%;
+    opacity: 0;
+  }
+  5% {
+    background-position: 95% 95%;
+    opacity: 1;
+  }
+  42% {
+    background-position: 5% 5%;
+    opacity: 1;
+  }
+  48% {
+    background-position: 0% 0%;
+    opacity: 0;
+  }
+  100% {
+    background-position: 0% 0%;
+    opacity: 0;
+  }
+}
+
+@keyframes diagFoilStampMaskSweep {
+  0% {
+    -webkit-mask-position: 100% 100%;
+    mask-position: 100% 100%;
+    opacity: 0;
+  }
+  5% {
+    -webkit-mask-position: 95% 95%;
+    mask-position: 95% 95%;
+    opacity: 1;
+  }
+  42% {
+    -webkit-mask-position: 5% 5%;
+    mask-position: 5% 5%;
+    opacity: 1;
+  }
+  48% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+    opacity: 0;
+  }
+  100% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+    opacity: 0;
+  }
+}
+
+/* Embossed 24K gold brocade/domain foil stamp layer awakened along the diagonal beam */
+.foil-stamp-sweep-reveal {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  -webkit-mask-image: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 30%,
+    rgba(0, 0, 0, 0.35) 39%,
+    rgba(0, 0, 0, 1) 46%,
+    rgba(0, 0, 0, 1) 54%,
+    rgba(0, 0, 0, 0.35) 61%,
+    transparent 70%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 30%,
+    rgba(0, 0, 0, 0.35) 39%,
+    rgba(0, 0, 0, 1) 46%,
+    rgba(0, 0, 0, 1) 54%,
+    rgba(0, 0, 0, 0.35) 61%,
+    transparent 70%,
+    transparent 100%
+  );
+  -webkit-mask-size: 270% 270%;
+  mask-size: 270% 270%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: diagFoilStampMaskSweep 4.2s cubic-bezier(0.32, 0.06, 0.24, 1) infinite;
+}
+
+.foil-stamp-sweep-ur {
+  filter: drop-shadow(0 0 6px rgba(255, 234, 148, 0.92)) drop-shadow(0 0 12px rgba(132, 232, 255, 0.42));
+}
+
+.foil-stamp-sweep-ssr {
+  filter: drop-shadow(0 0 7px rgba(255, 224, 112, 0.96)) drop-shadow(0 0 14px rgba(235, 174, 42, 0.45));
+}
+
+/* Primary Top-Left -> Bottom-Right Specular Glint Beam across the card plate */
+.diagonal-gilded-glint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background-size: 270% 270%;
+  background-repeat: no-repeat;
+  animation: diagFoilSweepPos 4.2s cubic-bezier(0.32, 0.06, 0.24, 1) infinite;
+}
+
+.diagonal-gilded-glint-ssr {
+  background-image: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 35%,
+    rgba(226, 172, 48, 0.22) 41%,
+    rgba(255, 238, 168, 0.56) 46.8%,
+    rgba(255, 254, 240, 0.88) 49.5%,
+    rgba(255, 232, 138, 0.62) 52%,
+    rgba(255, 248, 214, 0.34) 55%,
+    rgba(206, 146, 26, 0.16) 59%,
+    transparent 65%,
+    transparent 100%
+  );
+}
+
+.diagonal-gilded-glint-ur {
+  background-image: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 34%,
+    rgba(136, 228, 255, 0.22) 40.5%,
+    rgba(255, 236, 158, 0.58) 46.5%,
+    rgba(255, 255, 244, 0.92) 49.6%,
+    rgba(252, 214, 108, 0.6) 52.4%,
+    rgba(224, 170, 255, 0.22) 56.5%,
+    transparent 65%,
+    transparent 100%
+  );
+}
+
+/* Outer 24K Gilded Chassis Frame Synchronized Glint Sweep (Top-Left -> Bottom-Right) */
+.chassis-diagonal-glint {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  pointer-events: none;
+  z-index: 6;
+  mix-blend-mode: screen;
+  background-image: linear-gradient(
+    135deg,
+    transparent 0%,
+    transparent 38%,
+    rgba(255, 242, 182, 0.52) 46.5%,
+    rgba(255, 255, 248, 0.95) 50%,
+    rgba(255, 232, 142, 0.52) 53.5%,
+    transparent 62%,
+    transparent 100%
+  );
+  background-size: 270% 270%;
+  background-repeat: no-repeat;
+  animation: diagFoilSweepPos 4.2s cubic-bezier(0.32, 0.06, 0.24, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foil-stamp-sweep-reveal,
+  .diagonal-gilded-glint,
+  .chassis-diagonal-glint {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
 /* Back-face delicate cotton-paper satin sheen */
 .ur-back-pearl-sheen {
   position: absolute;

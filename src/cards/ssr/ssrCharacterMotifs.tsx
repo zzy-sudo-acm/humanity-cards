@@ -25,9 +25,9 @@ export function renderSsrBackgroundPattern(
     >
       <defs>
         <radialGradient id={`ssr-bg-mask-${idSuffix}`} cx="50%" cy="38%" r="54%">
-          <stop offset="0%" stopColor="#000000" stopOpacity="0" />
-          <stop offset="56%" stopColor="#000000" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#000000" stopOpacity="0.82" />
+          <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="56%" stopColor="#ffffff" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.86" />
         </radialGradient>
         <mask id={`ssr-bg-vignette-${idSuffix}`}>
           <rect width="344" height="506" fill={`url(#ssr-bg-mask-${idSuffix})`} />

@@ -72,7 +72,7 @@ const WING_THEMES: Record<CharacterRarity, WingTheme> = {
   SSR: {
     wingName: '殿堂长廊',
     subtitle: '各域宗师杰作',
-    craftSpec: '四域典藏金箔 · 领域专属出场演出',
+    craftSpec: '全员 24K 镀金浮雕工艺 · 鎏金扫印流光 · 领域专属演出',
     accent: '#b57414',
     bg: '#fcf4e4',
     border: '#e2ca96',
@@ -82,9 +82,9 @@ const WING_THEMES: Record<CharacterRarity, WingTheme> = {
     barTrack: '#eddab2',
   },
   SR: {
-    wingName: '传奇展柜',
-    subtitle: '历史关键先驱',
-    craftSpec: '拉丝银箔紫晶装帧 · 银辉展柜翻牌',
+    wingName: '传奇萌星',
+    subtitle: '历史先驱 Q 版手办卡',
+    craftSpec: '星月银紫绘本框 · 专属 Q 版小人插画与道具',
     accent: '#663fa6',
     bg: '#f6f1fc',
     border: '#cfc0e8',
@@ -94,9 +94,9 @@ const WING_THEMES: Record<CharacterRarity, WingTheme> = {
     barTrack: '#dfd3f2',
   },
   R: {
-    wingName: '典藏书阁',
-    subtitle: '星火与传承者',
-    craftSpec: '青瓷釉面精装 · 温润瓷光掠影',
+    wingName: '典藏萌星',
+    subtitle: '星火传承 Q 版手办卡',
+    craftSpec: '青瓷釉面绘本框 · 专属 Q 版小人插画与道具',
     accent: '#236487',
     bg: '#eff6fa',
     border: '#b5d2e3',
@@ -106,9 +106,9 @@ const WING_THEMES: Record<CharacterRarity, WingTheme> = {
     barTrack: '#cfe3ef',
   },
   N: {
-    wingName: '星火档案',
-    subtitle: '人类群星基石',
-    craftSpec: '典藏棉纸活版编目 · 朴素手稿质感',
+    wingName: '星火萌星',
+    subtitle: '群星基石 Q 版手账卡',
+    craftSpec: '暖奶油棉纸手账框 · 专属 Q 版小人插画与道具',
     accent: '#6b5e4c',
     bg: '#f6f1e7',
     border: '#d9ceb9',
@@ -141,7 +141,7 @@ const SEARCH_INDEX = new Map(
 const FINISH_BADGE_META: Record<CardFinish, { label: string; color: string; bg: string }> = {
   standard: { label: '典藏', color: '#6b5b43', bg: '#f1eadb' },
   holo: { label: '全息', color: '#1b6c8c', bg: '#e5f3f9' },
-  gilded: { label: '鎏金', color: '#8f5a0a', bg: '#fdf2d4' },
+  gilded: { label: '24K镀金', color: '#8f5a0a', bg: '#fdf2d4' },
   anomaly: { label: '异常', color: '#0d7365', bg: '#e0f7f2' },
 };
 
@@ -202,13 +202,15 @@ export function CollectionVaultView({
     }));
   }, [filtered, query, rarity]);
 
-  const bestFinish = (id: string): CardFinish =>
-    FINISH_ORDER.find((candidate) => ownedFinishes[id]?.includes(candidate)) ?? 'standard';
+  const bestFinish = (character: CharacterCardDefinition): CardFinish => {
+    if (character.rarity === 'SSR') return 'gilded';
+    return FINISH_ORDER.find((candidate) => ownedFinishes[character.id]?.includes(candidate)) ?? 'standard';
+  };
 
   const openCard = (character: CharacterCardDefinition) => {
     soundEngine.playClick();
     setInspected(character);
-    setFinish(bestFinish(character.id));
+    setFinish(bestFinish(character));
     setFlipped(false);
   };
 
@@ -230,7 +232,7 @@ export function CollectionVaultView({
         >
           {items.map((character) => {
             const owned = (ownedCounts[character.id] ?? 0) > 0;
-            const cardFinish = bestFinish(character.id);
+            const cardFinish = bestFinish(character);
             const hasCinematic = owned && Boolean(onReplayCinematic && resolveRevealDirector(character));
             return (
               <li
@@ -347,7 +349,7 @@ export function CollectionVaultView({
         >
           {items.map((character) => {
             const owned = (ownedCounts[character.id] ?? 0) > 0;
-            const cardFinish = bestFinish(character.id);
+            const cardFinish = bestFinish(character);
             const finishBadge = FINISH_BADGE_META[cardFinish];
             return (
               <li key={character.id} className="vault-vitrine-card vault-vitrine-ssr [content-visibility:auto]">
@@ -416,7 +418,7 @@ export function CollectionVaultView({
                 className="block w-full cursor-pointer rounded-lg text-left transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9e6e18]"
               >
                 {owned ? (
-                  <CharacterCardThumbnail character={character} finish={bestFinish(character.id)} />
+                  <CharacterCardThumbnail character={character} finish={bestFinish(character)} />
                 ) : (
                   <div className="card-thumbnail bg-[#e7decb]">
                     <img
@@ -786,7 +788,7 @@ export function CollectionVaultView({
                       className="block w-full cursor-pointer rounded-lg text-left"
                     >
                       {owned ? (
-                        <CharacterCardThumbnail character={character} finish={bestFinish(character.id)} />
+                        <CharacterCardThumbnail character={character} finish={bestFinish(character)} />
                       ) : (
                         <div className="card-thumbnail bg-[#e7decb]">
                           <img
@@ -831,7 +833,7 @@ export function CollectionVaultView({
               reducedMotion={reducedMotion}
               entryGlint={!reducedMotion}
             />
-            {finishChoices.length > 1 && (
+            {finishChoices.length > 1 && inspected.rarity !== 'SSR' && (
               <div role="group" aria-label="馆藏材质" className="mt-4 flex flex-wrap justify-center gap-1.5">
                 {finishChoices.map((choice) => (
                   <button

@@ -1,5 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Compass, Eye, LocateFixed, Minus, Plus, Sparkles, Zap } from 'lucide-react';
+import {
+  Clock,
+  Compass,
+  Eye,
+  LocateFixed,
+  Minus,
+  Orbit,
+  Pause,
+  Play,
+  Plus,
+  Sparkles,
+  Zap,
+} from 'lucide-react';
+import { ChibiPortraitArt } from '../cards/chibi/ChibiPortraitArt';
 import { PACK_MAP } from '../config/packs';
 import {
   CHARACTER_BONDS,
@@ -9,19 +22,29 @@ import {
   RARITY_DISPLAY_META,
   type CharacterBondDefinition,
 } from '../data/charactersCatalog';
-import type { CharacterCardDefinition, CharacterRarity } from '../data/charactersSchema';
+import type { CharacterCardDefinition } from '../data/charactersSchema';
+import { distToQuadCurve, getArcControlPoint } from '../engine/constellationCurves';
 import {
   CONSTELLATION_NODES,
   DOMAIN_CLUSTERS,
   DOMAIN_CLUSTER_LIST,
+  EPOCH_RINGS,
   buildDefaultPositions,
   type ConstellationDomain,
+  type ConstellationEpoch,
   type StarNode3D,
 } from '../engine/constellationLayout';
+import {
+  drawConstellationOverlay,
+  getStarWorldPos,
+  projectStarNode,
+  type ShootingStar,
+  type SonarRipple,
+  type StardustMote,
+} from '../engine/constellationRenderer';
 import { ConstellationSkyWebGL, detectLowPowerDevice } from '../engine/constellationWebGL';
-import { quadPoint, getArcControlPoint, distToQuadCurve } from '../engine/constellationCurves';
-import { DOMAIN_TOTALS, useConstellationSelection } from '../hooks/useConstellationSelection';
 import { soundEngine } from '../engine/soundEngine';
+import { DOMAIN_TOTALS, useConstellationSelection } from '../hooks/useConstellationSelection';
 
 export { buildDefaultPositions };
 
@@ -38,35 +61,7 @@ interface BondConstellationGraphProps {
   onInspectCharacter: (character: CharacterCardDefinition) => void;
 }
 
-const GRAPH_SHORT_NAME_OVERRIDES: Record<string, string> = {
-  'CHAR-005': '伽利略',
-  'CHAR-003': '达·芬奇',
-  'CHAR-032': '冯·诺依曼',
-  'CHAR-045': '但丁',
-  'CHAR-054': '拿破仑',
-  'CHAR-001': '牛顿',
-  'CHAR-002': '爱因斯坦',
-  'CHAR-007': '图灵',
-  'CHAR-015': '达尔文',
-  'CHAR-025': '巴赫',
-  'CHAR-026': '莎士比亚',
-  'CHAR-027': '古登堡',
-};
-
-function getStarShortName(char: CharacterCardDefinition): string {
-  if (GRAPH_SHORT_NAME_OVERRIDES[char.id]) return GRAPH_SHORT_NAME_OVERRIDES[char.id];
-  if (char.name.length <= 4) return char.name;
-  return char.name.includes('·') ? (char.name.split('·').pop() ?? char.name) : char.name;
-}
-
-const STAR_RARITY_COLOR: Record<CharacterRarity, { core: string; halo: string; label: string }> = {
-  EX: { core: '#eafffc', halo: '#5df5d8', label: '#9cfef0' },
-  UR: { core: '#fff9e6', halo: '#f7c95c', label: '#ffebb0' },
-  SSR: { core: '#fff5dc', halo: '#e8b34a', label: '#f7df9d' },
-  SR: { core: '#f4eeff', halo: '#b692f5', label: '#ded0ff' },
-  R: { core: '#eaf6ff', halo: '#6fbbe8', label: '#c6e5fa' },
-  N: { core: '#f7f1e6', halo: '#c7b89c', label: '#e2d7c2' },
-};
+const ALL_STAR_NODES: StarNode3D[] = Object.values(CONSTELLATION_NODES);
 
 const BOND_CATEGORY_LABELS: Record<'all' | CharacterBondDefinition['category'], string> = {
   all: '全部',
@@ -79,17 +74,45 @@ const BOND_CATEGORY_LABELS: Record<'all' | CharacterBondDefinition['category'], 
 };
 
 type SidebarMode = 'lit' | 'clues' | 'all';
+type AtlasViewMode = 'clusters' | 'timeline';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+function isChibiChar(char: CharacterCardDefinition): boolean {
+  return char.rarity === 'SR' || char.rarity === 'R' || char.rarity === 'N';
+}
+
+const CharacterMiniAvatar: React.FC<{
+  char: CharacterCardDefinition;
+  sizeClass: string;
+  borderColor: string;
+  idPrefix: string;
+}> = ({ char, sizeClass, borderColor, idPrefix }) =>
+  isChibiChar(char) ? (
+    <div
+      className={`${sizeClass} rounded-full overflow-hidden border-2 shrink-0 bg-[#f6f1e4]`}
+      style={{ borderColor }}
+    >
+      <ChibiPortraitArt character={char} idSuffix={`${idPrefix}-${char.id}`} variant="avatar" className="w-full h-full" />
+    </div>
+  ) : (
+    <img
+      src={char.portraitUrl}
+      alt={char.name}
+      className={`${sizeClass} rounded-full object-cover object-top border-2 shrink-0`}
+      style={{ borderColor }}
+    />
+  );
+
 /**
- * Progressive Civilization Constellation Observatory (文明羁绊星图):
- * - Uncollected characters NEVER appear on the sky; incomplete bonds NEVER draw lines.
- * - Each newly collected character ignites a permanent, mathematically stable star in its domain cluster.
- * - Completed bonds illuminate via an authored geodesic arc-tracing animation (playable on unlock & replayable).
- * - Hybrid WebGL GLSL sky dome + HiDPI 2D projected overlay, with automatic low-power 2D fallback & reducedMotion support.
+ * Grand Civilization Celestial Orrery (文明星图 · 人类群星天球仪):
+ * - Royal lapis-gold planetarium sky with engraved rotating Renaissance brass astrolabe rings
+ * - Gilded circular portrait medallions directly on lit stars + rotating orbital rings for UR/EX
+ * - Smooth spring morph between 5 Domain Star Clusters <-> Chronological Epoch Timeline Rings
+ * - Interactive stardust cursor trail, click sonar ripples, ambient shooting stars,
+ *   mystical uncharted starfield & `?` exploration clues, and Auto Planetarium Tour mode!
  */
 export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   ownedCounts,
@@ -111,32 +134,37 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
   const [lowPowerMode, setLowPowerMode] = useState<boolean>(() => detectLowPowerDevice());
   const [webglReady, setWebglReady] = useState(false);
+  const [atlasMode, setAtlasMode] = useState<AtlasViewMode>('clusters');
+  const [showUnchartedMist, setShowUnchartedMist] = useState(true);
   const [activeDomainFilter, setActiveDomainFilter] = useState<'all' | ConstellationDomain>('all');
+  const [activeEpochFilter, setActiveEpochFilter] = useState<'all' | ConstellationEpoch>('all');
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>('lit');
   const [bondCategoryFilter, setBondCategoryFilter] = useState<'all' | CharacterBondDefinition['category']>('all');
   const [selectedBondId, setSelectedBondId] = useState<string | null>(null);
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [hoveredCharId, setHoveredCharId] = useState<string | null>(null);
+  const [hoverScreenPos, setHoverScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [zoomDisplay, setZoomDisplay] = useState(100);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
+  const [tourActive, setTourActive] = useState(false);
+  const [tourCaption, setTourCaption] = useState<{ title: string; subtitle: string } | null>(null);
 
-  // Active lighting animation state (replayable or auto-triggered on newly completed bond)
-  const lightingAnimRef = useRef<{
-    bondId: string;
-    startMs: number;
-    durationMs: number;
-  } | null>(null);
+  // Active lighting & star-birth animations
+  const lightingAnimRef = useRef<{ bondId: string; startMs: number; durationMs: number } | null>(null);
   const [lightingBondName, setLightingBondName] = useState<string | null>(null);
 
-  // Star-birth animation state for newly acquired characters not yet witnessed on the sky
-  const birthAnimRef = useRef<{
-    starIds: Set<string>;
-    startMs: number;
-    durationMs: number;
-  } | null>(null);
+  const birthAnimRef = useRef<{ starIds: Set<string>; startMs: number; durationMs: number } | null>(null);
   const [newStarsBannerCount, setNewStarsBannerCount] = useState(0);
 
-  // Camera state stored in ref for 60fps zero-re-render smooth damping
+  // Alive ambient & interactive cosmos FX buffers (zero React re-renders)
+  const stardustRef = useRef<StardustMote[]>([]);
+  const ripplesRef = useRef<SonarRipple[]>([]);
+  const shootingStarsRef = useRef<ShootingStar[]>([]);
+  const lastDustMsRef = useRef(0);
+  const lastMeteorMsRef = useRef(0);
+  const lastClickStarRef = useRef<{ id: string; timeMs: number } | null>(null);
+
+  // Camera & Atlas/Orrery morph spring state
   const camRef = useRef({
     x: 0,
     y: 5,
@@ -149,9 +177,10 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     ttiltX: 0,
     ttiltY: 0,
     baseZoom: 0.62,
+    orreryBlend: 0,
+    torreryBlend: 0,
   });
 
-  // Pointer & multi-touch gesture tracker
   const gestureRef = useRef<{
     pointers: Map<number, { x: number; y: number }>;
     dragging: boolean;
@@ -173,16 +202,44 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   const renderDirtyRef = useRef(true);
 
   const {
-    ownedStarNodes, ownedIdSet, domainOwnedCounts, domainActivityVec, completedBonds,
-    explorationClueBonds, selectedBond, selectedChar, relatedBondsForSelectedChar,
-    highlightedCharSet, highlightedBondSet, hasSelection,
+    ownedStarNodes,
+    ownedIdSet,
+    domainOwnedCounts,
+    domainActivityVec,
+    completedBonds,
+    explorationClueBonds,
+    selectedBond,
+    selectedChar,
+    relatedBondsForSelectedChar,
+    highlightedCharSet,
+    highlightedBondSet,
+    hasSelection,
   } = useConstellationSelection(ownedCounts, unlockedBondIds, selectedBondId, selectedCharId);
 
-  // Camera helper functions
+  // Uncollected partner IDs of partially discovered clue bonds (shown as `?` beacons in the mist!)
+  const clueMysteryIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const bond of explorationClueBonds) {
+      for (const cid of bond.characterIds) {
+        if (!ownedIdSet.has(cid)) ids.add(cid);
+      }
+    }
+    return ids;
+  }, [explorationClueBonds, ownedIdSet]);
+
+  // Sync atlasMode -> target orrery blend
+  useEffect(() => {
+    const target = atlasMode === 'timeline' ? 1 : 0;
+    camRef.current.torreryBlend = target;
+    if (reducedMotion) camRef.current.orreryBlend = target;
+    renderDirtyRef.current = true;
+  }, [atlasMode, reducedMotion]);
+
+  // Camera helpers
   const fitPanorama = useCallback(
     (immediate = false) => {
       const { width, height } = viewportSize;
-      const z = Math.min(width / 1460, height / 980, 0.92);
+      const z = Math.min(width / 1460, height / 980, 0.94);
       camRef.current.baseZoom = z;
       camRef.current.tx = 0;
       camRef.current.ty = 5;
@@ -201,7 +258,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   const flyToPoint = useCallback(
     (wx: number, wy: number, targetZoom?: number) => {
       const base = camRef.current.baseZoom || 0.62;
-      const z = clamp(targetZoom ?? Math.max(camRef.current.tzoom, base * 1.75), base * 0.72, base * 3.4);
+      const z = clamp(targetZoom ?? Math.max(camRef.current.tzoom, base * 1.75), base * 0.72, base * 3.6);
       camRef.current.tx = wx;
       camRef.current.ty = wy;
       camRef.current.tzoom = z;
@@ -219,6 +276,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   const focusCluster = useCallback(
     (domain: 'all' | ConstellationDomain) => {
       soundEngine.playClick();
+      setTourActive(false);
+      setTourCaption(null);
       setActiveDomainFilter(domain);
       setSelectedBondId(null);
       setSelectedCharId(null);
@@ -226,25 +285,29 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         fitPanorama(false);
         return;
       }
+      if (atlasMode === 'timeline') {
+        setAtlasMode('clusters');
+      }
       const c = DOMAIN_CLUSTERS[domain];
       const base = camRef.current.baseZoom || 0.62;
-      flyToPoint(c.cx, c.cy, domain === 'anomaly' ? base * 2.5 : base * 1.65);
+      flyToPoint(c.cx, c.cy, domain === 'anomaly' ? base * 2.5 : base * 1.68);
     },
-    [fitPanorama, flyToPoint],
+    [atlasMode, fitPanorama, flyToPoint],
   );
 
   const triggerBondLighting = useCallback(
     (bond: CharacterBondDefinition) => {
-      const pts = bond.characterIds.map((id) => CONSTELLATION_NODES[id]).filter(Boolean);
+      const blend = camRef.current.torreryBlend;
+      const pts = bond.characterIds
+        .map((id) => CONSTELLATION_NODES[id])
+        .filter(Boolean)
+        .map((n) => getStarWorldPos(n, blend));
       if (pts.length > 0) {
-        const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
-        const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-        const maxSpan = pts.reduce(
-          (m, p) => Math.max(m, Math.hypot(p.x - cx, p.y - cy)),
-          90,
-        );
+        const cx = pts.reduce((s, p) => s + p.wx, 0) / pts.length;
+        const cy = pts.reduce((s, p) => s + p.wy, 0) / pts.length;
+        const maxSpan = pts.reduce((m, p) => Math.max(m, Math.hypot(p.wx - cx, p.wy - cy)), 90);
         const idealZoom = clamp(
-          Math.min(viewportSize.width, viewportSize.height) / (maxSpan * 3.4),
+          Math.min(viewportSize.width, viewportSize.height) / (maxSpan * 3.3),
           camRef.current.baseZoom * 0.95,
           camRef.current.baseZoom * 2.4,
         );
@@ -271,10 +334,12 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     (bond: CharacterBondDefinition, playLighting = false) => {
       setSelectedBondId(bond.id);
       setSelectedCharId(null);
+      const blend = camRef.current.torreryBlend;
       const ownedPts = bond.characterIds
         .filter((id) => ownedIdSet.has(id))
         .map((id) => CONSTELLATION_NODES[id])
-        .filter(Boolean);
+        .filter(Boolean)
+        .map((n) => getStarWorldPos(n, blend));
 
       if (unlockedBondIds.has(bond.id) && playLighting) {
         triggerBondLighting(bond);
@@ -282,14 +347,11 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       }
 
       if (ownedPts.length > 0) {
-        const cx = ownedPts.reduce((s, p) => s + p.x, 0) / ownedPts.length;
-        const cy = ownedPts.reduce((s, p) => s + p.y, 0) / ownedPts.length;
-        const maxSpan = ownedPts.reduce(
-          (m, p) => Math.max(m, Math.hypot(p.x - cx, p.y - cy)),
-          110,
-        );
+        const cx = ownedPts.reduce((s, p) => s + p.wx, 0) / ownedPts.length;
+        const cy = ownedPts.reduce((s, p) => s + p.wy, 0) / ownedPts.length;
+        const maxSpan = ownedPts.reduce((m, p) => Math.max(m, Math.hypot(p.wx - cx, p.wy - cy)), 110);
         const z = clamp(
-          Math.min(viewportSize.width, viewportSize.height) / (maxSpan * 3.6),
+          Math.min(viewportSize.width, viewportSize.height) / (maxSpan * 3.5),
           camRef.current.baseZoom * 0.9,
           camRef.current.baseZoom * 2.25,
         );
@@ -299,14 +361,70 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     [flyToPoint, ownedIdSet, triggerBondLighting, unlockedBondIds, viewportSize.height, viewportSize.width],
   );
 
-  // Measure observatory viewport cleanly via ResizeObserver
+  // Auto Planetarium Tour Stops: completed bonds first, then highest-rarity owned stars!
+  const tourStops = useMemo(() => {
+    const stops: ({ kind: 'bond'; bond: CharacterBondDefinition } | { kind: 'star'; node: StarNode3D })[] = [];
+    for (const bond of completedBonds) {
+      stops.push({ kind: 'bond', bond });
+    }
+    const topStars = [...ownedStarNodes]
+      .sort((a, b) => b.magnitude - a.magnitude)
+      .slice(0, Math.min(10, ownedStarNodes.length));
+    for (const node of topStars) {
+      stops.push({ kind: 'star', node });
+    }
+    return stops;
+  }, [completedBonds, ownedStarNodes]);
+
+  const tourIndexRef = useRef(0);
+
+  const visitTourStop = useCallback(
+    (idx: number) => {
+      if (tourStops.length === 0) return;
+      const wrapped = ((idx % tourStops.length) + tourStops.length) % tourStops.length;
+      tourIndexRef.current = wrapped;
+      const stop = tourStops[wrapped];
+      if (stop.kind === 'bond') {
+        setSelectedBondId(stop.bond.id);
+        setSelectedCharId(null);
+        triggerBondLighting(stop.bond);
+        setTourCaption({
+          title: `✦ 星链巡礼 · ${stop.bond.name}`,
+          subtitle: stop.bond.lore,
+        });
+      } else {
+        const char = CHARACTER_MAP[stop.node.id];
+        if (!char) return;
+        setSelectedCharId(char.id);
+        setSelectedBondId(null);
+        const { wx, wy } = getStarWorldPos(stop.node, camRef.current.torreryBlend);
+        flyToPoint(wx, wy, camRef.current.baseZoom * 2.15);
+        setTourCaption({
+          title: `★ ${char.name} · ${char.era}`,
+          subtitle: `${char.epithet} — ${char.quote}`,
+        });
+      }
+    },
+    [flyToPoint, tourStops, triggerBondLighting],
+  );
+
+  useEffect(() => {
+    if (!tourActive || tourStops.length === 0) return;
+    visitTourStop(tourIndexRef.current);
+    const timer = window.setInterval(() => {
+      visitTourStop(tourIndexRef.current + 1);
+    }, 5200);
+    return () => window.clearInterval(timer);
+  }, [tourActive, tourStops.length, visitTourStop]);
+
+  // Measure viewport via ResizeObserver
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const updateSize = () => {
       const rect = el.getBoundingClientRect();
       const w = Math.max(1, Math.round(rect.width));
-      const h = Math.max(360, Math.round(rect.height));
+      const h = Math.max(400, Math.round(rect.height));
       setViewportSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
       renderDirtyRef.current = true;
     };
@@ -316,7 +434,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     return () => ro.disconnect();
   }, []);
 
-  // Re-fit initial panorama when viewport size initializes
   useEffect(() => {
     if (!viewportSize.width) return;
     const cam = camRef.current;
@@ -324,32 +441,33 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       fitPanorama(true);
     } else {
       const ratio = cam.tzoom / cam.baseZoom;
-      cam.baseZoom = Math.min(viewportSize.width / 1460, viewportSize.height / 980, 0.92);
+      cam.baseZoom = Math.min(viewportSize.width / 1460, viewportSize.height / 980, 0.94);
       cam.tzoom = cam.baseZoom * ratio;
       renderDirtyRef.current = true;
     }
   }, [fitPanorama, viewportSize.height, viewportSize.width]);
 
-  // Handle jump-to-character from Collection Vault
+  // Handle jump-to-character from Vault
   useEffect(() => {
     if (focusedCharacterId && ownedIdSet.has(focusedCharacterId)) {
       const node = CONSTELLATION_NODES[focusedCharacterId];
       setSelectedCharId(focusedCharacterId);
       setSelectedBondId(null);
-      if (node) flyToPoint(node.x, node.y, camRef.current.baseZoom * 2.1);
+      if (node) {
+        const { wx, wy } = getStarWorldPos(node, camRef.current.torreryBlend);
+        flyToPoint(wx, wy, camRef.current.baseZoom * 2.15);
+      }
     }
   }, [flyToPoint, focusedCharacterId, ownedIdSet]);
 
-  // Detect newly collected stars & newly completed bonds upon opening the Star Map
+  // Detect newly lit stars & bonds on entry
   const handledEntryRef = useRef(false);
   useEffect(() => {
     if (!viewportSize.width || handledEntryRef.current) return;
     const seenStarSet = new Set(seenStarIds ?? []);
     const seenBondSet = new Set(seenLitBondIds ?? []);
-
     const freshStars = ownedStarNodes.map((n) => n.id).filter((id) => !seenStarSet.has(id));
     const freshBonds = completedBonds.filter((b) => !seenBondSet.has(b.id));
-
     if (freshStars.length === 0 && freshBonds.length === 0) return;
     handledEntryRef.current = true;
 
@@ -361,7 +479,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       };
       setNewStarsBannerCount(freshStars.length);
     }
-
     if (freshBonds.length > 0 && !focusedCharacterId) {
       const heroBond = freshBonds[0];
       setSelectedBondId(heroBond.id);
@@ -370,16 +487,29 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     } else if (freshStars.length > 0 && !focusedCharacterId) {
       const latestNode = CONSTELLATION_NODES[freshStars[freshStars.length - 1]];
       if (latestNode) {
-        flyToPoint(latestNode.x, latestNode.y, camRef.current.baseZoom * 1.45);
+        const { wx, wy } = getStarWorldPos(latestNode, camRef.current.torreryBlend);
+        flyToPoint(wx, wy, camRef.current.baseZoom * 1.5);
       }
     }
-  }, [completedBonds, flyToPoint, focusedCharacterId, ownedStarNodes, reducedMotion,
-    seenLitBondIds, seenStarIds, triggerBondLighting, viewportSize.width]);
+  }, [
+    completedBonds,
+    flyToPoint,
+    focusedCharacterId,
+    ownedStarNodes,
+    reducedMotion,
+    seenLitBondIds,
+    seenStarIds,
+    triggerBondLighting,
+    viewportSize.width,
+  ]);
 
-  // Resizing or re-rendering the graph must not cancel the only acknowledgement.
   useEffect(() => {
-    if (!ownedStarNodes.some(n => !seenStarIds?.includes(n.id)) &&
-        !completedBonds.some(b => !seenLitBondIds?.includes(b.id))) return;
+    if (
+      !ownedStarNodes.some((n) => !seenStarIds?.includes(n.id)) &&
+      !completedBonds.some((b) => !seenLitBondIds?.includes(b.id))
+    ) {
+      return;
+    }
     const ackTimer = window.setTimeout(() => {
       onMarkConstellationSeen?.(
         ownedStarNodes.map((n) => n.id),
@@ -389,7 +519,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     return () => window.clearTimeout(ackTimer);
   }, [completedBonds, onMarkConstellationSeen, ownedStarNodes, seenLitBondIds, seenStarIds]);
 
-  // Initialize / dispose WebGL sky shader layer
+  // Initialize / dispose WebGL sky
   useEffect(() => {
     if (lowPowerMode) {
       webglRef.current?.dispose();
@@ -414,10 +544,13 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     };
   }, [lowPowerMode]);
 
-  // Keep latest state accessible to our 60fps render loop without re-subscribing rAF
+  // Keep fresh scene state in ref for 60fps zero-churn render loop
   const sceneStateRef = useRef({
     ownedStarNodes,
+    ownedIdSet,
     completedBonds,
+    clueBonds: explorationClueBonds,
+    clueMysteryIds,
     selectedBondId,
     selectedCharId,
     hoveredCharId,
@@ -425,6 +558,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     highlightedBondSet,
     hasSelection,
     activeDomainFilter,
+    activeEpochFilter,
+    showUnchartedMist,
     domainOwnedCounts,
     domainActivityVec,
     reducedMotion,
@@ -434,7 +569,10 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   });
   sceneStateRef.current = {
     ownedStarNodes,
+    ownedIdSet,
     completedBonds,
+    clueBonds: explorationClueBonds,
+    clueMysteryIds,
     selectedBondId,
     selectedCharId,
     hoveredCharId,
@@ -442,6 +580,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     highlightedBondSet,
     hasSelection,
     activeDomainFilter,
+    activeEpochFilter,
+    showUnchartedMist,
     domainOwnedCounts,
     domainActivityVec,
     reducedMotion,
@@ -451,16 +591,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   };
   renderDirtyRef.current = true;
 
-  // World -> Screen coordinate helper
-  const projectStar = (node: StarNode3D, w: number, h: number, cam: typeof camRef.current) => {
-    const parallax = sceneStateRef.current.reducedMotion || sceneStateRef.current.lowPowerMode ? 0 : 1;
-    return {
-      x: w / 2 + (node.x - cam.x) * cam.zoom + cam.tiltX * node.z * 18 * parallax,
-      y: h / 2 + (node.y - cam.y) * cam.zoom + cam.tiltY * node.z * 14 * parallax,
-    };
-  };
-
-  // Master synchronized Observatory render loop (WebGL sky + HiDPI 2D celestial overlay)
+  // Master 60fps synchronized Observatory Render Loop
   useEffect(() => {
     let rafId = 0;
     let alive = true;
@@ -472,14 +603,15 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       const { width: w, height: h } = st.viewportSize;
       const dpr = Math.min(window.devicePixelRatio || 1, st.lowPowerMode ? 1.5 : 2);
 
-      // Smoothly damp camera & subtle parallax tilt
-      const damp = st.reducedMotion ? 1 : 0.14;
+      // Smooth spring damping for camera AND Cluster <-> Epoch Timeline morph!
+      const damp = st.reducedMotion ? 1 : 0.12;
       const camDelta =
         Math.abs(cam.tx - cam.x) +
         Math.abs(cam.ty - cam.y) +
         Math.abs(cam.tzoom - cam.zoom) * 120 +
         Math.abs(cam.ttiltX - cam.tiltX) * 20 +
-        Math.abs(cam.ttiltY - cam.tiltY) * 20;
+        Math.abs(cam.ttiltY - cam.tiltY) * 20 +
+        Math.abs(cam.torreryBlend - cam.orreryBlend) * 140;
 
       if (camDelta > 0.08) {
         cam.x += (cam.tx - cam.x) * damp;
@@ -487,6 +619,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         cam.zoom += (cam.tzoom - cam.zoom) * damp;
         cam.tiltX += (cam.ttiltX - cam.tiltX) * damp;
         cam.tiltY += (cam.ttiltY - cam.tiltY) * damp;
+        cam.orreryBlend += (cam.torreryBlend - cam.orreryBlend) * (st.reducedMotion ? 1 : 0.1);
         renderDirtyRef.current = true;
       } else if (camDelta > 0) {
         cam.x = cam.tx;
@@ -494,29 +627,50 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         cam.zoom = cam.tzoom;
         cam.tiltX = cam.ttiltX;
         cam.tiltY = cam.ttiltY;
+        cam.orreryBlend = cam.torreryBlend;
       }
 
-      // Check active animations
-      const lightAnim = lightingAnimRef.current;
-      if (lightAnim && nowMs - lightAnim.startMs > lightAnim.durationMs + 450) {
+      // Expire completed transient FX
+      if (lightingAnimRef.current && nowMs - lightingAnimRef.current.startMs > lightingAnimRef.current.durationMs + 450) {
         lightingAnimRef.current = null;
         setLightingBondName(null);
       }
-      const birthAnim = birthAnimRef.current;
-      if (birthAnim && nowMs - birthAnim.startMs > birthAnim.durationMs + 300) {
+      if (birthAnimRef.current && nowMs - birthAnimRef.current.startMs > birthAnimRef.current.durationMs + 300) {
         birthAnimRef.current = null;
         setNewStarsBannerCount(0);
       }
+      stardustRef.current = stardustRef.current.filter((m) => nowMs - m.bornMs < m.lifeMs);
+      ripplesRef.current = ripplesRef.current.filter((r) => nowMs - r.bornMs < r.durationMs);
+      shootingStarsRef.current = shootingStarsRef.current.filter((s) => nowMs - s.bornMs < s.durationMs);
 
-      const needsContinuousAnim =
-        !st.reducedMotion &&
-        (!st.lowPowerMode || Boolean(lightingAnimRef.current) || Boolean(birthAnimRef.current));
+      // Spawn occasional graceful shooting star across the sky
+      if (!st.reducedMotion && !st.lowPowerMode && w > 0 && nowMs - lastMeteorMsRef.current > 4600) {
+        lastMeteorMsRef.current = nowMs;
+        const startX = Math.random() * w * 0.72 + w * 0.05;
+        const startY = Math.random() * h * 0.34 + 10;
+        shootingStarsRef.current.push({
+          x: startX,
+          y: startY,
+          vx: 220 + Math.random() * 140,
+          vy: 110 + Math.random() * 90,
+          bornMs: nowMs,
+          durationMs: 1050 + Math.random() * 450,
+          len: 54 + Math.random() * 42,
+        });
+      }
+
+      const hasFx =
+        Boolean(lightingAnimRef.current) ||
+        Boolean(birthAnimRef.current) ||
+        stardustRef.current.length > 0 ||
+        ripplesRef.current.length > 0 ||
+        shootingStarsRef.current.length > 0;
+      const needsContinuousAnim = !st.reducedMotion && (!st.lowPowerMode || hasFx);
 
       if (w && h && (needsContinuousAnim || renderDirtyRef.current)) {
         renderDirtyRef.current = false;
         const timeSec = nowMs * 0.001;
 
-        // 1. Render WebGL sky shader (when active)
         if (webglRef.current && webglCanvasRef.current && !st.lowPowerMode) {
           const glCanvas = webglCanvasRef.current;
           const bw = Math.round(w * dpr);
@@ -536,12 +690,12 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
               tiltY: cam.tiltY,
               timeSec,
               reducedMotion: st.reducedMotion,
+              orreryBlend: cam.orreryBlend,
             },
             st.domainActivityVec,
           );
         }
 
-        // 2. Render HiDPI 2D Celestial Overlay (astrolabe geometry, completed bond arcs, collected stars, labels)
         const overlay = overlayCanvasRef.current;
         if (overlay) {
           const bw = Math.round(w * dpr);
@@ -554,386 +708,43 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
           if (ctx) {
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, w, h);
-
-            // Lightweight 2D sky fallback when WebGL is disabled or unavailable
-            if (st.lowPowerMode || !st.webglReady) {
-              const skyGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-              skyGrad.addColorStop(0, '#121b2d');
-              skyGrad.addColorStop(0.62, '#0c1220');
-              skyGrad.addColorStop(1, '#070a12');
-              ctx.fillStyle = skyGrad;
-              ctx.fillRect(0, 0, w, h);
-
-              // Soft domain nebula glows in 2D fallback
-              for (const cluster of DOMAIN_CLUSTER_LIST) {
-                const cx = w / 2 + (cluster.cx - cam.x) * cam.zoom;
-                const cy = h / 2 + (cluster.cy - cam.y) * cam.zoom;
-                const rx = cluster.radius * 1.25 * cam.zoom;
-                const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, Math.max(24, rx));
-                const [r, gr, b] = cluster.rgb.map((v) => Math.round(v * 255));
-                g.addColorStop(0, `rgba(${r}, ${gr}, ${b}, 0.22)`);
-                g.addColorStop(0.6, `rgba(${r}, ${gr}, ${b}, 0.06)`);
-                g.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                ctx.fillStyle = g;
-                ctx.beginPath();
-                ctx.arc(cx, cy, Math.max(24, rx), 0, Math.PI * 2);
-                ctx.fill();
-              }
-            }
-
-            // A. Antique Observatory Astrolabe Rings & Domain Cluster Halos
-            const ox = w / 2 + (0 - cam.x) * cam.zoom;
-            const oy = h / 2 + (0 - cam.y) * cam.zoom;
-
-            ctx.save();
-            // Outer celestial equator circles
-            ctx.strokeStyle = 'rgba(218, 188, 126, 0.11)';
-            ctx.lineWidth = 1;
-            ctx.setLineDash([4, 8]);
-            ctx.beginPath();
-            ctx.arc(ox, oy, 640 * cam.zoom, 0, Math.PI * 2);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.strokeStyle = 'rgba(218, 188, 126, 0.075)';
-            ctx.beginPath();
-            ctx.arc(ox, oy, 385 * cam.zoom, 0, Math.PI * 2);
-            ctx.stroke();
-
-            // Subtle celestial meridian crosshairs
-            ctx.beginPath();
-            ctx.moveTo(ox - 760 * cam.zoom, oy);
-            ctx.lineTo(ox + 760 * cam.zoom, oy);
-            ctx.moveTo(ox, oy - 500 * cam.zoom);
-            ctx.lineTo(ox, oy + 500 * cam.zoom);
-            ctx.stroke();
-
-            // Track rendered label rectangles to prevent overlapping text even at 200/200!
-            const placedLabels: { x: number; y: number; w: number; h: number }[] = [];
-            const canPlaceLabel = (x: number, y: number, lw: number, lh: number) => {
-              if (x < 2 || y < 2 || x + lw > w - 2 || y + lh > h - 2) return false;
-              for (const box of placedLabels) {
-                if (
-                  x < box.x + box.w + 4 &&
-                  x + lw + 4 > box.x &&
-                  y < box.y + box.h + 2 &&
-                  y + lh + 2 > box.y
-                ) {
-                  return false;
-                }
-              }
-              placedLabels.push({ x, y, w: lw, h: lh });
-              return true;
-            };
-
-            // Five Domain Star Cluster architectural rings & constellation sector labels
-            for (const cluster of DOMAIN_CLUSTER_LIST) {
-              const cx = w / 2 + (cluster.cx - cam.x) * cam.zoom;
-              const cy = h / 2 + (cluster.cy - cam.y) * cam.zoom;
-              const rx = cluster.radius * 1.12 * cam.zoom;
-              const ry = cluster.radius * 0.86 * cam.zoom;
-              const isClusterActive =
-                st.activeDomainFilter === 'all' || st.activeDomainFilter === cluster.id;
-              const ownedInDomain = st.domainOwnedCounts[cluster.id];
-              const totalInDomain = DOMAIN_TOTALS[cluster.id];
-
-              ctx.save();
-              ctx.globalAlpha = isClusterActive ? 1 : 0.28;
-              ctx.strokeStyle = `${cluster.color}38`;
-              ctx.lineWidth = st.activeDomainFilter === cluster.id ? 1.4 : 0.95;
-              ctx.setLineDash(cluster.id === 'anomaly' ? [3, 5] : [6, 7]);
-              ctx.beginPath();
-              ctx.ellipse(cx, cy, Math.max(12, rx), Math.max(10, ry), 0, 0, Math.PI * 2);
-              ctx.stroke();
-              ctx.setLineDash([]);
-
-              // Keep lower captions out of the neighbouring clusters on narrow screens.
-              const labelY = w < 500 && cluster.cy > 100 ? cy + ry + 18 : cy - ry - 10;
-              ctx.font = '600 11px "Noto Serif SC", Georgia, serif';
-              ctx.textAlign = 'center';
-              ctx.fillStyle = `${cluster.color}dd`;
-              const caption = `${cluster.label} · ${ownedInDomain}/${totalInDomain}`;
-              const halfWidth = ctx.measureText(caption).width / 2;
-              const rightInset = labelY > h - 160 ? 58 : 4;
-              if (cx >= 0 && cx <= w) {
-                ctx.fillText(caption, clamp(cx, halfWidth + 4, w - halfWidth - rightInset), labelY);
-              }
-              ctx.restore();
-            }
-            ctx.restore();
-
-            // Pre-project all collected stars once per frame
-            const screenPos = new Map<string, { x: number; y: number }>();
-            for (const node of st.ownedStarNodes) {
-              screenPos.set(node.id, projectStar(node, w, h, cam));
-            }
-
-            // B. Completed Bonds ONLY (never draw incomplete bond lines!)
-            for (let bIdx = 0; bIdx < st.completedBonds.length; bIdx++) {
-              const bond = st.completedBonds[bIdx];
-              const isHighlighted = !st.hasSelection || st.highlightedBondSet.has(bond.id);
-              const isSelected = st.selectedBondId === bond.id;
-              const isLighting = lightingAnimRef.current?.bondId === bond.id;
-              const animElapsed = isLighting ? nowMs - lightingAnimRef.current!.startMs : 0;
-
-              let centroidX = 0;
-              let centroidY = 0;
-              let topY = h;
-              let validPts = 0;
-              for (const cid of bond.characterIds) {
-                const pt = screenPos.get(cid);
-                if (pt) {
-                  centroidX += pt.x;
-                  centroidY += pt.y;
-                  topY = Math.min(topY, pt.y);
-                  validPts += 1;
-                }
-              }
-              if (validPts > 0) {
-                centroidX /= validPts;
-                centroidY /= validPts;
-              }
-
-              bond.edges.forEach(([aId, bId], eIdx) => {
-                const pa = screenPos.get(aId);
-                const pb = screenPos.get(bId);
-                if (!pa || !pb) return;
-
-                const bend = (bIdx % 2 === 0 ? 1 : -1) * (16 + eIdx * 7) * Math.min(1.4, cam.zoom + 0.4);
-                const { cx, cy } = getArcControlPoint(pa.x, pa.y, pb.x, pb.y, bend);
-
-                // Compute progressive lighting fraction [0..1] per edge
-                let drawProgress = 1;
-                if (isLighting) {
-                  const edgeStart = eIdx * 360;
-                  const edgeDur = 680;
-                  const rawT = clamp((animElapsed - edgeStart) / edgeDur, 0, 1);
-                  // Smooth cubic ease-out
-                  drawProgress = 1 - Math.pow(1 - rawT, 3);
-                  if (drawProgress <= 0.001) return;
-                }
-
-                ctx.save();
-                ctx.globalAlpha = isHighlighted ? (isSelected || isLighting ? 1 : 0.82) : 0.16;
-
-                // Soft celestial aura stroke
-                ctx.strokeStyle = bond.color;
-                ctx.lineWidth = isSelected || isLighting ? 6.5 : 4.2;
-                ctx.globalAlpha *= 0.28;
-                ctx.lineCap = 'round';
-                ctx.beginPath();
-                if (drawProgress >= 0.999) {
-                  ctx.moveTo(pa.x, pa.y);
-                  ctx.quadraticCurveTo(cx, cy, pb.x, pb.y);
-                } else {
-                  const steps = 20;
-                  ctx.moveTo(pa.x, pa.y);
-                  for (let s = 1; s <= steps; s++) {
-                    const pt = quadPoint(pa.x, pa.y, cx, cy, pb.x, pb.y, (s / steps) * drawProgress);
-                    ctx.lineTo(pt.x, pt.y);
-                  }
-                }
-                ctx.stroke();
-
-                // Crisp luminous starlight core thread
-                ctx.globalAlpha = isHighlighted ? (isSelected || isLighting ? 0.96 : 0.78) : 0.18;
-                ctx.strokeStyle = isSelected || isLighting ? '#fff2c4' : bond.color;
-                ctx.lineWidth = isSelected || isLighting ? 2.1 : 1.35;
-                ctx.stroke();
-
-                // Traveling golden comet head during lighting animation OR gentle starlight pulse
-                if (isLighting && drawProgress < 0.995) {
-                  const tip = quadPoint(pa.x, pa.y, cx, cy, pb.x, pb.y, drawProgress);
-                  const cg = ctx.createRadialGradient(tip.x, tip.y, 0.5, tip.x, tip.y, 14);
-                  cg.addColorStop(0, 'rgba(255, 255, 245, 1)');
-                  cg.addColorStop(0.35, 'rgba(255, 224, 134, 0.85)');
-                  cg.addColorStop(1, 'rgba(255, 200, 90, 0)');
-                  ctx.fillStyle = cg;
-                  ctx.beginPath();
-                  ctx.arc(tip.x, tip.y, 14, 0, Math.PI * 2);
-                  ctx.fill();
-                } else if (isLighting && drawProgress >= 0.995) {
-                  // Arrival star resonance ripple on destination star!
-                  const arrivalAge = (animElapsed - (eIdx * 360 + 680)) / 700;
-                  if (arrivalAge >= 0 && arrivalAge <= 1) {
-                    ctx.strokeStyle = `rgba(255, 232, 158, ${(1 - arrivalAge) * 0.9})`;
-                    ctx.lineWidth = 1.8;
-                    ctx.beginPath();
-                    ctx.arc(pb.x, pb.y, 8 + arrivalAge * 28, 0, Math.PI * 2);
-                    ctx.stroke();
-                  }
-                } else if (!st.reducedMotion && !st.lowPowerMode && isHighlighted) {
-                  const pulseT = (timeSec * 0.28 + bIdx * 0.17 + eIdx * 0.31) % 1;
-                  const pt = quadPoint(pa.x, pa.y, cx, cy, pb.x, pb.y, pulseT);
-                  const pg = ctx.createRadialGradient(pt.x, pt.y, 0.5, pt.x, pt.y, 6);
-                  pg.addColorStop(0, 'rgba(255, 250, 224, 0.95)');
-                  pg.addColorStop(1, 'rgba(255, 224, 134, 0)');
-                  ctx.fillStyle = pg;
-                  ctx.beginPath();
-                  ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
-                  ctx.fill();
-                }
-                ctx.restore();
-              });
-
-              // Keep the active title above the stars while their links light up.
-              if (validPts > 0 && (isSelected || isLighting || (!st.hasSelection && cam.zoom >= cam.baseZoom * 1.15))) {
-                ctx.save();
-                ctx.globalAlpha = isSelected || isLighting ? 0.98 : 0.82;
-                ctx.font = '600 10.5px "Noto Serif SC", Georgia, serif';
-                const labelText = `✦ ${bond.name}`;
-                const tw = ctx.measureText(labelText).width;
-                const pw = tw + 14;
-                const ph = 20;
-                const px = centroidX - pw / 2;
-                const py = isSelected || isLighting ? Math.max(8, topY - 56) : centroidY - ph / 2;
-
-                if (!canPlaceLabel(px, py, pw, ph) && !isSelected && !isLighting) {
-                  ctx.restore();
-                  continue;
-                }
-
-                ctx.fillStyle = isSelected || isLighting ? 'rgba(24, 20, 14, 0.92)' : 'rgba(13, 18, 30, 0.82)';
-                ctx.strokeStyle = isSelected || isLighting ? '#f2c866' : `${bond.color}aa`;
-                ctx.lineWidth = isSelected || isLighting ? 1.25 : 0.9;
-                ctx.beginPath();
-                ctx.roundRect(px, py, pw, ph, 10);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.fillStyle = isSelected || isLighting ? '#ffefc2' : '#e8dec6';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(labelText, centroidX, py + ph / 2 + 0.5);
-                ctx.restore();
-              }
-            }
-
-            // C. Collected Stars ONLY (Uncollected characters never appear!)
-            // Draw lower-priority stars first so UR/EX & selected stars shine cleanly on top
-            const drawOrder = [...st.ownedStarNodes].sort((a, b) => {
-              const aSel = a.id === st.selectedCharId || a.id === st.hoveredCharId ? 1 : 0;
-              const bSel = b.id === st.selectedCharId || b.id === st.hoveredCharId ? 1 : 0;
-              if (aSel !== bSel) return aSel - bSel;
-              return a.magnitude - b.magnitude;
-            });
-
-            for (const node of drawOrder) {
-              const pt = screenPos.get(node.id);
-              if (!pt) continue;
-              // Cull far off-screen stars for fast rendering
-              if (pt.x < -60 || pt.x > w + 60 || pt.y < -60 || pt.y > h + 60) continue;
-
-              const char = CHARACTER_MAP[node.id];
-              if (!char) continue;
-
-              const isSelected = st.selectedCharId === node.id;
-              const isHovered = st.hoveredCharId === node.id;
-              const isHighlighted = !st.hasSelection || st.highlightedCharSet.has(node.id);
-              const domainMatch = st.activeDomainFilter === 'all' || st.activeDomainFilter === node.domain;
-              const palette = STAR_RARITY_COLOR[node.rarity];
-
-              const twinkle =
-                st.reducedMotion || st.lowPowerMode
-                  ? 1
-                  : 0.9 + 0.14 * Math.sin(timeSec * 1.9 + node.phase);
-              const r = node.magnitude * clamp(Math.pow(cam.zoom / 0.5, 0.65), 0.5, 1.55) * (isSelected || isHovered ? 1.28 : 1);
-
-              // Check star-birth bloom animation
-              let birthScale = 1;
-              let birthWave = -1;
-              if (birthAnimRef.current?.starIds.has(node.id)) {
-                const age = clamp((nowMs - birthAnimRef.current.startMs) / birthAnimRef.current.durationMs, 0, 1);
-                birthScale = age < 0.3 ? 0.25 + (age / 0.3) * 1.35 : 1.6 - ((age - 0.3) / 0.7) * 0.6;
-                birthWave = age;
-              }
-
-              ctx.save();
-              ctx.globalAlpha = (isHighlighted && domainMatch) || isSelected || isHovered ? 1 : 0.24;
-
-              // Outer celestial corona
-              const coronaR = r * 3.8 * twinkle * birthScale;
-              const cg = ctx.createRadialGradient(pt.x, pt.y, 0.5, pt.x, pt.y, coronaR);
-              cg.addColorStop(0, palette.core);
-              cg.addColorStop(0.28, `${palette.halo}b8`);
-              cg.addColorStop(0.62, `${palette.halo}28`);
-              cg.addColorStop(1, 'rgba(0,0,0,0)');
-              ctx.fillStyle = cg;
-              ctx.beginPath();
-              ctx.arc(pt.x, pt.y, coronaR, 0, Math.PI * 2);
-              ctx.fill();
-
-              // Optical 4-point diffraction spikes for UR / EX / SSR / selected stars
-              if (node.rarity === 'UR' || node.rarity === 'EX' || node.rarity === 'SSR' || isSelected || isHovered) {
-                const spikeLen = r * (node.rarity === 'UR' || node.rarity === 'EX' ? 3.5 : 2.3) * twinkle * birthScale;
-                ctx.strokeStyle = `${palette.core}cc`;
-                ctx.lineWidth = node.rarity === 'UR' || node.rarity === 'EX' ? 1.15 : 0.85;
-                ctx.beginPath();
-                ctx.moveTo(pt.x - spikeLen, pt.y);
-                ctx.lineTo(pt.x + spikeLen, pt.y);
-                ctx.moveTo(pt.x, pt.y - spikeLen);
-                ctx.lineTo(pt.x, pt.y + spikeLen);
-                ctx.stroke();
-              }
-
-              // Crisp bright star core
-              ctx.fillStyle = palette.core;
-              ctx.beginPath();
-              ctx.arc(pt.x, pt.y, Math.max(2.2, r * 0.56 * birthScale), 0, Math.PI * 2);
-              ctx.fill();
-
-              // Selection or partial-bond-clue compass ring
-              if (isSelected || isHovered || (st.selectedBondId && st.highlightedCharSet.has(node.id))) {
-                ctx.strokeStyle = isSelected ? '#ffdf85' : `${palette.halo}dd`;
-                ctx.lineWidth = isSelected ? 1.8 : 1.2;
-                ctx.beginPath();
-                ctx.arc(pt.x, pt.y, r * 2.15 + 3, 0, Math.PI * 2);
-                ctx.stroke();
-              }
-
-              // Star-birth expanding celestial shockwave ring
-              if (birthWave >= 0 && birthWave < 1) {
-                ctx.strokeStyle = `rgba(255, 232, 164, ${(1 - birthWave) * 0.92})`;
-                ctx.lineWidth = 1.6;
-                ctx.beginPath();
-                ctx.arc(pt.x, pt.y, r + birthWave * 38, 0, Math.PI * 2);
-                ctx.stroke();
-              }
-
-              // Intelligent non-overlapping star nameplate
-              const forceLabel =
-                isSelected ||
-                isHovered ||
-                (st.hasSelection && st.highlightedCharSet.has(node.id)) ||
-                st.ownedStarNodes.length <= 28;
-              const eligibleLabel =
-                forceLabel ||
-                node.rarity === 'UR' ||
-                node.rarity === 'EX' ||
-                (node.rarity === 'SSR' && cam.zoom >= cam.baseZoom * 1.1) ||
-                cam.zoom >= cam.baseZoom * 1.65;
-
-              const compactOverview = w < 500 && cam.zoom <= cam.baseZoom * 1.1 && !forceLabel;
-              if (!compactOverview && eligibleLabel && ((isHighlighted && domainMatch) || isSelected || isHovered)) {
-                const name = getStarShortName(char);
-                ctx.font =
-                  isSelected || isHovered || node.rarity === 'UR' || node.rarity === 'EX'
-                    ? '700 11.5px "Noto Serif SC", Georgia, serif'
-                    : '500 10.5px "Noto Serif SC", Georgia, serif';
-                const tw = ctx.measureText(name).width;
-                const lx = pt.x - tw / 2;
-                const ly = pt.y + r * 1.65 + 4;
-                if (canPlaceLabel(lx, ly, tw, 13) || isSelected || isHovered) {
-                  ctx.textAlign = 'center';
-                  ctx.textBaseline = 'top';
-                  ctx.fillStyle = 'rgba(7, 10, 18, 0.78)';
-                  ctx.fillText(name, pt.x + 1, ly + 1);
-                  ctx.fillStyle = isSelected || isHovered ? '#ffffff' : palette.label;
-                  ctx.fillText(name, pt.x, ly);
-                }
-              }
-
-              ctx.restore();
-            }
+            drawConstellationOverlay(
+              ctx,
+              w,
+              h,
+              nowMs,
+              cam,
+              {
+                allStarNodes: ALL_STAR_NODES,
+                ownedStarNodes: st.ownedStarNodes,
+                ownedIdSet: st.ownedIdSet,
+                completedBonds: st.completedBonds,
+                clueBonds: st.clueBonds,
+                clueMysteryIds: st.clueMysteryIds,
+                selectedBondId: st.selectedBondId,
+                selectedCharId: st.selectedCharId,
+                hoveredCharId: st.hoveredCharId,
+                highlightedCharSet: st.highlightedCharSet,
+                highlightedBondSet: st.highlightedBondSet,
+                hasSelection: st.hasSelection,
+                activeDomainFilter: st.activeDomainFilter,
+                activeEpochFilter: st.activeEpochFilter,
+                showUnchartedMist: st.showUnchartedMist,
+                domainOwnedCounts: st.domainOwnedCounts,
+                domainTotals: DOMAIN_TOTALS,
+                reducedMotion: st.reducedMotion,
+                lowPowerMode: st.lowPowerMode,
+                webglReady: st.webglReady,
+              },
+              lightingAnimRef.current,
+              birthAnimRef.current,
+              stardustRef.current,
+              ripplesRef.current,
+              shootingStarsRef.current,
+              () => {
+                renderDirtyRef.current = true;
+              },
+            );
           }
         }
       }
@@ -948,17 +759,18 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     };
   }, []);
 
-  // Hit-testing helper on collected stars & completed bond arcs
+  // Hit-testing on collected stars & completed bond arcs (works in BOTH Cluster & Timeline modes!)
   const hitTest = useCallback(
     (localX: number, localY: number, isTouch: boolean) => {
       const { width: w, height: h } = viewportSize;
       const cam = camRef.current;
-      const starRadius = isTouch ? 24 : 16;
+      const parallax = !reducedMotion && !lowPowerMode;
+      const starRadius = isTouch ? 28 : 22;
 
       let bestStar: StarNode3D | null = null;
       let bestStarDist = starRadius;
       for (const node of ownedStarNodes) {
-        const pt = projectStar(node, w, h, cam);
+        const pt = projectStarNode(node, w, h, cam, parallax);
         const d = Math.hypot(localX - pt.x, localY - pt.y);
         if (d < bestStarDist) {
           bestStarDist = d;
@@ -968,7 +780,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       if (bestStar) return { kind: 'star' as const, id: bestStar.id };
 
       let bestBond: CharacterBondDefinition | null = null;
-      let bestBondDist = isTouch ? 18 : 11;
+      let bestBondDist = isTouch ? 18 : 12;
       for (let bIdx = 0; bIdx < completedBonds.length; bIdx++) {
         const bond = completedBonds[bIdx];
         for (let eIdx = 0; eIdx < bond.edges.length; eIdx++) {
@@ -976,9 +788,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
           const na = CONSTELLATION_NODES[aId];
           const nb = CONSTELLATION_NODES[bId];
           if (!na || !nb) continue;
-          const pa = projectStar(na, w, h, cam);
-          const pb = projectStar(nb, w, h, cam);
-          const bend = (bIdx % 2 === 0 ? 1 : -1) * (16 + eIdx * 7) * Math.min(1.4, cam.zoom + 0.4);
+          const pa = projectStarNode(na, w, h, cam, parallax);
+          const pb = projectStarNode(nb, w, h, cam, parallax);
+          const bend = (bIdx % 2 === 0 ? 1 : -1) * (18 + eIdx * 7) * Math.min(1.4, cam.zoom + 0.4);
           const { cx, cy } = getArcControlPoint(pa.x, pa.y, pb.x, pb.y, bend);
           const d = distToQuadCurve(localX, localY, pa.x, pa.y, cx, cy, pb.x, pb.y);
           if (d < bestBondDist) {
@@ -990,10 +802,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       if (bestBond) return { kind: 'bond' as const, id: bestBond.id };
       return null;
     },
-    [completedBonds, ownedStarNodes, viewportSize],
+    [completedBonds, lowPowerMode, ownedStarNodes, reducedMotion, viewportSize],
   );
 
-  // Pointer & pinch-zoom gesture handlers
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -1010,7 +821,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       g.pinchDist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
       g.pinchZoom = camRef.current.tzoom;
     }
-
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
@@ -1024,8 +834,26 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     const y = e.clientY - rect.top;
     const g = gestureRef.current;
 
+    // Emit delicate golden pointer stardust motes while sweeping across the sky!
+    if (!reducedMotion && !lowPowerMode && e.pointerType !== 'touch') {
+      const now = performance.now();
+      if (now - lastDustMsRef.current > 36) {
+        lastDustMsRef.current = now;
+        stardustRef.current.push({
+          x,
+          y,
+          vx: (Math.random() - 0.5) * 18,
+          vy: (Math.random() - 0.5) * 18 - 6,
+          bornMs: now,
+          lifeMs: 560 + Math.random() * 280,
+          size: 1.5 + Math.random() * 1.4,
+          hue: Math.random() > 0.35 ? '#ffebb3' : '#9ed4ff',
+        });
+        if (stardustRef.current.length > 36) stardustRef.current.shift();
+      }
+    }
+
     if (!g.dragging) {
-      // Gentle 3D mouse parallax + hover star detection on desktop
       if (!reducedMotion && !lowPowerMode && e.pointerType !== 'touch') {
         camRef.current.ttiltX = clamp((x / Math.max(1, rect.width) - 0.5) * 2, -1, 1);
         camRef.current.ttiltY = clamp((y / Math.max(1, rect.height) - 0.5) * 2, -1, 1);
@@ -1033,8 +861,14 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       const hit = hitTest(x, y, false);
       const nextHover = hit?.kind === 'star' ? hit.id : null;
       setHoveredCharId((prev) => (prev === nextHover ? prev : nextHover));
+      setHoverScreenPos(nextHover ? { x, y } : null);
       renderDirtyRef.current = true;
       return;
+    }
+
+    if (tourActive) {
+      setTourActive(false);
+      setTourCaption(null);
     }
 
     if (g.pointers.has(e.pointerId)) {
@@ -1082,7 +916,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       g.lastX = remaining.x;
       g.lastY = remaining.y;
     }
-
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -1090,14 +923,34 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     }
 
     if (wasClick) {
+      setTourActive(false);
+      setTourCaption(null);
       const hit = hitTest(x, y, e.pointerType === 'touch');
+
+      // Send a golden celestial sonar wave from click point!
+      if (!reducedMotion) {
+        const cam = camRef.current;
+        const wx = cam.x + (x - rect.width / 2) / cam.zoom;
+        const wy = cam.y + (y - rect.height / 2) / cam.zoom;
+        ripplesRef.current.push({ wx, wy, bornMs: performance.now(), durationMs: 1100 });
+      }
+
       if (!hit) {
         setSelectedBondId(null);
         setSelectedCharId(null);
       } else if (hit.kind === 'star') {
         soundEngine.playClick();
-        setSelectedCharId(hit.id);
-        setSelectedBondId(null);
+        const now = performance.now();
+        const prev = lastClickStarRef.current;
+        // Double-click on a lit star opens its full 3D card modal immediately!
+        if (prev && prev.id === hit.id && now - prev.timeMs < 420 && CHARACTER_MAP[hit.id]) {
+          lastClickStarRef.current = null;
+          onInspectCharacter(CHARACTER_MAP[hit.id]);
+        } else {
+          lastClickStarRef.current = { id: hit.id, timeMs: now };
+          setSelectedCharId(hit.id);
+          setSelectedBondId(null);
+        }
       } else if (hit.kind === 'bond') {
         const bond = CHARACTER_BONDS.find((b) => b.id === hit.id);
         if (bond) {
@@ -1113,10 +966,11 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     camRef.current.ttiltX = 0;
     camRef.current.ttiltY = 0;
     setHoveredCharId(null);
+    setHoverScreenPos(null);
     renderDirtyRef.current = true;
   };
 
-  // Non-passive wheel zoom listener directly attached to overlay canvas
+  // Smooth wheel zoom toward cursor
   useEffect(() => {
     const canvas = overlayCanvasRef.current;
     if (!canvas) return;
@@ -1129,7 +983,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
       const oldZ = camRef.current.tzoom;
       const newZ = clamp(oldZ * factor, base * 0.65, base * 3.8);
-      // Zoom smoothly around cursor world coordinate
       const wx = camRef.current.tx + (mx - rect.width / 2) / oldZ;
       const wy = camRef.current.ty + (my - rect.height / 2) / oldZ;
       camRef.current.tzoom = newZ;
@@ -1157,7 +1010,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     renderDirtyRef.current = true;
   };
 
-  // Filtered sidebar bonds based on sidebarMode & category
   const visibleSidebarBonds = useMemo(() => {
     const baseList =
       sidebarMode === 'lit'
@@ -1165,30 +1017,125 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         : sidebarMode === 'clues'
           ? explorationClueBonds
           : CHARACTER_BONDS;
-    return baseList.filter(
-      (b) => bondCategoryFilter === 'all' || b.category === bondCategoryFilter,
-    );
+    return baseList.filter((b) => bondCategoryFilter === 'all' || b.category === bondCategoryFilter);
   }, [bondCategoryFilter, completedBonds, explorationClueBonds, sidebarMode]);
+
+  const hoveredChar = hoveredCharId ? CHARACTER_MAP[hoveredCharId] : null;
+  const hoveredBondCount = useMemo(
+    () => (hoveredCharId ? CHARACTER_BONDS.filter((b) => b.characterIds.includes(hoveredCharId)).length : 0),
+    [hoveredCharId],
+  );
 
   return (
     <div
       data-testid="bond-constellation-graph"
-      className="rounded-[22px] bg-[#fbf9f4] border border-[#dad0bc] shadow-[0_16px_42px_rgba(44,34,18,0.1)] overflow-hidden"
+      className="rounded-[24px] bg-[#131926] border border-[#c9ab68]/45 shadow-[0_22px_58px_rgba(14,18,32,0.28)] overflow-hidden"
     >
-      {/* Observatory Header & Domain Star-Cluster Quick Navigator */}
-      <div className="px-4 sm:px-5 py-4 bg-[#f4efe4] border-b border-[#e2d8c5] flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+      {/* ================= ROYAL OBSERVATORY COMMAND HEADER ================= */}
+      <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-[#111728] via-[#172036] to-[#121829] border-b border-[#d6b368]/25 text-[#f7efdc] flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg sm:text-xl font-bold text-[#1e1913] tracking-[0.02em]">
-              文明羁绊星图
-            </h2>
-            <p className="text-xs text-[#6a5d4a] mt-0.5">
-              已点亮 <strong className="tabular-nums text-[#2c2216]">{ownedStarNodes.length}</strong> / {CHARACTER_CATALOG.length} 颗文明星辰 · 完成{' '}
-              <strong className="tabular-nums text-[#8f6012]">{completedBonds.length}</strong> / {CHARACTER_BONDS.length} 组星穹连线
+            <div className="flex items-center gap-2">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#f2ce72] to-[#9c6a14] text-[#1a1204] shadow-xs">
+                <Orbit size={14} aria-hidden="true" />
+              </span>
+              <h2 className="text-lg sm:text-xl font-bold tracking-[0.04em] text-[#fff6e0]">
+                文明星图 · 人类群星天球仪
+              </h2>
+              <span className="hidden md:inline font-mono-archival text-[10px] tracking-[0.2em] text-[#d6b772]/80 uppercase">
+                CELESTIAL ORRERY
+              </span>
+            </div>
+            <p className="text-xs text-[#b8c4db] mt-1">
+              已点亮 <strong className="tabular-nums text-[#ffe6a3]">{ownedStarNodes.length}</strong> / {CHARACTER_CATALOG.length} 颗文明星辰 · 点亮{' '}
+              <strong className="tabular-nums text-[#f6cc68]">{completedBonds.length}</strong> / {CHARACTER_BONDS.length} 组历史星链
             </p>
           </div>
 
+          {/* Primary Interactive Controls: Cluster/Timeline Morph + Auto Tour + Mist + Low Power */}
           <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex items-center gap-0.5 rounded-full bg-white/8 p-0.5 border border-[#d6b368]/30">
+              <button
+                type="button"
+                data-testid="btn-constellation-mode-clusters"
+                aria-pressed={atlasMode === 'clusters'}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setAtlasMode('clusters');
+                  fitPanorama(false);
+                }}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                  atlasMode === 'clusters'
+                    ? 'bg-[#e8c062] text-[#1d1404] shadow-xs'
+                    : 'text-[#d4deef] hover:text-white'
+                }`}
+              >
+                <Compass size={12} aria-hidden="true" />
+                <span>五大星团</span>
+              </button>
+              <button
+                type="button"
+                data-testid="btn-constellation-mode-timeline"
+                aria-pressed={atlasMode === 'timeline'}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setAtlasMode('timeline');
+                  setActiveDomainFilter('all');
+                  fitPanorama(false);
+                }}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition-all cursor-pointer ${
+                  atlasMode === 'timeline'
+                    ? 'bg-[#e8c062] text-[#1d1404] shadow-xs'
+                    : 'text-[#d4deef] hover:text-white'
+                }`}
+              >
+                <Clock size={12} aria-hidden="true" />
+                <span>时空星轨</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              data-testid="btn-constellation-tour"
+              aria-pressed={tourActive}
+              disabled={tourStops.length === 0}
+              onClick={() => {
+                soundEngine.playClick();
+                if (tourActive) {
+                  setTourActive(false);
+                  setTourCaption(null);
+                } else {
+                  setTourActive(true);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11px] font-bold border transition-all cursor-pointer disabled:opacity-40 ${
+                tourActive
+                  ? 'bg-[#b3382b] text-white border-[#f08b7e]'
+                  : 'bg-gradient-to-r from-[#f2cf78] to-[#dba63e] text-[#241704] border-[#f6de9c] hover:brightness-105'
+              }`}
+            >
+              {tourActive ? <Pause size={12} aria-hidden="true" /> : <Play size={12} fill="currentColor" aria-hidden="true" />}
+              <span>{tourActive ? '停止巡游' : '星海巡游'}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={showUnchartedMist}
+              onClick={() => {
+                soundEngine.playClick();
+                setShowUnchartedMist((v) => !v);
+              }}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold border transition-colors cursor-pointer ${
+                showUnchartedMist
+                  ? 'bg-[#1d2b47] text-[#ffe9b0] border-[#d6b368]/50'
+                  : 'bg-white/6 text-[#a8b6cf] border-white/15 hover:border-white/30'
+              }`}
+              title="显示未观测星辰的远景微光与探索线索轨迹"
+            >
+              <Sparkles size={11} aria-hidden="true" />
+              <span>秘境星雾</span>
+            </button>
+
             <button
               type="button"
               data-testid="btn-constellation-low-power"
@@ -1197,29 +1144,32 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                 soundEngine.playClick();
                 setLowPowerMode((v) => !v);
               }}
-              className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold border transition-colors cursor-pointer ${
                 lowPowerMode
-                  ? 'bg-[#211c15] text-[#faf5ea] border-[#211c15]'
-                  : 'bg-[#fbf9f4] text-[#5c5040] border-[#d8ccb5] hover:border-[#b58b35]'
+                  ? 'bg-[#2b3448] text-[#ffefc2] border-[#d6b368]/60'
+                  : 'bg-white/6 text-[#c5d1e6] border-white/15 hover:border-white/30'
               }`}
-              title="切换星空着色器或低功耗静态星图模式"
+              title="切换星云着色器或轻量模式"
             >
-              <Zap size={12} aria-hidden="true" />
-              <span>{lowPowerMode ? '轻量星空：开' : '星云着色：标准'}</span>
+              <Zap size={11} aria-hidden="true" />
+              <span>{lowPowerMode ? '轻量：开' : '星云：标准'}</span>
             </button>
 
             <button
               type="button"
-              onClick={() => focusCluster('all')}
-              className="inline-flex items-center gap-1 rounded-full bg-[#fbf9f4] hover:bg-[#ece4d3] border border-[#d6cab2] px-3 py-1.5 text-[11px] font-semibold text-[#4a4033] cursor-pointer"
+              onClick={() => {
+                setActiveEpochFilter('all');
+                focusCluster('all');
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-white/8 hover:bg-white/15 border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#e6dec8] cursor-pointer"
             >
-              <LocateFixed size={12} aria-hidden="true" />
-              <span>重置视角</span>
+              <LocateFixed size={11} aria-hidden="true" />
+              <span>全景</span>
             </button>
           </div>
         </div>
 
-        {/* Five Domain Star Cluster Quick-Jump Strip */}
+        {/* Five Domain Star-Cluster Quick Navigator */}
         <div role="group" aria-label="领域星团定位" className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -1228,8 +1178,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
             onClick={() => focusCluster('all')}
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-bold border transition-all cursor-pointer ${
               activeDomainFilter === 'all'
-                ? 'bg-[#1f1a14] text-[#fff6e2] border-[#1f1a14]'
-                : 'bg-[#fbf9f4] text-[#5e5446] border-[#dcd1bc] hover:border-[#b8861e]'
+                ? 'bg-[#ffefc2] text-[#1c1406] border-[#f2cf78]'
+                : 'bg-white/6 text-[#d2dced] border-white/15 hover:border-[#d6b368]/60'
             }`}
           >
             <Compass size={12} aria-hidden="true" />
@@ -1248,17 +1198,17 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                 onClick={() => focusCluster(cluster.id)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11.5px] font-semibold border transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#161e2e] text-[#fff8e6] border-[#42557a]'
-                    : 'bg-[#fbf9f4] text-[#4f4437] border-[#dcd1bc] hover:border-[#b58b35]'
+                    ? 'bg-[#223152] text-[#fff8e6] border-[#e8c36b]'
+                    : 'bg-white/6 text-[#cad6eb] border-white/14 hover:border-[#d6b368]/55'
                 }`}
               >
                 <span
                   aria-hidden="true"
-                  className="h-2 w-2 rounded-full shrink-0"
-                  style={{ backgroundColor: cluster.color }}
+                  className="h-2 w-2 rounded-full shrink-0 shadow-[0_0_6px_currentColor]"
+                  style={{ backgroundColor: cluster.color, color: cluster.color }}
                 />
                 <span>{cluster.label}</span>
-                <span className="font-mono-archival text-[10px] tabular-nums opacity-75">
+                <span className="font-mono-archival text-[10px] tabular-nums opacity-80">
                   {ownedCount}/{totalCount}
                 </span>
               </button>
@@ -1267,14 +1217,14 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         </div>
       </div>
 
-      {/* Main Split: Observatory Sky Canvas (8 cols) + Dossier & Exploration Hints Sidebar (4 cols) */}
+      {/* ================= MAIN STAGE: CELESTIAL SKY (8 cols) + MUSEUM DOSSIER (4 cols) ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12">
-        {/* Left: Progressive WebGL + 2D Observatory Sky */}
-        <div className="lg:col-span-8 relative border-b lg:border-b-0 lg:border-r border-[#dfd5c1] bg-[#090d16]">
+        {/* Left: Grand Celestial Observatory Viewport */}
+        <div className="lg:col-span-8 relative border-b lg:border-b-0 lg:border-r border-[#d6b368]/20 bg-[#080d1a]">
           <div
             ref={viewportRef}
             data-testid="constellation-viewport"
-            className="relative w-full h-[420px] sm:h-[520px] lg:h-[600px] overflow-hidden select-none touch-none"
+            className="relative w-full h-[460px] sm:h-[560px] lg:h-[650px] overflow-hidden select-none touch-none"
           >
             {!lowPowerMode && (
               <canvas
@@ -1287,7 +1237,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
               ref={overlayCanvasRef}
               data-testid="constellation-canvas"
               role="img"
-              aria-label={`文明羁绊星图：当前已点亮 ${ownedStarNodes.length} 颗人物星辰，完成 ${completedBonds.length} 组羁绊连线。拖拽平移，滚轮或双指缩放，点击星辰或连线查看详情。`}
+              aria-label={`文明星图：已点亮 ${ownedStarNodes.length} 颗人物星辰，完成 ${completedBonds.length} 组羁绊连线。拖拽平移，滚轮缩放，单击聚焦，双击检视 3D 卡。`}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
@@ -1298,94 +1248,171 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
               }`}
             />
 
-            {/* Floating Observatory Status & Active Animation Banner */}
-            <div className="pointer-events-none absolute left-3 top-3 right-14 z-10 flex flex-wrap items-center gap-2">
+            {/* Top-Left Live Status Badges */}
+            <div className="pointer-events-none absolute left-3.5 top-3.5 right-16 z-10 flex flex-wrap items-center gap-2">
               {lightingBondName && (
                 <span
                   role="status"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1a150e]/88 border border-[#e6be62]/70 px-3 py-1 text-xs font-bold text-[#ffebb3] backdrop-blur-sm"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1f170c]/90 border border-[#f0c766]/80 px-3.5 py-1 text-xs font-bold text-[#ffefc2] shadow-lg backdrop-blur-md"
                 >
                   <Sparkles size={13} aria-hidden="true" />
-                  <span>正在点亮羁绊 · {lightingBondName}</span>
+                  <span>星链点亮 · {lightingBondName}</span>
                 </span>
               )}
               {newStarsBannerCount > 0 && !lightingBondName && (
                 <span
                   role="status"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#101829]/88 border border-[#84b8f2]/60 px-3 py-1 text-xs font-bold text-[#d8ecff] backdrop-blur-sm"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#101c34]/90 border border-[#88c2ff]/65 px-3.5 py-1 text-xs font-bold text-[#e0f0ff] shadow-lg backdrop-blur-md"
                 >
                   <Sparkles size={13} aria-hidden="true" />
-                  <span>新星初生 · {newStarsBannerCount} 颗星辰入轨</span>
-                </span>
-              )}
-              {hoveredCharId && CHARACTER_MAP[hoveredCharId] && (
-                <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#0d1322]/85 border border-white/18 px-3 py-1 text-[11px] font-semibold text-[#f5ecd9] backdrop-blur-sm">
-                  <span>{CHARACTER_MAP[hoveredCharId].name}</span>
-                  <span className="font-mono-archival text-[10px] text-[#f2ca6b]">
-                    {CHARACTER_MAP[hoveredCharId].rarity}
-                  </span>
+                  <span>新星入轨 · {newStarsBannerCount} 颗文明星辰点亮</span>
                 </span>
               )}
             </div>
 
-            {/* Empty Sky Poetic Invitation (only if 0 stars owned) */}
-            {ownedStarNodes.length === 0 && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6 text-center">
-                <div className="max-w-xs rounded-2xl border border-white/15 bg-[#0c1220]/82 px-5 py-4 text-[#e8dec8] backdrop-blur-sm">
-                  <p className="text-sm font-bold">星穹尚待观测</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#b9c4d8]">
-                    前往抽卡桌台收录你的第一位历史人物，对应领域星团将为你点亮第一颗星辰。
-                  </p>
+            {/* Floating Glassmorphic Hover Preview Card right over the hovered lit star */}
+            {hoveredChar && hoverScreenPos && !tourActive && (
+              <div
+                className="pointer-events-none absolute z-20 hidden sm:flex items-center gap-2.5 w-60 rounded-2xl border border-[#e6c26e]/60 bg-[#101729]/92 px-3 py-2.5 text-[#f7efdc] shadow-[0_14px_34px_rgba(4,8,18,0.65)] backdrop-blur-md transition-opacity"
+                style={{
+                  left: clamp(hoverScreenPos.x + 18, 12, Math.max(12, viewportSize.width - 256)),
+                  top: clamp(hoverScreenPos.y - 38, 12, Math.max(12, viewportSize.height - 110)),
+                }}
+              >
+                <CharacterMiniAvatar
+                  char={hoveredChar}
+                  sizeClass="w-11 h-11"
+                  borderColor={RARITY_DISPLAY_META[hoveredChar.rarity].color}
+                  idPrefix="hover"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-[#fff8e4] truncate">{hoveredChar.name}</span>
+                    <span className="rounded px-1.5 py-[1px] font-mono-archival text-[9.5px] font-extrabold bg-[#e8c062]/20 text-[#ffd97a] border border-[#e8c062]/40">
+                      {hoveredChar.rarity}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-[#aebcd6] truncate mt-0.5">{hoveredChar.era}</div>
+                  <div className="text-[10px] text-[#e5d5b0] truncate mt-0.5">{hoveredChar.epithet}</div>
+                  <div className="text-[9.5px] text-[#8cb4e6] mt-0.5">
+                    {hoveredBondCount > 0 ? `关联 ${hoveredBondCount} 组星链 · ` : ''}双击看 3D 卡
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* Touch-friendly Zoom & Recenter HUD (Bottom-Right) */}
+            {/* Planetarium Auto-Tour Cinematic Subtitle Bar */}
+            {tourActive && tourCaption && (
+              <div className="absolute left-3 right-16 bottom-14 z-20 rounded-2xl border border-[#e6be62]/65 bg-[#0f1526]/90 px-4 py-3 text-[#faf1da] shadow-[0_14px_38px_rgba(0,0,0,0.6)] backdrop-blur-md flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-[#ffd97a]">{tourCaption.title}</div>
+                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#dce3f2] line-clamp-2">
+                    {tourCaption.subtitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => visitTourStop(tourIndexRef.current + 1)}
+                  className="shrink-0 rounded-full bg-[#e8c062] hover:bg-[#f5d47e] px-3 py-1.5 text-[11px] font-extrabold text-[#1f1505] cursor-pointer"
+                >
+                  下一站 ›
+                </button>
+              </div>
+            )}
+
+            {/* Bottom-Left Epoch Timeline Scrubber Pills */}
+            <div
+              role="group"
+              aria-label="历史纪元筛选"
+              className="absolute left-3 bottom-3 right-16 z-20 flex flex-wrap items-center gap-1"
+            >
+              <button
+                type="button"
+                aria-pressed={activeEpochFilter === 'all'}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setActiveEpochFilter('all');
+                }}
+                className={`rounded-full px-2.5 py-1 text-[10.5px] font-bold border backdrop-blur-md transition-colors cursor-pointer ${
+                  activeEpochFilter === 'all'
+                    ? 'bg-[#e8c062] text-[#1e1404] border-[#fae098]'
+                    : 'bg-[#0d1426]/82 text-[#c8d4eb] border-white/15 hover:border-[#e6be62]/55'
+                }`}
+              >
+                全纪元
+              </button>
+              {EPOCH_RINGS.map((ring) => {
+                const active = activeEpochFilter === ring.id;
+                return (
+                  <button
+                    key={ring.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setActiveEpochFilter((cur) => (cur === ring.id ? 'all' : ring.id));
+                    }}
+                    className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold border backdrop-blur-md transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#1f2e4f] text-[#fff6df] border-[#f2cf78]'
+                        : 'bg-[#0d1426]/78 text-[#b7c5de] border-white/12 hover:border-white/30'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-1.5 h-1.5 rounded-full mr-1 align-middle"
+                      style={{ backgroundColor: ring.color }}
+                    />
+                    {ring.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Bottom-Right Touch-Friendly Zoom Controls */}
             <div className="absolute right-3 bottom-3 z-20 flex flex-col gap-1.5">
               <button
                 type="button"
                 aria-label="放大星图"
                 onClick={() => stepZoom(1.25)}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-[#101726]/86 text-[#f5edd8] hover:bg-[#1e2940] cursor-pointer backdrop-blur-sm"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e6be62]/35 bg-[#10182b]/88 text-[#f7efdc] hover:bg-[#1e2c4a] cursor-pointer backdrop-blur-md"
               >
-                <Plus size={16} aria-hidden="true" />
+                <Plus size={15} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 aria-label="缩小星图"
                 onClick={() => stepZoom(0.8)}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-[#101726]/86 text-[#f5edd8] hover:bg-[#1e2940] cursor-pointer backdrop-blur-sm"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e6be62]/35 bg-[#10182b]/88 text-[#f7efdc] hover:bg-[#1e2c4a] cursor-pointer backdrop-blur-md"
               >
-                <Minus size={16} aria-hidden="true" />
+                <Minus size={15} aria-hidden="true" />
               </button>
               <button
                 type="button"
                 aria-label="恢复全景"
                 onClick={() => fitPanorama(false)}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-[#101726]/86 font-mono-archival text-[10px] font-bold text-[#ffebb3] hover:bg-[#1e2940] cursor-pointer backdrop-blur-sm"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#e6be62]/35 bg-[#10182b]/88 font-mono-archival text-[9.5px] font-bold text-[#ffebb3] hover:bg-[#1e2c4a] cursor-pointer backdrop-blur-md"
                 title="恢复全景视野"
               >
                 {zoomDisplay}%
               </button>
             </div>
-
-            {/* Quiet Bottom-Left Observatory Guide */}
-            <div className="pointer-events-none absolute left-3 bottom-3 z-10 hidden sm:flex items-center gap-3 rounded-full border border-white/14 bg-[#0b101d]/78 px-3 py-1 text-[10.5px] text-[#c2cde0] backdrop-blur-sm">
-              <span>仅呈现已收藏星辰与已完成连线</span>
-              <span className="opacity-45">|</span>
-              <span>拖拽平移 · 滚轮缩放 · 点击星辰检视</span>
-            </div>
           </div>
 
-          {/* Mobile Quick Action Strip below canvas */}
+          {/* Mobile Quick Jump Strip */}
           {(selectedChar || selectedBond) && (
-            <div className="flex items-center justify-between gap-2 bg-[#131a2a] px-4 py-2 text-xs text-[#ece2cc] lg:hidden">
+            <div className="flex items-center justify-between gap-2 bg-[#141c2e] px-4 py-2 text-xs text-[#ece2cc] lg:hidden">
               <span className="truncate">
                 当前聚焦：<strong>{(selectedBond ?? selectedChar)?.name}</strong>
               </span>
               <button
                 type="button"
-                onClick={() => inspectorRef.current?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' })}
+                onClick={() =>
+                  inspectorRef.current?.scrollIntoView({
+                    behavior: reducedMotion ? 'instant' : 'smooth',
+                    block: 'start',
+                  })
+                }
                 className="shrink-0 rounded-full border border-[#e3be66]/60 px-3 py-1 text-[11px] font-bold text-[#ffebb3] cursor-pointer"
               >
                 查看档案
@@ -1394,10 +1421,10 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
           )}
         </div>
 
-        {/* Right: Observatory Dossier, Bond Details & Exploration Clues */}
+        {/* Right: Museum Observatory Dossier & Bond Chain Log (Warm Ivory Editorial Contrast!) */}
         <div
           ref={inspectorRef}
-          className="lg:col-span-4 scroll-mt-20 p-5 bg-[#fbf9f4] flex flex-col justify-between min-h-[420px]"
+          className="lg:col-span-4 scroll-mt-20 p-5 bg-[#fbf9f4] text-[#1f1912] flex flex-col justify-between min-h-[440px]"
         >
           {selectedBond ? (
             <div>
@@ -1419,7 +1446,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                       : 'bg-[#f1ebdc] text-[#6d6252] border border-[#dcd2be]'
                   }`}
                 >
-                  {unlockedBondIds.has(selectedBond.id) ? '✦ 羁绊已点亮' : '探索中'}
+                  {unlockedBondIds.has(selectedBond.id) ? '✦ 羁绊已点亮' : '星雾探索中'}
                 </span>
               </div>
 
@@ -1431,10 +1458,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
               <p className="mt-3 text-[13px] text-[#4c4235] leading-relaxed bg-[#f5f0e5] rounded-xl p-3.5 border border-[#e5dcc9]">
                 {unlockedBondIds.has(selectedBond.id)
                   ? selectedBond.lore
-                  : `集齐全部 ${selectedBond.characterIds.length} 位连线星辰后，将在文明星穹中点亮此组星链并解锁完整典故。`}
+                  : `集齐全部 ${selectedBond.characterIds.length} 位连线星辰后，将在天球仪中点亮此组星链并解锁完整典故。`}
               </p>
 
-              {/* Replay Constellation Lighting Button for Completed Bonds */}
               {unlockedBondIds.has(selectedBond.id) && (
                 <button
                   type="button"
@@ -1447,7 +1473,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                 </button>
               )}
 
-              {/* Connected Members (Collected with portrait + Uncollected as subtle exploration clue!) */}
               <div className="mt-4">
                 <div className="text-[11px] font-bold text-[#6e6250] mb-2">
                   羁绊星辰成员（{selectedBond.characterIds.filter((id) => ownedIdSet.has(id)).length}/
@@ -1467,11 +1492,11 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                         className="w-full text-left flex items-center justify-between gap-2.5 p-2 rounded-xl border bg-[#fffdf8] border-[#dfd4be] hover:border-[#b8892e] transition-all cursor-pointer"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <img
-                            src={c.portraitUrl}
-                            alt={c.name}
-                            className="w-9 h-9 rounded-full object-cover object-top border-2 shrink-0"
-                            style={{ borderColor: rMeta.color }}
+                          <CharacterMiniAvatar
+                            char={c}
+                            sizeClass="w-9 h-9"
+                            borderColor={rMeta.color}
+                            idPrefix="bond"
                           />
                           <div className="min-w-0">
                             <div className="text-xs font-bold text-[#1f1912] truncate">{c.name}</div>
@@ -1513,7 +1538,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                 </div>
               </div>
 
-              {/* Bond Reward Box */}
               <div className="mt-5 p-3.5 rounded-xl bg-[#f7f2e6] border border-[#e3d7be]">
                 <div className="text-[11px] font-bold text-[#6b5529]">羁绊点亮奖励</div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#3d3326]">
@@ -1563,11 +1587,11 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                 </button>
               </div>
               <div className="flex items-center gap-3">
-                <img
-                  src={selectedChar.portraitUrl}
-                  alt={selectedChar.name}
-                  className="w-14 h-14 rounded-full object-cover object-top border-2 shrink-0"
-                  style={{ borderColor: RARITY_DISPLAY_META[selectedChar.rarity].color }}
+                <CharacterMiniAvatar
+                  char={selectedChar}
+                  sizeClass="w-14 h-14"
+                  borderColor={RARITY_DISPLAY_META[selectedChar.rarity].color}
+                  idPrefix="sel"
                 />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
@@ -1580,9 +1604,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                     >
                       {RARITY_DISPLAY_META[selectedChar.rarity].label}
                     </span>
-                    <span className="text-[10.5px] text-[#7c6d56]">
-                      {DOMAIN_LABELS[selectedChar.domain]}
-                    </span>
+                    <span className="text-[10.5px] text-[#7c6d56]">{DOMAIN_LABELS[selectedChar.domain]}</span>
                   </div>
                   <h3 className="text-lg font-bold text-[#1f1912] mt-0.5 truncate">{selectedChar.name}</h3>
                   <div className="text-[11px] text-[#7a6f5e] truncate">{selectedChar.epithet}</div>
@@ -1619,11 +1641,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                               进度 {have}/{b.characterIds.length}
                             </div>
                           </div>
-                          <span
-                            className={`shrink-0 text-[10.5px] font-bold ${
-                              unlocked ? 'text-[#9e690c]' : 'text-[#7d6f5b]'
-                            }`}
-                          >
+                          <span className={`shrink-0 text-[10.5px] font-bold ${unlocked ? 'text-[#9e690c]' : 'text-[#7d6f5b]'}`}>
                             {unlocked ? '✦ 已点亮' : '查看线索'}
                           </span>
                         </button>
@@ -1645,12 +1663,11 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
           ) : (
             <div className="flex flex-col h-full">
               <div>
-                <h3 className="text-base font-bold text-[#1f1912]">观测台羁绊日志</h3>
+                <h3 className="text-base font-bold text-[#1f1912]">观测台星链典籍</h3>
                 <p className="text-xs text-[#6e6250] mt-1 leading-relaxed">
-                  点亮已收星辰之间的历史星链，或循「探索线索」寻找尚未入轨的同行者。
+                  可切换「五大星团 / 时空星轨」，点击星辰或双击直看 3D 卡，也可开启「星海巡游」自动赏析。
                 </p>
 
-                {/* Sidebar Mode Switcher: Lit / Exploration Clues / All */}
                 <div role="tablist" aria-label="羁绊日志筛选" className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-[#efe9dc] p-1">
                   {[
                     { id: 'lit' as const, label: `已点亮 (${completedBonds.length})` },
@@ -1664,9 +1681,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                       aria-selected={sidebarMode === item.id}
                       onClick={() => setSidebarMode(item.id)}
                       className={`rounded-lg py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                        sidebarMode === item.id
-                          ? 'bg-[#1f1a14] text-[#fff6e2]'
-                          : 'text-[#5e5242] hover:text-[#1f1912]'
+                        sidebarMode === item.id ? 'bg-[#1f1a14] text-[#fff6e2]' : 'text-[#5e5242] hover:text-[#1f1912]'
                       }`}
                     >
                       {item.label}
@@ -1674,7 +1689,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                   ))}
                 </div>
 
-                {/* Category Filter Pills */}
                 <div className="mt-2.5 flex flex-wrap gap-1">
                   {(Object.entries(BOND_CATEGORY_LABELS) as [keyof typeof BOND_CATEGORY_LABELS, string][]).map(
                     ([cat, label]) => (
@@ -1694,12 +1708,12 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                   )}
                 </div>
 
-                {/* Bond List */}
-                <div className="mt-3 space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                {/* Bond Cards with Visual Mini-Avatar Constellation Chains! */}
+                <div className="mt-3 space-y-2 max-h-[410px] overflow-y-auto pr-1">
                   {visibleSidebarBonds.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-[#dfd6c4] bg-[#faf7f0] p-4 text-center text-xs text-[#7a6d5a]">
                       {sidebarMode === 'lit'
-                        ? '该分类下暂未点亮完整羁绊，可切换「探索线索」查看即将成型的星链。'
+                        ? '该分类下暂未点亮完整星链，可切至「探索线索」追踪即将成型的文明羁绊。'
                         : '当前分类暂无条目。'}
                     </p>
                   ) : (
@@ -1707,13 +1721,12 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                       const unlocked = unlockedBondIds.has(b.id);
                       const claimed = claimedBondIds.includes(b.id);
                       const ownedMembers = b.characterIds.filter((id) => ownedIdSet.has(id));
-                      const missingCount = b.characterIds.length - ownedMembers.length;
                       return (
                         <div
                           key={b.id}
                           data-testid={`bond-chip-${b.id}`}
-                          onClick={() => focusBond(b, false)}
-                          className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                          onClick={() => focusBond(b, unlocked)}
+                          className={`p-3 rounded-xl border transition-all cursor-pointer ${
                             unlocked && !claimed
                               ? 'bg-[#fff7dc] border-[#ddb34e] shadow-xs'
                               : unlocked
@@ -1721,8 +1734,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                                 : 'bg-[#faf7f0]/80 border-[#e8e0cf] hover:border-[#cbbca0]'
                           }`}
                         >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <span
                                 className="w-2 h-2 rounded-full shrink-0"
                                 style={{ backgroundColor: unlocked ? b.color : '#bfb39c' }}
@@ -1732,31 +1745,57 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                                 {ownedMembers.length}/{b.characterIds.length}
                               </span>
                             </div>
-                            <div className="text-[10.5px] text-[#7a6d5a] truncate mt-0.5">
-                              {unlocked
-                                ? b.characterIds.map((id) => CHARACTER_MAP[id]?.name).join(' · ')
-                                : ownedMembers.length > 0
-                                  ? `已观测 ${ownedMembers.map((id) => CHARACTER_MAP[id]?.name).join('、')} · 尚缺 ${missingCount} 位`
-                                  : `需收录 ${b.characterIds.length} 位关联星辰`}
-                            </div>
+
+                            {unlocked && !claimed ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onClaimBond(b.id);
+                                }}
+                                className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#1f1a14] text-[#ffefc2] text-[10.5px] font-bold cursor-pointer"
+                              >
+                                领取
+                              </button>
+                            ) : unlocked ? (
+                              <span className="shrink-0 text-[10.5px] font-bold text-[#2b7350]">✓ 已领</span>
+                            ) : (
+                              <span className="shrink-0 text-[10.5px] text-[#8c7f6c]">线索</span>
+                            )}
                           </div>
 
-                          {unlocked && !claimed ? (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onClaimBond(b.id);
-                              }}
-                              className="shrink-0 px-2.5 py-1 rounded-full bg-[#1f1a14] text-[#ffefc2] text-[10.5px] font-bold cursor-pointer"
-                            >
-                              领取
-                            </button>
-                          ) : unlocked ? (
-                            <span className="shrink-0 text-[10.5px] font-bold text-[#2b7350]">✓ 已领</span>
-                          ) : (
-                            <span className="shrink-0 text-[10.5px] text-[#8c7f6c]">线索</span>
-                          )}
+                          {/* Visual Connected Member Avatar Chain */}
+                          <div className="mt-2 flex items-center gap-1 overflow-x-auto">
+                            {b.characterIds.map((cid, idx) => {
+                              const c = CHARACTER_MAP[cid];
+                              const owned = ownedIdSet.has(cid);
+                              return (
+                                <React.Fragment key={cid}>
+                                  {idx > 0 && (
+                                    <span
+                                      className="h-[1.5px] w-2.5 shrink-0 rounded-full"
+                                      style={{ backgroundColor: unlocked ? b.color : '#d2c7b2' }}
+                                    />
+                                  )}
+                                  {owned && c ? (
+                                    <div className="flex items-center gap-1 rounded-full bg-white/85 border border-[#e0d6c2] pr-2 pl-0.5 py-0.5 shrink-0">
+                                      <CharacterMiniAvatar
+                                        char={c}
+                                        sizeClass="w-5 h-5"
+                                        borderColor={RARITY_DISPLAY_META[c.rarity].color}
+                                        idPrefix={`chip-${b.id}`}
+                                      />
+                                      <span className="text-[10px] font-semibold text-[#2d2419]">{c.name}</span>
+                                    </div>
+                                  ) : (
+                                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-[#c7bba4] bg-[#efe8da] text-[10px] font-bold text-[#857864]">
+                                      ?
+                                    </span>
+                                  )}
+                                </React.Fragment>
+                              );
+                            })}
+                          </div>
                         </div>
                       );
                     })
@@ -1766,9 +1805,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
             </div>
           )}
 
-          {/* Accessible Quick Jump for Keyboard Users */}
           <div className="mt-4 pt-3 border-t border-[#e8e0cf] text-[10.5px] text-[#8a7e6c] flex items-center justify-between gap-2">
-            <span>稳定星团坐标 · 渐进点亮</span>
+            <span>{atlasMode === 'timeline' ? '时空年表星轨 · 按年代排列' : '五大文明星团 · 天球仪坐标'}</span>
             <span className="font-mono-archival tabular-nums">
               {ownedStarNodes.length}/{CHARACTER_CATALOG.length} 星辰
             </span>

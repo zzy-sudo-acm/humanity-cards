@@ -25,7 +25,6 @@ export interface UrTheaterModalProps {
 }
 
 type TheaterTab = 'UR' | 'SSR';
-type SsrFinishChoice = 'standard' | 'holo' | 'gilded';
 
 /**
  * Museum Starlight Cinema ("群星放映室") — available in both DEV and GitHub Pages builds.
@@ -41,9 +40,8 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
 }) => {
   const [theaterTab, setTheaterTab] = useState<TheaterTab>('UR');
   const [ssrDomainFilter, setSsrDomainFilter] = useState<'all' | SsrDomainTemplate>('all');
-  const [ssrFinish, setSsrFinish] = useState<SsrFinishChoice>('holo');
   const [playingChar, setPlayingChar] = useState<CharacterCardDefinition | null>(null);
-  const [playingFinish, setPlayingFinish] = useState<CardFinish>('standard');
+  const [playingFinish, setPlayingFinish] = useState<CardFinish>('gilded');
   const [runId, setRunId] = useState(1);
   const [inspectChar, setInspectChar] = useState<CharacterCardDefinition | null>(null);
   const [inspectFlipped, setInspectFlipped] = useState(false);
@@ -88,7 +86,7 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
     soundEngine.stopCinematicAudio();
     setInspectChar(null);
     setPlayingChar(char);
-    setPlayingFinish(finishOverride ?? (char.rarity === 'SSR' ? ssrFinish : 'standard'));
+    setPlayingFinish(finishOverride ?? (char.rarity === 'SSR' ? 'gilded' : 'standard'));
     setRunId((r) => r + 1);
   };
 
@@ -122,23 +120,9 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
           {activePlayChar.rarity === 'SSR' && (
             <>
               <span className="text-[#d6b15e]/40">|</span>
-              {(['standard', 'holo', 'gilded'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => {
-                    setSsrFinish(f);
-                    playCharacter(activePlayChar, f);
-                  }}
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
-                    activePlayFinish === f
-                      ? 'bg-[#e8c266] text-[#221504]'
-                      : 'bg-white/10 text-[#ebe0c8] hover:bg-white/20'
-                  }`}
-                >
-                  {SSR_FINISH_LABELS[f].shortCn}
-                </button>
-              ))}
+              <span className="px-2 py-0.5 rounded-full bg-[#e8c266] text-[#221504] text-[10px] font-extrabold">
+                {SSR_FINISH_LABELS.gilded.shortCn}
+              </span>
             </>
           )}
           <span className="text-[#d6b15e]/40">|</span>
@@ -212,7 +196,7 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
 
   // 3D Card inspection inside Theater
   if (inspectChar) {
-    const inspectFinish: CardFinish = inspectChar.rarity === 'SSR' ? ssrFinish : 'standard';
+    const inspectFinish: CardFinish = inspectChar.rarity === 'SSR' ? 'gilded' : 'standard';
     return (
       <div
         onClick={() => setInspectChar(null)}
@@ -230,24 +214,8 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
             entryGlint={!reducedMotion}
           />
           {inspectChar.rarity === 'SSR' && (
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
-              {(['standard', 'holo', 'gilded'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setSsrFinish(f);
-                  }}
-                  className={`px-3.5 py-1 rounded-full text-xs font-bold border cursor-pointer transition-all ${
-                    ssrFinish === f
-                      ? 'bg-[#1f1a14] text-[#ffefc2] border-[#c99b3c]'
-                      : 'bg-[#fbf9f4] text-[#4d4234] border-[#d6cab2] hover:border-[#b58b35]'
-                  }`}
-                >
-                  {SSR_FINISH_LABELS[f].cn}
-                </button>
-              ))}
+            <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#241908] border border-[#d6ae52] px-3.5 py-1 text-xs font-bold text-[#ffefc2]">
+              ✦ 24K 镀金浮雕典藏卡
             </div>
           )}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
@@ -361,22 +329,8 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-[#7a6d58] font-semibold">默认材质：</span>
-              {(['standard', 'holo', 'gilded'] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setSsrFinish(f)}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border cursor-pointer ${
-                    ssrFinish === f
-                      ? 'bg-[#8c5e12] text-white border-[#8c5e12]'
-                      : 'bg-[#fbf9f4] text-[#5c5142] border-[#d6cab2]'
-                  }`}
-                >
-                  {SSR_FINISH_LABELS[f].cn}
-                </button>
-              ))}
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#fff5d6] border border-[#dbb252] px-3 py-1 text-[11px] font-extrabold text-[#7d520a]">
+              ✦ 全员 24K 镀金浮雕工艺
             </div>
           </div>
         )}
