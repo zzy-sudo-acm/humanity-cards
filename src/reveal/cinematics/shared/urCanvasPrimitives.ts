@@ -1,5 +1,5 @@
 /**
- * Zero-allocation Canvas 2D particle & geometric primitives shared across UR reveal stages.
+ * Zero-allocation Canvas 2D particle & dust primitives shared across UR reveal stages.
  * Each character stage still owns its own bespoke narrative, colors, shapes, and physics.
  */
 
@@ -27,28 +27,6 @@ export function compactInPlace<T>(items: T[], stepAndKeep: (item: T) => boolean)
   }
   items.length = write;
   return write > 0;
-}
-
-export function seedConeDust(
-  w: number,
-  h: number,
-  count: number,
-  xMinFrac = 0.24,
-  xSpanFrac = 0.52
-): ConeDustParticle[] {
-  const out: ConeDustParticle[] = new Array(count);
-  for (let i = 0; i < count; i++) {
-    out[i] = {
-      x: w * (xMinFrac + Math.random() * xSpanFrac),
-      y: h * (0.04 + Math.random() * 0.9),
-      vx: (Math.random() - 0.5) * 8,
-      vy: -4 - Math.random() * 8,
-      size: 0.8 + Math.random() * 1.8,
-      alpha: 0.14 + Math.random() * 0.4,
-      phase: Math.random() * Math.PI * 2,
-    };
-  }
-  return out;
 }
 
 export function updateAndDrawConeDust(
@@ -99,31 +77,5 @@ export function updateAndDrawConeDust(
     ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.restore();
-}
-
-export function drawDiamondMote(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  rx: number,
-  ry: number,
-  rot: number,
-  color: string,
-  alpha: number
-): void {
-  if (alpha <= 0.01) return;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(0, -ry);
-  ctx.lineTo(rx, 0);
-  ctx.lineTo(0, ry);
-  ctx.lineTo(-rx, 0);
-  ctx.closePath();
-  ctx.fill();
   ctx.restore();
 }
