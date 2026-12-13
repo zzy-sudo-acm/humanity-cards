@@ -175,6 +175,9 @@ export class ConstellationSkyWebGL {
   private gl: WebGLRenderingContext;
   private program: WebGLProgram;
   private buffer: WebGLBuffer;
+  private posLoc: number;
+  private lastW = -1;
+  private lastH = -1;
   private uniforms: {
     res: WebGLUniformLocation | null;
     cam: WebGLUniformLocation | null;
@@ -194,6 +197,7 @@ export class ConstellationSkyWebGL {
     this.gl = gl;
     this.program = program;
     this.buffer = buffer;
+    this.posLoc = gl.getAttribLocation(program, 'a_pos');
 
     DOMAIN_CLUSTER_LIST.forEach((c, idx) => {
       this.clusterVec[idx * 4 + 0] = c.cx;
@@ -218,6 +222,16 @@ export class ConstellationSkyWebGL {
       colors: gl.getUniformLocation(program, 'u_colors[0]'),
       activity: gl.getUniformLocation(program, 'u_activity[0]'),
     };
+
+    // Bind vertex buffer, attribute pointer, and static uniforms once at initialization.
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    if (this.posLoc >= 0) {
+      gl.enableVertexAttribArray(this.posLoc);
+      gl.vertexAttribPointer(this.posLoc, 2, gl.FLOAT, false, 0, 0);
+    }
+    gl.uniform4fv(this.uniforms.clusters, this.clusterVec);
+    gl.uniform3fv(this.uniforms.colors, this.colorVec);
   }
 
   public static create(canvas: HTMLCanvasElement): ConstellationSkyWebGL | null {
@@ -284,22 +298,19 @@ export class ConstellationSkyWebGL {
     const gl = this.gl;
     if (gl.isContextLost()) return;
 
-    gl.viewport(0, 0, width, height);
-    gl.useProgram(this.program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-    const posLoc = gl.getAttribLocation(this.program, 'a_pos');
-    gl.enableVertexAttribArray(posLoc);
-    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+    if (width !== this.lastW || height !== this.lastH) {
+      this.lastW = width;
+      this.lastH = height;
+      gl.viewport(0, 0, width, height);
+      gl.uniform2f(this.uniforms.res, width, height);
+    }
 
-    gl.uniform2f(this.uniforms.res, width, height);
     gl.uniform2f(this.uniforms.cam, camera.camX, camera.camY);
     gl.uniform1f(this.uniforms.zoom, camera.zoom);
     gl.uniform2f(this.uniforms.tilt, camera.tiltX, camera.tiltY);
     gl.uniform1f(this.uniforms.time, camera.timeSec);
     gl.uniform1f(this.uniforms.motion, camera.reducedMotion ? 0.0 : 1.0);
     gl.uniform1f(this.uniforms.orreryBlend, camera.orreryBlend);
-    gl.uniform4fv(this.uniforms.clusters, this.clusterVec);
-    gl.uniform3fv(this.uniforms.colors, this.colorVec);
     gl.uniform1fv(this.uniforms.activity, domainActivity);
 
     gl.drawArrays(gl.TRIANGLES, 0, 6);

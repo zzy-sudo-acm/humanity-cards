@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Clock,
   Compass,
-  Eye,
   LocateFixed,
   Minus,
   Orbit,
@@ -12,13 +11,10 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
-import { ChibiPortraitArt } from '../cards/chibi/ChibiPortraitArt';
-import { PACK_MAP } from '../config/packs';
 import {
   CHARACTER_BONDS,
   CHARACTER_CATALOG,
   CHARACTER_MAP,
-  DOMAIN_LABELS,
   RARITY_DISPLAY_META,
   type CharacterBondDefinition,
 } from '../data/charactersCatalog';
@@ -35,9 +31,13 @@ import {
   type StarNode3D,
 } from '../engine/constellationLayout';
 import {
-  drawConstellationOverlay,
+  createConstellationFrameBuffers,
+  drawConstellationDynamicLayer,
+  drawConstellationForegroundStars,
+  drawConstellationStaticBackdrop,
   getStarWorldPos,
   projectStarNode,
+  updateProjectedStars,
   type ShootingStar,
   type SonarRipple,
   type StardustMote,
@@ -45,6 +45,8 @@ import {
 import { ConstellationSkyWebGL, detectLowPowerDevice } from '../engine/constellationWebGL';
 import { soundEngine } from '../engine/soundEngine';
 import { DOMAIN_TOTALS, useConstellationSelection } from '../hooks/useConstellationSelection';
+import { CharacterMiniAvatar } from './constellation/CharacterMiniAvatar';
+import { ConstellationDossierSidebar } from './constellation/ConstellationDossierSidebar';
 
 export { buildDefaultPositions };
 
@@ -63,56 +65,31 @@ interface BondConstellationGraphProps {
 
 const ALL_STAR_NODES: StarNode3D[] = Object.values(CONSTELLATION_NODES);
 
-const BOND_CATEGORY_LABELS: Record<'all' | CharacterBondDefinition['category'], string> = {
-  all: '全部',
-  science: '科学探索',
-  lineage: '文明谱系',
-  philosophy: '思想哲学',
-  arts: '文学艺术',
-  rivalry: '宿敌交锋',
-  anomaly: '异常档案',
-};
-
-type SidebarMode = 'lit' | 'clues' | 'all';
 type AtlasViewMode = 'clusters' | 'timeline';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function isChibiChar(char: CharacterCardDefinition): boolean {
-  return char.rarity === 'SR' || char.rarity === 'R' || char.rarity === 'N';
+/** In-place zero-allocation array compaction for transient FX buffers */
+function compactInPlace<T>(arr: T[], keep: (item: T) => boolean): void {
+  let write = 0;
+  for (let read = 0; read < arr.length; read++) {
+    const item = arr[read];
+    if (keep(item)) {
+      if (write !== read) arr[write] = item;
+      write += 1;
+    }
+  }
+  arr.length = write;
 }
-
-const CharacterMiniAvatar: React.FC<{
-  char: CharacterCardDefinition;
-  sizeClass: string;
-  borderColor: string;
-  idPrefix: string;
-}> = ({ char, sizeClass, borderColor, idPrefix }) =>
-  isChibiChar(char) ? (
-    <div
-      className={`${sizeClass} rounded-full overflow-hidden border-2 shrink-0 bg-[#f6f1e4]`}
-      style={{ borderColor }}
-    >
-      <ChibiPortraitArt character={char} idSuffix={`${idPrefix}-${char.id}`} variant="avatar" className="w-full h-full" />
-    </div>
-  ) : (
-    <img
-      src={char.portraitUrl}
-      alt={char.name}
-      className={`${sizeClass} rounded-full object-cover object-top border-2 shrink-0`}
-      style={{ borderColor }}
-    />
-  );
 
 /**
  * Grand Civilization Celestial Orrery (文明星图 · 人类群星天球仪):
  * - Royal lapis-gold planetarium sky with engraved rotating Renaissance brass astrolabe rings
  * - Gilded circular portrait medallions directly on lit stars + rotating orbital rings for UR/EX
  * - Smooth spring morph between 5 Domain Star Clusters <-> Chronological Epoch Timeline Rings
- * - Interactive stardust cursor trail, click sonar ripples, ambient shooting stars,
- *   mystical uncharted starfield & `?` exploration clues, and Auto Planetarium Tour mode!
+ * - On-demand rAF loop: sleeps at 0% CPU when idle in reduced-motion/low-power, offscreen, or tab hidden
  */
 export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   ownedCounts,
@@ -128,8 +105,16 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 }) => {
   const viewportRef = useRef<HTMLDivElement>(null);
   const webglCanvasRef = useRef<HTMLCanvasElement>(null);
+  const backdropCanvasRef = useRef<HTMLCanvasElement>(null);
+  const backdropCtxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const dynamicCanvasRef = useRef<HTMLCanvasElement>(null);
+  const dynamicCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
+  const overlayCtxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const frameBuffersRef = useRef(createConstellationFrameBuffers());
   const inspectorRef = useRef<HTMLDivElement>(null);
+  const hoverCardRef = useRef<HTMLDivElement>(null);
+  const hoverPosRef = useRef<{ x: number; y: number } | null>(null);
   const webglRef = useRef<ConstellationSkyWebGL | null>(null);
 
   const [lowPowerMode, setLowPowerMode] = useState<boolean>(() => detectLowPowerDevice());
@@ -138,12 +123,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   const [showUnchartedMist, setShowUnchartedMist] = useState(true);
   const [activeDomainFilter, setActiveDomainFilter] = useState<'all' | ConstellationDomain>('all');
   const [activeEpochFilter, setActiveEpochFilter] = useState<'all' | ConstellationEpoch>('all');
-  const [sidebarMode, setSidebarMode] = useState<SidebarMode>('lit');
-  const [bondCategoryFilter, setBondCategoryFilter] = useState<'all' | CharacterBondDefinition['category']>('all');
   const [selectedBondId, setSelectedBondId] = useState<string | null>(null);
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [hoveredCharId, setHoveredCharId] = useState<string | null>(null);
-  const [hoverScreenPos, setHoverScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [zoomDisplay, setZoomDisplay] = useState(100);
   const [viewportSize, setViewportSize] = useState({ width: 0, height: 0 });
   const [tourActive, setTourActive] = useState(false);
@@ -156,7 +138,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
   const birthAnimRef = useRef<{ starIds: Set<string>; startMs: number; durationMs: number } | null>(null);
   const [newStarsBannerCount, setNewStarsBannerCount] = useState(0);
 
-  // Alive ambient & interactive cosmos FX buffers (zero React re-renders)
+  // Alive ambient & interactive cosmos FX buffers (zero React re-renders, in-place compacted)
   const stardustRef = useRef<StardustMote[]>([]);
   const ripplesRef = useRef<SonarRipple[]>([]);
   const shootingStarsRef = useRef<ShootingStar[]>([]);
@@ -199,7 +181,22 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     pinchZoom: 1,
   });
 
-  const renderDirtyRef = useRef(true);
+  const backdropDirtyRef = useRef(true);
+  const starsDirtyRef = useRef(true);
+  const dynamicDirtyRef = useRef(true);
+  const wakeRenderRef = useRef<() => void>(() => {});
+  const requestRender = useCallback((layers: 'all' | 'stars' | 'dynamic' = 'all') => {
+    if (layers === 'all') {
+      backdropDirtyRef.current = true;
+      starsDirtyRef.current = true;
+      dynamicDirtyRef.current = true;
+    } else if (layers === 'stars') {
+      starsDirtyRef.current = true;
+    } else {
+      dynamicDirtyRef.current = true;
+    }
+    wakeRenderRef.current();
+  }, []);
 
   const {
     ownedStarNodes,
@@ -216,7 +213,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     hasSelection,
   } = useConstellationSelection(ownedCounts, unlockedBondIds, selectedBondId, selectedCharId);
 
-  // Uncollected partner IDs of partially discovered clue bonds (shown as `?` beacons in the mist!)
   const clueMysteryIds = useMemo(() => {
     const ids = new Set<string>();
     for (const bond of explorationClueBonds) {
@@ -232,8 +228,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     const target = atlasMode === 'timeline' ? 1 : 0;
     camRef.current.torreryBlend = target;
     if (reducedMotion) camRef.current.orreryBlend = target;
-    renderDirtyRef.current = true;
-  }, [atlasMode, reducedMotion]);
+    requestRender();
+  }, [atlasMode, reducedMotion, requestRender]);
 
   // Camera helpers
   const fitPanorama = useCallback(
@@ -250,9 +246,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         camRef.current.zoom = z;
       }
       setZoomDisplay(100);
-      renderDirtyRef.current = true;
+      requestRender();
     },
-    [reducedMotion, viewportSize],
+    [reducedMotion, requestRender, viewportSize],
   );
 
   const flyToPoint = useCallback(
@@ -268,9 +264,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         camRef.current.zoom = z;
       }
       setZoomDisplay(Math.round((z / base) * 100));
-      renderDirtyRef.current = true;
+      requestRender();
     },
-    [reducedMotion],
+    [reducedMotion, requestRender],
   );
 
   const focusCluster = useCallback(
@@ -325,9 +321,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       } else {
         soundEngine.playClick();
       }
-      renderDirtyRef.current = true;
+      requestRender();
     },
-    [flyToPoint, reducedMotion, viewportSize.height, viewportSize.width],
+    [flyToPoint, reducedMotion, requestRender, viewportSize.height, viewportSize.width],
   );
 
   const focusBond = useCallback(
@@ -361,7 +357,16 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     [flyToPoint, ownedIdSet, triggerBondLighting, unlockedBondIds, viewportSize.height, viewportSize.width],
   );
 
-  // Auto Planetarium Tour Stops: completed bonds first, then highest-rarity owned stars!
+  const clearSelection = useCallback(() => {
+    setSelectedBondId(null);
+    setSelectedCharId(null);
+  }, []);
+
+  const clearSelectedChar = useCallback(() => {
+    setSelectedCharId(null);
+  }, []);
+
+  // Auto Planetarium Tour Stops: completed bonds first, then highest-rarity owned stars
   const tourStops = useMemo(() => {
     const stops: ({ kind: 'bond'; bond: CharacterBondDefinition } | { kind: 'star'; node: StarNode3D })[] = [];
     for (const bond of completedBonds) {
@@ -426,13 +431,13 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       const w = Math.max(1, Math.round(rect.width));
       const h = Math.max(400, Math.round(rect.height));
       setViewportSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
-      renderDirtyRef.current = true;
+      requestRender();
     };
     updateSize();
     const ro = new ResizeObserver(updateSize);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [requestRender]);
 
   useEffect(() => {
     if (!viewportSize.width) return;
@@ -443,9 +448,9 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       const ratio = cam.tzoom / cam.baseZoom;
       cam.baseZoom = Math.min(viewportSize.width / 1460, viewportSize.height / 980, 0.94);
       cam.tzoom = cam.baseZoom * ratio;
-      renderDirtyRef.current = true;
+      requestRender();
     }
-  }, [fitPanorama, viewportSize.height, viewportSize.width]);
+  }, [fitPanorama, requestRender, viewportSize.height, viewportSize.width]);
 
   // Handle jump-to-character from Vault
   useEffect(() => {
@@ -478,6 +483,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         durationMs: 2400,
       };
       setNewStarsBannerCount(freshStars.length);
+      requestRender();
     }
     if (freshBonds.length > 0 && !focusedCharacterId) {
       const heroBond = freshBonds[0];
@@ -497,6 +503,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     focusedCharacterId,
     ownedStarNodes,
     reducedMotion,
+    requestRender,
     seenLitBondIds,
     seenStarIds,
     triggerBondLighting,
@@ -519,32 +526,50 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     return () => window.clearTimeout(ackTimer);
   }, [completedBonds, onMarkConstellationSeen, ownedStarNodes, seenLitBondIds, seenStarIds]);
 
-  // Initialize / dispose WebGL sky
+  // Initialize / dispose WebGL sky with graceful context-loss fallback
   useEffect(() => {
     if (lowPowerMode) {
       webglRef.current?.dispose();
       webglRef.current = null;
       setWebglReady(false);
+      requestRender();
       return;
     }
     const canvas = webglCanvasRef.current;
     if (!canvas) return;
-    const engine = ConstellationSkyWebGL.create(canvas);
-    if (!engine) {
+
+    const initEngine = () => {
+      webglRef.current?.dispose();
+      const engine = ConstellationSkyWebGL.create(canvas);
+      webglRef.current = engine;
+      setWebglReady(Boolean(engine));
+      requestRender();
+    };
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      webglRef.current = null;
       setWebglReady(false);
-      return;
-    }
-    webglRef.current = engine;
-    setWebglReady(true);
-    renderDirtyRef.current = true;
+      requestRender();
+    };
+    const onContextRestored = () => {
+      initEngine();
+    };
+
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
+    initEngine();
+
     return () => {
-      engine.dispose();
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
+      webglRef.current?.dispose();
       webglRef.current = null;
       setWebglReady(false);
     };
-  }, [lowPowerMode]);
+  }, [lowPowerMode, requestRender]);
 
-  // Keep fresh scene state in ref for 60fps zero-churn render loop
+  // Keep fresh scene state in ref for zero-churn render loop
   const sceneStateRef = useRef({
     ownedStarNodes,
     ownedIdSet,
@@ -589,21 +614,71 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     webglReady,
     viewportSize,
   };
-  renderDirtyRef.current = true;
 
-  // Master 60fps synchronized Observatory Render Loop
+  // Wake on-demand render loop whenever React scene props/state change
+  useEffect(() => {
+    requestRender();
+  }, [
+    ownedStarNodes,
+    completedBonds,
+    explorationClueBonds,
+    clueMysteryIds,
+    selectedBondId,
+    selectedCharId,
+    hoveredCharId,
+    highlightedCharSet,
+    highlightedBondSet,
+    activeDomainFilter,
+    activeEpochFilter,
+    showUnchartedMist,
+    reducedMotion,
+    lowPowerMode,
+    webglReady,
+    viewportSize,
+    requestRender,
+  ]);
+
+  // On-demand Observatory Render Loop (pauses automatically when idle, offscreen, or tab hidden)
   useEffect(() => {
     let rafId = 0;
+    let inFrame = false;
     let alive = true;
+    let tabVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
+    let inViewport = true;
+    let prevLightingBondId: string | null = null;
+    let hadForegroundFx = false;
+    let lastProjectedKey = '';
+
+    const syncCanvasLayer = (
+      canvas: HTMLCanvasElement | null,
+      ctxRef: React.MutableRefObject<CanvasRenderingContext2D | null>,
+      bw: number,
+      bh: number,
+    ): CanvasRenderingContext2D | null => {
+      if (!canvas) return null;
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+      }
+      let ctx = ctxRef.current;
+      if (!ctx || ctx.canvas !== canvas) {
+        ctx = canvas.getContext('2d');
+        ctxRef.current = ctx;
+      }
+      return ctx;
+    };
 
     const drawFrame = (nowMs: number) => {
-      if (!alive) return;
+      rafId = 0;
+      if (!alive || !tabVisible || !inViewport) return;
+      inFrame = true;
+
       const st = sceneStateRef.current;
       const cam = camRef.current;
       const { width: w, height: h } = st.viewportSize;
       const dpr = Math.min(window.devicePixelRatio || 1, st.lowPowerMode ? 1.5 : 2);
 
-      // Smooth spring damping for camera AND Cluster <-> Epoch Timeline morph!
+      // Smooth spring damping for camera AND Cluster <-> Epoch Timeline morph
       const damp = st.reducedMotion ? 1 : 0.12;
       const camDelta =
         Math.abs(cam.tx - cam.x) +
@@ -613,6 +688,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         Math.abs(cam.ttiltY - cam.tiltY) * 20 +
         Math.abs(cam.torreryBlend - cam.orreryBlend) * 140;
 
+      let cameraMoving = false;
       if (camDelta > 0.08) {
         cam.x += (cam.tx - cam.x) * damp;
         cam.y += (cam.ty - cam.y) * damp;
@@ -620,7 +696,10 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         cam.tiltX += (cam.ttiltX - cam.tiltX) * damp;
         cam.tiltY += (cam.ttiltY - cam.tiltY) * damp;
         cam.orreryBlend += (cam.torreryBlend - cam.orreryBlend) * (st.reducedMotion ? 1 : 0.1);
-        renderDirtyRef.current = true;
+        cameraMoving = !st.reducedMotion;
+        backdropDirtyRef.current = true;
+        starsDirtyRef.current = true;
+        dynamicDirtyRef.current = true;
       } else if (camDelta > 0) {
         cam.x = cam.tx;
         cam.y = cam.ty;
@@ -628,29 +707,40 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         cam.tiltX = cam.ttiltX;
         cam.tiltY = cam.ttiltY;
         cam.orreryBlend = cam.torreryBlend;
+        backdropDirtyRef.current = true;
+        starsDirtyRef.current = true;
+        dynamicDirtyRef.current = true;
       }
 
-      // Expire completed transient FX
+      // Expire completed transient FX (zero-allocation in-place compaction)
       if (lightingAnimRef.current && nowMs - lightingAnimRef.current.startMs > lightingAnimRef.current.durationMs + 450) {
         lightingAnimRef.current = null;
         setLightingBondName(null);
+        backdropDirtyRef.current = true;
+        dynamicDirtyRef.current = true;
       }
       if (birthAnimRef.current && nowMs - birthAnimRef.current.startMs > birthAnimRef.current.durationMs + 300) {
         birthAnimRef.current = null;
         setNewStarsBannerCount(0);
+        starsDirtyRef.current = true;
+        dynamicDirtyRef.current = true;
       }
-      stardustRef.current = stardustRef.current.filter((m) => nowMs - m.bornMs < m.lifeMs);
-      ripplesRef.current = ripplesRef.current.filter((r) => nowMs - r.bornMs < r.durationMs);
-      shootingStarsRef.current = shootingStarsRef.current.filter((s) => nowMs - s.bornMs < s.durationMs);
+      if (stardustRef.current.length > 0) {
+        compactInPlace(stardustRef.current, (m) => nowMs - m.bornMs < m.lifeMs);
+      }
+      if (ripplesRef.current.length > 0) {
+        compactInPlace(ripplesRef.current, (r) => nowMs - r.bornMs < r.durationMs);
+      }
+      if (shootingStarsRef.current.length > 0) {
+        compactInPlace(shootingStarsRef.current, (s) => nowMs - s.bornMs < s.durationMs);
+      }
 
       // Spawn occasional graceful shooting star across the sky
       if (!st.reducedMotion && !st.lowPowerMode && w > 0 && nowMs - lastMeteorMsRef.current > 4600) {
         lastMeteorMsRef.current = nowMs;
-        const startX = Math.random() * w * 0.72 + w * 0.05;
-        const startY = Math.random() * h * 0.34 + 10;
         shootingStarsRef.current.push({
-          x: startX,
-          y: startY,
+          x: Math.random() * w * 0.72 + w * 0.05,
+          y: Math.random() * h * 0.34 + 10,
           vx: 220 + Math.random() * 140,
           vy: 110 + Math.random() * 90,
           bornMs: nowMs,
@@ -659,22 +749,74 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         });
       }
 
-      const hasFx =
-        Boolean(lightingAnimRef.current) ||
+      const curLightingBondId = lightingAnimRef.current?.bondId ?? null;
+      if (curLightingBondId !== prevLightingBondId) {
+        prevLightingBondId = curLightingBondId;
+        backdropDirtyRef.current = true;
+        starsDirtyRef.current = true;
+        dynamicDirtyRef.current = true;
+      }
+
+      const hasForegroundFx =
         Boolean(birthAnimRef.current) ||
         stardustRef.current.length > 0 ||
-        ripplesRef.current.length > 0 ||
+        ripplesRef.current.length > 0;
+      if (hasForegroundFx || hadForegroundFx) {
+        starsDirtyRef.current = true;
+        hadForegroundFx = hasForegroundFx;
+      }
+
+      const hasFx =
+        Boolean(lightingAnimRef.current) ||
+        hasForegroundFx ||
         shootingStarsRef.current.length > 0;
       const needsContinuousAnim = !st.reducedMotion && (!st.lowPowerMode || hasFx);
 
-      if (w && h && (needsContinuousAnim || renderDirtyRef.current)) {
-        renderDirtyRef.current = false;
-        const timeSec = nowMs * 0.001;
+      const needWebgl = needsContinuousAnim || backdropDirtyRef.current;
+      const needBackdrop = backdropDirtyRef.current;
+      const needDynamic = needsContinuousAnim || dynamicDirtyRef.current || needBackdrop;
+      const needStars = starsDirtyRef.current || needBackdrop;
 
-        if (webglRef.current && webglCanvasRef.current && !st.lowPowerMode) {
+      if (w && h && (needWebgl || needBackdrop || needDynamic || needStars)) {
+        const bw = Math.round(w * dpr);
+        const bh = Math.round(h * dpr);
+        const timeSec = nowMs * 0.001;
+        const parallaxEnabled = !st.reducedMotion && !st.lowPowerMode;
+
+        // Re-project 200 star coordinates ONLY when camera/viewport/parallax changes!
+        const projKey = `${w}|${h}|${cam.x}|${cam.y}|${cam.zoom}|${cam.tiltX}|${cam.tiltY}|${cam.orreryBlend}|${parallaxEnabled}`;
+        const buf = frameBuffersRef.current;
+        if (projKey !== lastProjectedKey) {
+          lastProjectedKey = projKey;
+          updateProjectedStars(buf, ALL_STAR_NODES, w, h, cam, parallaxEnabled);
+        }
+
+        const renderState = {
+          allStarNodes: ALL_STAR_NODES,
+          ownedStarNodes: st.ownedStarNodes,
+          ownedIdSet: st.ownedIdSet,
+          completedBonds: st.completedBonds,
+          clueBonds: st.clueBonds,
+          clueMysteryIds: st.clueMysteryIds,
+          selectedBondId: st.selectedBondId,
+          selectedCharId: st.selectedCharId,
+          hoveredCharId: st.hoveredCharId,
+          highlightedCharSet: st.highlightedCharSet,
+          highlightedBondSet: st.highlightedBondSet,
+          hasSelection: st.hasSelection,
+          activeDomainFilter: st.activeDomainFilter,
+          activeEpochFilter: st.activeEpochFilter,
+          showUnchartedMist: st.showUnchartedMist,
+          domainOwnedCounts: st.domainOwnedCounts,
+          domainTotals: DOMAIN_TOTALS,
+          reducedMotion: st.reducedMotion,
+          lowPowerMode: st.lowPowerMode,
+          webglReady: st.webglReady,
+        };
+
+        // Layer 0: WebGL Planetarium Sky
+        if (needWebgl && webglRef.current && webglCanvasRef.current && !st.lowPowerMode) {
           const glCanvas = webglCanvasRef.current;
-          const bw = Math.round(w * dpr);
-          const bh = Math.round(h * dpr);
           if (glCanvas.width !== bw || glCanvas.height !== bh) {
             glCanvas.width = bw;
             glCanvas.height = bh;
@@ -696,70 +838,152 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
           );
         }
 
-        const overlay = overlayCanvasRef.current;
-        if (overlay) {
-          const bw = Math.round(w * dpr);
-          const bh = Math.round(h * dpr);
-          if (overlay.width !== bw || overlay.height !== bh) {
-            overlay.width = bw;
-            overlay.height = bh;
+        // Layer 1: Static Backdrop (0ms/frame when camera & scene state are unchanged!)
+        if (needBackdrop) {
+          backdropDirtyRef.current = false;
+          const bctx = syncCanvasLayer(backdropCanvasRef.current, backdropCtxRef, bw, bh);
+          if (bctx) {
+            bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            bctx.clearRect(0, 0, w, h);
+            drawConstellationStaticBackdrop(bctx, w, h, cam, renderState, buf, curLightingBondId);
           }
-          const ctx = overlay.getContext('2d');
-          if (ctx) {
-            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            ctx.clearRect(0, 0, w, h);
-            drawConstellationOverlay(
-              ctx,
+        }
+
+        // Layer 2: Lightweight Dynamic Animated FX (ticks, pulses, twinkling coronas, flares, meteors)
+        if (needDynamic) {
+          dynamicDirtyRef.current = false;
+          const dctx = syncCanvasLayer(dynamicCanvasRef.current, dynamicCtxRef, bw, bh);
+          if (dctx) {
+            dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            dctx.clearRect(0, 0, w, h);
+            drawConstellationDynamicLayer(
+              dctx,
               w,
               h,
               nowMs,
               cam,
-              {
-                allStarNodes: ALL_STAR_NODES,
-                ownedStarNodes: st.ownedStarNodes,
-                ownedIdSet: st.ownedIdSet,
-                completedBonds: st.completedBonds,
-                clueBonds: st.clueBonds,
-                clueMysteryIds: st.clueMysteryIds,
-                selectedBondId: st.selectedBondId,
-                selectedCharId: st.selectedCharId,
-                hoveredCharId: st.hoveredCharId,
-                highlightedCharSet: st.highlightedCharSet,
-                highlightedBondSet: st.highlightedBondSet,
-                hasSelection: st.hasSelection,
-                activeDomainFilter: st.activeDomainFilter,
-                activeEpochFilter: st.activeEpochFilter,
-                showUnchartedMist: st.showUnchartedMist,
-                domainOwnedCounts: st.domainOwnedCounts,
-                domainTotals: DOMAIN_TOTALS,
-                reducedMotion: st.reducedMotion,
-                lowPowerMode: st.lowPowerMode,
-                webglReady: st.webglReady,
-              },
+              renderState,
+              buf,
               lightingAnimRef.current,
+              birthAnimRef.current,
+              ripplesRef.current,
+              shootingStarsRef.current,
+              scheduleDynamic,
+            );
+          }
+        }
+
+        // Layer 3: Static Foreground Medallions, Bezels, Nameplates & Pointer Stardust (0ms/frame when idle!)
+        if (needStars) {
+          starsDirtyRef.current = false;
+          const sctx = syncCanvasLayer(overlayCanvasRef.current, overlayCtxRef, bw, bh);
+          if (sctx) {
+            sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            sctx.clearRect(0, 0, w, h);
+            drawConstellationForegroundStars(
+              sctx,
+              w,
+              h,
+              nowMs,
+              cam,
+              renderState,
+              buf,
               birthAnimRef.current,
               stardustRef.current,
               ripplesRef.current,
-              shootingStarsRef.current,
-              () => {
-                renderDirtyRef.current = true;
-              },
+              scheduleStars,
             );
           }
         }
       }
 
+      inFrame = false;
+      if (
+        needsContinuousAnim ||
+        cameraMoving ||
+        hasFx ||
+        backdropDirtyRef.current ||
+        starsDirtyRef.current ||
+        dynamicDirtyRef.current
+      ) {
+        rafId = requestAnimationFrame(drawFrame);
+      }
+    };
+
+    const wakeLoop = () => {
+      if (!alive || !tabVisible || !inViewport || inFrame || rafId !== 0) return;
       rafId = requestAnimationFrame(drawFrame);
     };
 
-    rafId = requestAnimationFrame(drawFrame);
+    const scheduleStars = () => {
+      starsDirtyRef.current = true;
+      wakeLoop();
+    };
+
+    const scheduleDynamic = () => {
+      dynamicDirtyRef.current = true;
+      wakeLoop();
+    };
+
+    wakeRenderRef.current = wakeLoop;
+
+    const onVisChange = () => {
+      tabVisible = document.visibilityState === 'visible';
+      if (!tabVisible && rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      } else if (tabVisible) {
+        wakeLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+
+    let io: IntersectionObserver | null = null;
+    const vpEl = viewportRef.current;
+    if (vpEl && typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(
+        (entries) => {
+          const visible = entries.some((entry) => entry.isIntersecting);
+          inViewport = visible;
+          if (!visible && rafId !== 0) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+          } else if (visible) {
+            wakeLoop();
+          }
+        },
+        { threshold: 0.01 },
+      );
+      io.observe(vpEl);
+    }
+
+    wakeLoop();
+
     return () => {
       alive = false;
-      cancelAnimationFrame(rafId);
+      wakeRenderRef.current = () => {};
+      document.removeEventListener('visibilitychange', onVisChange);
+      io?.disconnect();
+      if (rafId !== 0) cancelAnimationFrame(rafId);
     };
   }, []);
 
-  // Hit-testing on collected stars & completed bond arcs (works in BOTH Cluster & Timeline modes!)
+  // Sync hover tooltip DOM position without triggering React re-renders on pointer move
+  const positionHoverCard = useCallback((x: number, y: number) => {
+    const el = hoverCardRef.current;
+    if (!el) return;
+    const { width, height } = sceneStateRef.current.viewportSize;
+    el.style.left = `${clamp(x + 18, 12, Math.max(12, width - 256))}px`;
+    el.style.top = `${clamp(y - 38, 12, Math.max(12, height - 110))}px`;
+  }, []);
+
+  useEffect(() => {
+    if (hoveredCharId && hoverPosRef.current) {
+      positionHoverCard(hoverPosRef.current.x, hoverPosRef.current.y);
+    }
+  }, [hoveredCharId, positionHoverCard]);
+
+  // Hit-testing on collected stars & completed bond arcs (works in BOTH Cluster & Timeline modes)
   const hitTest = useCallback(
     (localX: number, localY: number, isTouch: boolean) => {
       const { width: w, height: h } = viewportSize;
@@ -834,7 +1058,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     const y = e.clientY - rect.top;
     const g = gestureRef.current;
 
-    // Emit delicate golden pointer stardust motes while sweeping across the sky!
     if (!reducedMotion && !lowPowerMode && e.pointerType !== 'touch') {
       const now = performance.now();
       if (now - lastDustMsRef.current > 36) {
@@ -860,9 +1083,16 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       }
       const hit = hitTest(x, y, false);
       const nextHover = hit?.kind === 'star' ? hit.id : null;
+      hoverPosRef.current = nextHover ? { x, y } : null;
+      if (nextHover) {
+        positionHoverCard(x, y);
+      }
       setHoveredCharId((prev) => (prev === nextHover ? prev : nextHover));
-      setHoverScreenPos(nextHover ? { x, y } : null);
-      renderDirtyRef.current = true;
+      if (!reducedMotion && !lowPowerMode) {
+        requestRender();
+      } else if (nextHover !== sceneStateRef.current.hoveredCharId) {
+        requestRender();
+      }
       return;
     }
 
@@ -884,7 +1114,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       camRef.current.zoom = nextZoom;
       g.moved = true;
       setZoomDisplay(Math.round((nextZoom / base) * 100));
-      renderDirtyRef.current = true;
+      requestRender();
       return;
     }
 
@@ -899,7 +1129,7 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     camRef.current.ty = clamp(camRef.current.ty - dy / z, -640, 640);
     camRef.current.x = camRef.current.tx;
     camRef.current.y = camRef.current.ty;
-    renderDirtyRef.current = true;
+    requestRender();
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -927,7 +1157,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
       setTourCaption(null);
       const hit = hitTest(x, y, e.pointerType === 'touch');
 
-      // Send a golden celestial sonar wave from click point!
       if (!reducedMotion) {
         const cam = camRef.current;
         const wx = cam.x + (x - rect.width / 2) / cam.zoom;
@@ -942,7 +1171,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         soundEngine.playClick();
         const now = performance.now();
         const prev = lastClickStarRef.current;
-        // Double-click on a lit star opens its full 3D card modal immediately!
         if (prev && prev.id === hit.id && now - prev.timeMs < 420 && CHARACTER_MAP[hit.id]) {
           lastClickStarRef.current = null;
           onInspectCharacter(CHARACTER_MAP[hit.id]);
@@ -958,16 +1186,16 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
           focusBond(bond, false);
         }
       }
-      renderDirtyRef.current = true;
+      requestRender();
     }
   };
 
   const handlePointerLeave = () => {
     camRef.current.ttiltX = 0;
     camRef.current.ttiltY = 0;
+    hoverPosRef.current = null;
     setHoveredCharId(null);
-    setHoverScreenPos(null);
-    renderDirtyRef.current = true;
+    requestRender();
   };
 
   // Smooth wheel zoom toward cursor
@@ -994,11 +1222,11 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
         camRef.current.y = camRef.current.ty;
       }
       setZoomDisplay(Math.round((newZ / base) * 100));
-      renderDirtyRef.current = true;
+      requestRender();
     };
     canvas.addEventListener('wheel', onWheel, { passive: false });
     return () => canvas.removeEventListener('wheel', onWheel);
-  }, [reducedMotion]);
+  }, [reducedMotion, requestRender]);
 
   const stepZoom = (ratio: number) => {
     soundEngine.playClick();
@@ -1007,18 +1235,8 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
     camRef.current.tzoom = next;
     if (reducedMotion) camRef.current.zoom = next;
     setZoomDisplay(Math.round((next / base) * 100));
-    renderDirtyRef.current = true;
+    requestRender();
   };
-
-  const visibleSidebarBonds = useMemo(() => {
-    const baseList =
-      sidebarMode === 'lit'
-        ? completedBonds
-        : sidebarMode === 'clues'
-          ? explorationClueBonds
-          : CHARACTER_BONDS;
-    return baseList.filter((b) => bondCategoryFilter === 'all' || b.category === bondCategoryFilter);
-  }, [bondCategoryFilter, completedBonds, explorationClueBonds, sidebarMode]);
 
   const hoveredChar = hoveredCharId ? CHARACTER_MAP[hoveredCharId] : null;
   const hoveredBondCount = useMemo(
@@ -1052,7 +1270,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
             </p>
           </div>
 
-          {/* Primary Interactive Controls: Cluster/Timeline Morph + Auto Tour + Mist + Low Power */}
           <div className="flex flex-wrap items-center gap-1.5">
             <div className="flex items-center gap-0.5 rounded-full bg-white/8 p-0.5 border border-[#d6b368]/30">
               <button
@@ -1219,7 +1436,6 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
       {/* ================= MAIN STAGE: CELESTIAL SKY (8 cols) + MUSEUM DOSSIER (4 cols) ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-12">
-        {/* Left: Grand Celestial Observatory Viewport */}
         <div className="lg:col-span-8 relative border-b lg:border-b-0 lg:border-r border-[#d6b368]/20 bg-[#080d1a]">
           <div
             ref={viewportRef}
@@ -1233,6 +1449,16 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
                 className="absolute inset-0 w-full h-full block pointer-events-none"
               />
             )}
+            <canvas
+              ref={backdropCanvasRef}
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full block pointer-events-none"
+            />
+            <canvas
+              ref={dynamicCanvasRef}
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full block pointer-events-none"
+            />
             <canvas
               ref={overlayCanvasRef}
               data-testid="constellation-canvas"
@@ -1270,13 +1496,14 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
               )}
             </div>
 
-            {/* Floating Glassmorphic Hover Preview Card right over the hovered lit star */}
-            {hoveredChar && hoverScreenPos && !tourActive && (
+            {/* Floating Glassmorphic Hover Preview Card positioned via ref */}
+            {hoveredChar && !tourActive && (
               <div
+                ref={hoverCardRef}
                 className="pointer-events-none absolute z-20 hidden sm:flex items-center gap-2.5 w-60 rounded-2xl border border-[#e6c26e]/60 bg-[#101729]/92 px-3 py-2.5 text-[#f7efdc] shadow-[0_14px_34px_rgba(4,8,18,0.65)] backdrop-blur-md transition-opacity"
                 style={{
-                  left: clamp(hoverScreenPos.x + 18, 12, Math.max(12, viewportSize.width - 256)),
-                  top: clamp(hoverScreenPos.y - 38, 12, Math.max(12, viewportSize.height - 110)),
+                  left: clamp((hoverPosRef.current?.x ?? 0) + 18, 12, Math.max(12, viewportSize.width - 256)),
+                  top: clamp((hoverPosRef.current?.y ?? 0) - 38, 12, Math.max(12, viewportSize.height - 110)),
                 }}
               >
                 <CharacterMiniAvatar
@@ -1421,397 +1648,25 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
           )}
         </div>
 
-        {/* Right: Museum Observatory Dossier & Bond Chain Log (Warm Ivory Editorial Contrast!) */}
-        <div
-          ref={inspectorRef}
-          className="lg:col-span-4 scroll-mt-20 p-5 bg-[#fbf9f4] text-[#1f1912] flex flex-col justify-between min-h-[440px]"
-        >
-          {selectedBond ? (
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedBondId(null);
-                    setSelectedCharId(null);
-                  }}
-                  className="text-xs font-semibold text-[#7d5816] hover:underline cursor-pointer"
-                >
-                  ← 返回星图总览
-                </button>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                    unlockedBondIds.has(selectedBond.id)
-                      ? 'bg-[#fff5d4] text-[#8c5e0a] border border-[#dfba5c]'
-                      : 'bg-[#f1ebdc] text-[#6d6252] border border-[#dcd2be]'
-                  }`}
-                >
-                  {unlockedBondIds.has(selectedBond.id) ? '✦ 羁绊已点亮' : '星雾探索中'}
-                </span>
-              </div>
-
-              <h3 className="text-xl font-bold text-[#1f1912] mt-2">{selectedBond.name}</h3>
-              <div className="font-mono-archival text-[10px] tracking-[0.16em] text-[#8a7657] mt-0.5">
-                {selectedBond.englishName}
-              </div>
-
-              <p className="mt-3 text-[13px] text-[#4c4235] leading-relaxed bg-[#f5f0e5] rounded-xl p-3.5 border border-[#e5dcc9]">
-                {unlockedBondIds.has(selectedBond.id)
-                  ? selectedBond.lore
-                  : `集齐全部 ${selectedBond.characterIds.length} 位连线星辰后，将在天球仪中点亮此组星链并解锁完整典故。`}
-              </p>
-
-              {unlockedBondIds.has(selectedBond.id) && (
-                <button
-                  type="button"
-                  data-testid="btn-replay-bond-lighting"
-                  onClick={() => triggerBondLighting(selectedBond)}
-                  className="mt-3 w-full inline-flex items-center justify-center gap-1.5 rounded-full border border-[#d6b365] bg-[#fff8e4] hover:bg-[#ffefc4] py-2 text-xs font-bold text-[#82550a] transition-colors cursor-pointer"
-                >
-                  <Sparkles size={13} aria-hidden="true" />
-                  <span>重播星链点亮演出</span>
-                </button>
-              )}
-
-              <div className="mt-4">
-                <div className="text-[11px] font-bold text-[#6e6250] mb-2">
-                  羁绊星辰成员（{selectedBond.characterIds.filter((id) => ownedIdSet.has(id)).length}/
-                  {selectedBond.characterIds.length}）
-                </div>
-                <div className="space-y-2">
-                  {selectedBond.characterIds.map((cid) => {
-                    const c = CHARACTER_MAP[cid];
-                    if (!c) return null;
-                    const owned = ownedIdSet.has(cid);
-                    const rMeta = RARITY_DISPLAY_META[c.rarity];
-                    return owned ? (
-                      <button
-                        key={cid}
-                        type="button"
-                        onClick={() => onInspectCharacter(c)}
-                        className="w-full text-left flex items-center justify-between gap-2.5 p-2 rounded-xl border bg-[#fffdf8] border-[#dfd4be] hover:border-[#b8892e] transition-all cursor-pointer"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <CharacterMiniAvatar
-                            char={c}
-                            sizeClass="w-9 h-9"
-                            borderColor={rMeta.color}
-                            idPrefix="bond"
-                          />
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-[#1f1912] truncate">{c.name}</div>
-                            <div className="text-[10px] text-[#7a6f5e] truncate">{c.era}</div>
-                          </div>
-                        </div>
-                        <span
-                          className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold"
-                          style={{ color: rMeta.color, backgroundColor: rMeta.bg }}
-                        >
-                          {c.rarity} · 检视
-                        </span>
-                      </button>
-                    ) : (
-                      <div
-                        key={cid}
-                        className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl border border-dashed border-[#d9ceb8] bg-[#f5f0e5]/70"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            aria-hidden="true"
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#cfc2a8] bg-[#ebe3d3] font-display text-xs font-bold text-[#7c6d56]"
-                          >
-                            ?
-                          </span>
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-[#5c5040]">未观测星辰</div>
-                            <div className="text-[10.5px] text-[#7d6f5b] truncate">
-                              线索：{DOMAIN_LABELS[c.domain]} · {c.region.split('/')[0].trim()} · {c.era}
-                            </div>
-                          </div>
-                        </div>
-                        <span className="shrink-0 rounded-full bg-[#e8e0cf] px-2 py-0.5 text-[10px] font-bold text-[#786b58]">
-                          {c.rarity}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="mt-5 p-3.5 rounded-xl bg-[#f7f2e6] border border-[#e3d7be]">
-                <div className="text-[11px] font-bold text-[#6b5529]">羁绊点亮奖励</div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-[#3d3326]">
-                  <span className="px-2 py-0.5 rounded bg-[#fffdf8] border border-[#e0d4bc]">
-                    +{selectedBond.rewardCoins} 馆藏币
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-[#fffdf8] border border-[#e0d4bc]">
-                    +{selectedBond.rewardXp} XP
-                  </span>
-                  {selectedBond.rewardPackId && PACK_MAP[selectedBond.rewardPackId] && (
-                    <span className="px-2 py-0.5 rounded bg-[#fff6d6] border border-[#dfb85a] text-[#85580a]">
-                      赠「{PACK_MAP[selectedBond.rewardPackId].name}」
-                    </span>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  data-testid="btn-claim-bond"
-                  disabled={!unlockedBondIds.has(selectedBond.id) || claimedBondIds.includes(selectedBond.id)}
-                  onClick={() => onClaimBond(selectedBond.id)}
-                  className={`mt-3 w-full py-2.5 rounded-full text-xs font-bold transition-all ${
-                    claimedBondIds.includes(selectedBond.id)
-                      ? 'bg-[#e6efe9] text-[#286e4c] border border-[#b8dac6] cursor-default'
-                      : unlockedBondIds.has(selectedBond.id)
-                        ? 'bg-[#1f1a14] hover:bg-[#362b1c] text-[#ffefc2] shadow-sm cursor-pointer'
-                        : 'bg-[#e7e0d2] text-[#968b7a] cursor-not-allowed'
-                  }`}
-                >
-                  {claimedBondIds.includes(selectedBond.id)
-                    ? '✓ 已领取该羁绊奖励'
-                    : unlockedBondIds.has(selectedBond.id)
-                      ? '✦ 立即领取羁绊奖励'
-                      : '集齐全部连线星辰后可领取'}
-                </button>
-              </div>
-            </div>
-          ) : selectedChar ? (
-            <div>
-              <div className="mb-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCharId(null)}
-                  className="text-xs font-semibold text-[#7d5816] hover:underline cursor-pointer"
-                >
-                  ← 返回星图总览
-                </button>
-              </div>
-              <div className="flex items-center gap-3">
-                <CharacterMiniAvatar
-                  char={selectedChar}
-                  sizeClass="w-14 h-14"
-                  borderColor={RARITY_DISPLAY_META[selectedChar.rarity].color}
-                  idPrefix="sel"
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="inline-block px-2 py-0.5 rounded text-[10px] font-bold"
-                      style={{
-                        color: RARITY_DISPLAY_META[selectedChar.rarity].color,
-                        backgroundColor: RARITY_DISPLAY_META[selectedChar.rarity].bg,
-                      }}
-                    >
-                      {RARITY_DISPLAY_META[selectedChar.rarity].label}
-                    </span>
-                    <span className="text-[10.5px] text-[#7c6d56]">{DOMAIN_LABELS[selectedChar.domain]}</span>
-                  </div>
-                  <h3 className="text-lg font-bold text-[#1f1912] mt-0.5 truncate">{selectedChar.name}</h3>
-                  <div className="text-[11px] text-[#7a6f5e] truncate">{selectedChar.epithet}</div>
-                </div>
-              </div>
-
-              <p className="mt-3.5 text-xs text-[#4f4538] leading-relaxed bg-[#f5f0e5] rounded-xl p-3 border border-[#e5dcc9]">
-                {selectedChar.bio}
-              </p>
-
-              <div className="mt-4">
-                <div className="text-[11px] font-bold text-[#6e6250] mb-2">
-                  关联星图羁绊（{relatedBondsForSelectedChar.length}）
-                </div>
-                {relatedBondsForSelectedChar.length === 0 ? (
-                  <p className="rounded-xl border border-[#e8e0cf] bg-[#faf7f0] p-3 text-xs text-[#7a6d5a]">
-                    此星辰为独立文明坐标，在{DOMAIN_LABELS[selectedChar.domain]}星团中独立闪耀。
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {relatedBondsForSelectedChar.map((b) => {
-                      const unlocked = unlockedBondIds.has(b.id);
-                      const have = b.characterIds.filter((id) => ownedIdSet.has(id)).length;
-                      return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => focusBond(b, false)}
-                          className="w-full text-left p-2.5 rounded-xl bg-[#fffdf8] hover:bg-[#faf3e2] border border-[#e0d6c2] transition-colors cursor-pointer flex items-center justify-between gap-2"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-[#1f1912] truncate">{b.name}</div>
-                            <div className="text-[10.5px] text-[#7a6f5e] truncate">
-                              进度 {have}/{b.characterIds.length}
-                            </div>
-                          </div>
-                          <span className={`shrink-0 text-[10.5px] font-bold ${unlocked ? 'text-[#9e690c]' : 'text-[#7d6f5b]'}`}>
-                            {unlocked ? '✦ 已点亮' : '查看线索'}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onInspectCharacter(selectedChar)}
-                className="mt-5 w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs font-bold cursor-pointer shadow-sm"
-              >
-                <Eye size={14} aria-hidden="true" />
-                <span>打开 3D 人物闪卡详情</span>
-              </button>
-            </div>
-          ) : (
-            <div className="flex flex-col h-full">
-              <div>
-                <h3 className="text-base font-bold text-[#1f1912]">观测台星链典籍</h3>
-                <p className="text-xs text-[#6e6250] mt-1 leading-relaxed">
-                  可切换「五大星团 / 时空星轨」，点击星辰或双击直看 3D 卡，也可开启「星海巡游」自动赏析。
-                </p>
-
-                <div role="tablist" aria-label="羁绊日志筛选" className="mt-3 grid grid-cols-3 gap-1 rounded-xl bg-[#efe9dc] p-1">
-                  {[
-                    { id: 'lit' as const, label: `已点亮 (${completedBonds.length})` },
-                    { id: 'clues' as const, label: `探索线索 (${explorationClueBonds.length})` },
-                    { id: 'all' as const, label: `全部 (${CHARACTER_BONDS.length})` },
-                  ].map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={sidebarMode === item.id}
-                      onClick={() => setSidebarMode(item.id)}
-                      className={`rounded-lg py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                        sidebarMode === item.id ? 'bg-[#1f1a14] text-[#fff6e2]' : 'text-[#5e5242] hover:text-[#1f1912]'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-2.5 flex flex-wrap gap-1">
-                  {(Object.entries(BOND_CATEGORY_LABELS) as [keyof typeof BOND_CATEGORY_LABELS, string][]).map(
-                    ([cat, label]) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => setBondCategoryFilter(cat)}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold border transition-colors cursor-pointer ${
-                          bondCategoryFilter === cat
-                            ? 'bg-[#8c6014] text-[#fffaf0] border-[#8c6014]'
-                            : 'bg-[#fbf9f4] text-[#6d6252] border-[#dfd6c4] hover:border-[#b89756]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ),
-                  )}
-                </div>
-
-                {/* Bond Cards with Visual Mini-Avatar Constellation Chains! */}
-                <div className="mt-3 space-y-2 max-h-[410px] overflow-y-auto pr-1">
-                  {visibleSidebarBonds.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-[#dfd6c4] bg-[#faf7f0] p-4 text-center text-xs text-[#7a6d5a]">
-                      {sidebarMode === 'lit'
-                        ? '该分类下暂未点亮完整星链，可切至「探索线索」追踪即将成型的文明羁绊。'
-                        : '当前分类暂无条目。'}
-                    </p>
-                  ) : (
-                    visibleSidebarBonds.map((b) => {
-                      const unlocked = unlockedBondIds.has(b.id);
-                      const claimed = claimedBondIds.includes(b.id);
-                      const ownedMembers = b.characterIds.filter((id) => ownedIdSet.has(id));
-                      return (
-                        <div
-                          key={b.id}
-                          data-testid={`bond-chip-${b.id}`}
-                          onClick={() => focusBond(b, unlocked)}
-                          className={`p-3 rounded-xl border transition-all cursor-pointer ${
-                            unlocked && !claimed
-                              ? 'bg-[#fff7dc] border-[#ddb34e] shadow-xs'
-                              : unlocked
-                                ? 'bg-[#f7f2e7] border-[#dfd3bc] hover:border-[#b88b34]'
-                                : 'bg-[#faf7f0]/80 border-[#e8e0cf] hover:border-[#cbbca0]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: unlocked ? b.color : '#bfb39c' }}
-                              />
-                              <span className="text-xs font-bold text-[#1f1912] truncate">{b.name}</span>
-                              <span className="font-mono-archival text-[10px] tabular-nums text-[#7a6f5e]">
-                                {ownedMembers.length}/{b.characterIds.length}
-                              </span>
-                            </div>
-
-                            {unlocked && !claimed ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onClaimBond(b.id);
-                                }}
-                                className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#1f1a14] text-[#ffefc2] text-[10.5px] font-bold cursor-pointer"
-                              >
-                                领取
-                              </button>
-                            ) : unlocked ? (
-                              <span className="shrink-0 text-[10.5px] font-bold text-[#2b7350]">✓ 已领</span>
-                            ) : (
-                              <span className="shrink-0 text-[10.5px] text-[#8c7f6c]">线索</span>
-                            )}
-                          </div>
-
-                          {/* Visual Connected Member Avatar Chain */}
-                          <div className="mt-2 flex items-center gap-1 overflow-x-auto">
-                            {b.characterIds.map((cid, idx) => {
-                              const c = CHARACTER_MAP[cid];
-                              const owned = ownedIdSet.has(cid);
-                              return (
-                                <React.Fragment key={cid}>
-                                  {idx > 0 && (
-                                    <span
-                                      className="h-[1.5px] w-2.5 shrink-0 rounded-full"
-                                      style={{ backgroundColor: unlocked ? b.color : '#d2c7b2' }}
-                                    />
-                                  )}
-                                  {owned && c ? (
-                                    <div className="flex items-center gap-1 rounded-full bg-white/85 border border-[#e0d6c2] pr-2 pl-0.5 py-0.5 shrink-0">
-                                      <CharacterMiniAvatar
-                                        char={c}
-                                        sizeClass="w-5 h-5"
-                                        borderColor={RARITY_DISPLAY_META[c.rarity].color}
-                                        idPrefix={`chip-${b.id}`}
-                                      />
-                                      <span className="text-[10px] font-semibold text-[#2d2419]">{c.name}</span>
-                                    </div>
-                                  ) : (
-                                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-[#c7bba4] bg-[#efe8da] text-[10px] font-bold text-[#857864]">
-                                      ?
-                                    </span>
-                                  )}
-                                </React.Fragment>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-4 pt-3 border-t border-[#e8e0cf] text-[10.5px] text-[#8a7e6c] flex items-center justify-between gap-2">
-            <span>{atlasMode === 'timeline' ? '时空年表星轨 · 按年代排列' : '五大文明星团 · 天球仪坐标'}</span>
-            <span className="font-mono-archival tabular-nums">
-              {ownedStarNodes.length}/{CHARACTER_CATALOG.length} 星辰
-            </span>
-          </div>
-        </div>
+        <ConstellationDossierSidebar
+          inspectorRef={inspectorRef}
+          atlasMode={atlasMode}
+          ownedStarCount={ownedStarNodes.length}
+          ownedIdSet={ownedIdSet}
+          unlockedBondIds={unlockedBondIds}
+          claimedBondIds={claimedBondIds}
+          completedBonds={completedBonds}
+          explorationClueBonds={explorationClueBonds}
+          selectedBond={selectedBond}
+          selectedChar={selectedChar}
+          relatedBondsForSelectedChar={relatedBondsForSelectedChar}
+          onClearSelection={clearSelection}
+          onClearSelectedChar={clearSelectedChar}
+          onTriggerBondLighting={triggerBondLighting}
+          onFocusBond={focusBond}
+          onClaimBond={onClaimBond}
+          onInspectCharacter={onInspectCharacter}
+        />
       </div>
     </div>
   );
