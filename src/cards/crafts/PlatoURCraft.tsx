@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
 /**
@@ -55,12 +56,7 @@ export const PLATO_UR_CRAFT: CharacterCardCraftSpec = {
   renderFrontPlate: ({ idSuffix }) => (
     <>
       {/* ===== LAYER 1: DUAL-TONE CAVE-TO-SUNLIGHT FRAME, FIVE PLATONIC SOLIDS & CAVE ARCH ===== */}
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        fill="none"
-        aria-hidden="true"
-      >
+      <FrontEtching>
         <defs>
           {/* Dual-tone architectural gradient: Radiant upper sky-gold -> twilight indigo -> lower cave shadow */}
           <linearGradient id={`pl-dual-frame-${idSuffix}`} x1="0%" y1="0%" x2="0%" y2="100%">
@@ -286,12 +282,12 @@ export const PLATO_UR_CRAFT: CharacterCardCraftSpec = {
         >
           ΑΓΕΩΜΕΤΡΗΤΟΣ ΜΗΔΕΙΣ ΕΙΣΙΤΩ
         </text>
-      </svg>
+      </FrontEtching>
 
       {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
           Hidden head-on; awakens in alabaster-gold & celestial-sky gleam when tilted! */}
       <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-        <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+        <LatentFoil>
           <defs>
             <linearGradient id={`pl-latent-foil-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fffbe8" stopOpacity="0.98" />
@@ -429,17 +425,12 @@ export const PLATO_UR_CRAFT: CharacterCardCraftSpec = {
               ACADEMY · CCCLXXXVII BCE
             </text>
           </g>
-        </svg>
+        </LatentFoil>
       </div>
     </>
   ),
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`pl-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#353f75" stopOpacity="0.18" />
@@ -500,6 +491,6 @@ export const PLATO_UR_CRAFT: CharacterCardCraftSpec = {
           <line x1="-19" y1="-6.2" x2="-36.1" y2="-11.7" />
         </g>
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

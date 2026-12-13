@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
 /**
@@ -101,12 +102,7 @@ export const JESUS_UR_CRAFT: CharacterCardCraftSpec = {
     return (
       <>
         {/* ===== LAYER 1: PERMANENT GOTHIC LANCET ARCH, QUATREFOILS, OLIVE BRANCHES & ROSE WINDOW ===== */}
-        <svg
-          viewBox="0 0 344 506"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          fill="none"
-          aria-hidden="true"
-        >
+        <FrontEtching>
           <defs>
             <linearGradient id={`j-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff9e8" stopOpacity="0.95" />
@@ -349,13 +345,13 @@ export const JESUS_UR_CRAFT: CharacterCardCraftSpec = {
           >
             Α · LUX MUNDI · Ω
           </text>
-        </svg>
+        </FrontEtching>
 
         {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
             Hidden head-on; awakens in cathedral gold-leaf & sapphire luminescence on grazing tilt!
             Central portrait face zone strictly protected via radial cutout mask. */}
         <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-          <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+          <LatentFoil>
             <defs>
               <linearGradient id={`j-latent-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#fffdf4" stopOpacity="0.96" />
@@ -541,7 +537,7 @@ export const JESUS_UR_CRAFT: CharacterCardCraftSpec = {
                 SERMON ON THE MOUNT · A.D.
               </text>
             </g>
-          </svg>
+          </LatentFoil>
         </div>
       </>
     );
@@ -550,12 +546,7 @@ export const JESUS_UR_CRAFT: CharacterCardCraftSpec = {
     const twelveAngles = Array.from({ length: 12 }, (_, i) => i * 30);
 
     return (
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-        fill="none"
-        aria-hidden="true"
-      >
+      <BackCrest>
         <defs>
           <linearGradient id={`j-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#26416e" stopOpacity="0.16" />
@@ -625,7 +616,7 @@ export const JESUS_UR_CRAFT: CharacterCardCraftSpec = {
             </g>
           </g>
         </g>
-      </svg>
+      </BackCrest>
     );
   },
 };

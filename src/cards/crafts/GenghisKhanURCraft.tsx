@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
 /**
@@ -107,12 +108,7 @@ export const GENGHISKHAN_UR_CRAFT: CharacterCardCraftSpec = {
   renderFrontPlate: ({ idSuffix }) => (
     <>
       {/* ===== LAYER 1: PERMANENT ULZII ENDLESS KNOTS, SILVER FILIGREE & SULDE-BOW EMBLEM ===== */}
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        fill="none"
-        aria-hidden="true"
-      >
+      <FrontEtching>
         <defs>
           <linearGradient id={`gk-sterling-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#f8fbff" stopOpacity="0.94" />
@@ -276,12 +272,12 @@ export const GENGHISKHAN_UR_CRAFT: CharacterCardCraftSpec = {
         >
           TENGRI · PAX MONGOLICA
         </text>
-      </svg>
+      </FrontEtching>
 
       {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
           Hidden head-on; awakens in windswept silver & sun-bleached Tengri gold when tilted! */}
       <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-        <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+        <LatentFoil>
           <defs>
             <linearGradient id={`gk-latent-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#f5faff" stopOpacity="0.96" />
@@ -480,17 +476,12 @@ export const GENGHISKHAN_UR_CRAFT: CharacterCardCraftSpec = {
               48°N · 108°E → 44°N · 38°E
             </text>
           </g>
-        </svg>
+        </LatentFoil>
       </div>
     </>
   ),
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`gk-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#264a78" stopOpacity="0.18" />
@@ -541,6 +532,6 @@ export const GENGHISKHAN_UR_CRAFT: CharacterCardCraftSpec = {
           <line x1="8" y1="-20" x2="-20" y2="8" strokeWidth="0.75" />
         </g>
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

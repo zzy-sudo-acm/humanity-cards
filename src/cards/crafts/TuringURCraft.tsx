@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -141,12 +142,7 @@ export const TURING_UR_CRAFT: CharacterCardCraftSpec = {
     return (
       <>
         {/* ===== LAYER 1: PERMANENT BLETCHLEY PLATINUM-STEEL, BRASS ROTOR & PAPER-TAPE ENGRAVINGS ===== */}
-        <svg
-          viewBox="0 0 344 506"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          fill="none"
-          aria-hidden="true"
-        >
+        <FrontEtching>
           <defs>
             <linearGradient id={platId} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#f2fffc" stopOpacity="0.94" />
@@ -622,13 +618,13 @@ export const TURING_UR_CRAFT: CharacterCardCraftSpec = {
           >
             M = (Q, Σ, δ, q₀)
           </text>
-        </svg>
+        </FrontEtching>
 
         {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
             Hidden head-on; awakens in liquid platinum, phosphor-emerald & Bletchley brass on tilt!
             Portrait face (x=98..246, y=54..258) remains strictly unobstructed. */}
         <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-          <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+          <LatentFoil>
             <defs>
               <linearGradient id={latentId} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
@@ -914,7 +910,7 @@ export const TURING_UR_CRAFT: CharacterCardCraftSpec = {
               strokeDasharray="6 8"
               opacity="0.64"
             />
-          </svg>
+          </LatentFoil>
         </div>
       </>
     );
@@ -922,12 +918,7 @@ export const TURING_UR_CRAFT: CharacterCardCraftSpec = {
   renderBackWatermark: ({ idSuffix }) => {
     const backSealId = `tu-back-seal-${idSuffix}`;
     return (
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-        fill="none"
-        aria-hidden="true"
-      >
+      <BackCrest>
         <defs>
           <linearGradient id={backSealId} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#1b4d5c" stopOpacity="0.18" />
@@ -990,7 +981,7 @@ export const TURING_UR_CRAFT: CharacterCardCraftSpec = {
             <line key={x} x1={x} y1="236" x2={x} y2="252" strokeWidth="0.55" strokeOpacity="0.55" />
           ))}
         </g>
-      </svg>
+      </BackCrest>
     );
   },
 };

@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -98,12 +99,7 @@ export const QINSHIHUANG_UR_CRAFT: CharacterCardCraftSpec = {
   renderFrontPlate: ({ idSuffix }) => (
     <>
       {/* ===== LAYER 1: PERMANENT CAST BRONZE PANLONG FRETWORK, STANDARD RULER & BANLIANG COIN ===== */}
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        fill="none"
-        aria-hidden="true"
-      >
+      <FrontEtching>
         <defs>
           <linearGradient id={`qsh-bronze-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#fff2c8" stopOpacity="0.94" />
@@ -340,12 +336,12 @@ export const QINSHIHUANG_UR_CRAFT: CharacterCardCraftSpec = {
         >
           书同文 · 车同轨 · 统一度量衡
         </text>
-      </svg>
+      </FrontEtching>
 
       {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
           Hidden head-on; awakens in molten bronze & cinnabar-gold relief when tilted! */}
       <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-        <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+        <LatentFoil>
           <defs>
             <linearGradient id={`qsh-latent-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff7d8" stopOpacity="0.96" />
@@ -612,17 +608,12 @@ export const QINSHIHUANG_UR_CRAFT: CharacterCardCraftSpec = {
               QIN DYNASTY · 221 BCE
             </text>
           </g>
-        </svg>
+        </LatentFoil>
       </div>
     </>
   ),
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`qsh-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#8c2b20" stopOpacity="0.18" />
@@ -655,6 +646,6 @@ export const QINSHIHUANG_UR_CRAFT: CharacterCardCraftSpec = {
         />
         <path d="M 80 318 Q 172 296 264 318" strokeWidth="0.75" opacity="0.7" />
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

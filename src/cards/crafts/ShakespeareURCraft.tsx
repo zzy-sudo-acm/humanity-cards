@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -125,12 +126,7 @@ export const SHAKESPEARE_UR_CRAFT: CharacterCardCraftSpec = {
   renderFrontPlate: ({ idSuffix }) => (
     <>
       {/* ===== LAYER 1: PERMANENT ETCHED PROSCENIUM ARCH, DRAPERY & THEATRICAL EMBLEM ===== */}
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        fill="none"
-        aria-hidden="true"
-      >
+      <FrontEtching>
         <defs>
           <linearGradient id={`sh-brass-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#fff6d6" stopOpacity="0.94" />
@@ -332,12 +328,12 @@ export const SHAKESPEARE_UR_CRAFT: CharacterCardCraftSpec = {
         >
           FIRST FOLIO · 1623
         </text>
-      </svg>
+      </FrontEtching>
 
       {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
           Hidden head-on; awakens in Elizabethan liquid-gold & rose-crimson gleam when tilted! */}
       <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-        <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+        <LatentFoil>
           <defs>
             <linearGradient id={`sh-latent-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff9e2" stopOpacity="0.96" />
@@ -531,17 +527,12 @@ export const SHAKESPEARE_UR_CRAFT: CharacterCardCraftSpec = {
               BANKSIDE · LONDON · MDCXXIII
             </text>
           </g>
-        </svg>
+        </LatentFoil>
       </div>
     </>
   ),
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`sh-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#8c1d31" stopOpacity="0.18" />
@@ -595,6 +586,6 @@ export const SHAKESPEARE_UR_CRAFT: CharacterCardCraftSpec = {
         {/* Crown crest at apex */}
         <path d="M 158 130 L 155 117 L 165 123 L 172 113 L 179 123 L 189 117 L 186 130 Z" strokeWidth="0.95" />
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

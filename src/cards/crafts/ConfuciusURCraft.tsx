@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -106,12 +107,7 @@ export const CONFUCIUS_UR_CRAFT: CharacterCardCraftSpec = {
     return (
       <>
         {/* ===== LAYER 1: PERMANENT CELADON-JADE, CEREMONIAL BRONZE & CINNABAR PLATE ===== */}
-        <svg
-          viewBox="0 0 344 506"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          fill="none"
-          aria-hidden="true"
-        >
+        <FrontEtching>
           <defs>
             <linearGradient id={`cf-jade-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#f7ebd0" stopOpacity="0.95" />
@@ -471,13 +467,13 @@ export const CONFUCIUS_UR_CRAFT: CharacterCardCraftSpec = {
           >
             仁 · 义 · 礼 · 智 · 信
           </text>
-        </svg>
+        </FrontEtching>
 
         {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
             Hidden head-on; awakens in jade-gold & antique bronze relief on grazing tilt!
             Portrait center (x=96..248, y=72..268) remains strictly clean. */}
         <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-          <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+          <LatentFoil>
             <defs>
               <linearGradient id={`cf-latent-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#fff9e2" stopOpacity="0.96" />
@@ -619,18 +615,13 @@ export const CONFUCIUS_UR_CRAFT: CharacterCardCraftSpec = {
                 );
               })}
             </g>
-          </svg>
+          </LatentFoil>
         </div>
       </>
     );
   },
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`cf-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#355242" stopOpacity="0.18" />
@@ -692,6 +683,6 @@ export const CONFUCIUS_UR_CRAFT: CharacterCardCraftSpec = {
           </g>
         ))}
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

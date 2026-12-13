@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -138,12 +139,7 @@ export const MARX_UR_CRAFT: CharacterCardCraftSpec = {
     return (
       <>
         {/* ===== LAYER 1: PERMANENT CAST-STEEL, MOLTEN COPPER & CONSTRUCTIVIST PLATE ===== */}
-        <svg
-          viewBox="0 0 344 506"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          fill="none"
-          aria-hidden="true"
-        >
+        <FrontEtching>
           <defs>
             <linearGradient id={`mx-steel-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#f2eee6" stopOpacity="0.95" />
@@ -392,13 +388,13 @@ export const MARX_UR_CRAFT: CharacterCardCraftSpec = {
           >
             M — C — M′ · 1867
           </text>
-        </svg>
+        </FrontEtching>
 
         {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
             Hidden head-on; awakens in cast-silver & molten crimson-copper relief on grazing tilt!
             Portrait center (x=96..248, y=72..268) remains strictly unobstructed. */}
         <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-          <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+          <LatentFoil>
             <defs>
               <linearGradient id={`mx-latent-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#fff8ed" stopOpacity="0.96" />
@@ -531,18 +527,13 @@ export const MARX_UR_CRAFT: CharacterCardCraftSpec = {
                 strokeOpacity="0.68"
               />
             </g>
-          </svg>
+          </LatentFoil>
         </div>
       </>
     );
   },
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`mx-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#282b36" stopOpacity="0.18" />
@@ -593,6 +584,6 @@ export const MARX_UR_CRAFT: CharacterCardCraftSpec = {
           <path d="M 9 -2 C 20 -9, 36 -11, 52 -6 M 9 6 C 20 -1, 36 -3, 52 2" strokeWidth="0.65" />
         </g>
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

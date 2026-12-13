@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -80,12 +81,7 @@ export const GUTENBERG_UR_CRAFT: CharacterCardCraftSpec = {
   renderFrontPlate: ({ idSuffix }) => (
     <>
       {/* ===== LAYER 1: PERMANENT PRINTER REGISTRATION MARKS, 42-LINE RAILS & PRESS EMBLEM ===== */}
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        fill="none"
-        aria-hidden="true"
-      >
+      <FrontEtching>
         <defs>
           <linearGradient id={`gu-pewter-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#f5f3ec" stopOpacity="0.94" />
@@ -322,12 +318,12 @@ export const GUTENBERG_UR_CRAFT: CharacterCardCraftSpec = {
         >
           MAINZ · 1455 PRESS
         </text>
-      </svg>
+      </FrontEtching>
 
       {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
           Hidden head-on; awakens in cast lead-silver, parchment-gold & rubric vermilion when tilted! */}
       <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-        <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+        <LatentFoil>
           <defs>
             <linearGradient id={`gu-latent-metal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
@@ -530,17 +526,12 @@ export const GUTENBERG_UR_CRAFT: CharacterCardCraftSpec = {
               Ars Artificialiter Scribendi · Moguntiae
             </text>
           </g>
-        </svg>
+        </LatentFoil>
       </div>
     </>
   ),
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`gu-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#464b57" stopOpacity="0.18" />
@@ -594,6 +585,6 @@ export const GUTENBERG_UR_CRAFT: CharacterCardCraftSpec = {
           <circle cx="6" cy="14" r="2" />
         </g>
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

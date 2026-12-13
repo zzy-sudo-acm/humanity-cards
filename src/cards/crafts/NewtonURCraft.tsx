@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -40,12 +41,7 @@ export const NEWTON_UR_CRAFT: CharacterCardCraftSpec = {
   renderFrontPlate: ({ idSuffix }) => (
     <>
       {/* ===== LAYER 1: PERMANENT FINE ETCHED 24K GOLD FILIGREE & GLASS PRISM ===== */}
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        fill="none"
-        aria-hidden="true"
-      >
+      <FrontEtching>
         <defs>
           <linearGradient id={`n-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#fff4cd" stopOpacity="0.92" />
@@ -241,12 +237,12 @@ export const NEWTON_UR_CRAFT: CharacterCardCraftSpec = {
         >
           F = G·m₁m₂ / r²
         </text>
-      </svg>
+      </FrontEtching>
 
       {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
           Hidden head-on; awakens smoothly in liquid gold & silver-prism sheen when tilted! */}
       <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-        <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+        <LatentFoil>
           <defs>
             <linearGradient id={`n-latent-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff8dc" stopOpacity="0.95" />
@@ -364,17 +360,12 @@ export const NEWTON_UR_CRAFT: CharacterCardCraftSpec = {
             <line x1="0" y1="-18" x2="0" y2="18" />
             <polygon points="0,-11 3,-3 11,0 3,3 0,11 -3,3 -11,0 -3,-3" fill="rgba(255, 244, 200, 0.35)" />
           </g>
-        </svg>
+        </LatentFoil>
       </div>
     </>
   ),
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`n-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#9c7224" stopOpacity="0.16" />
@@ -388,6 +379,6 @@ export const NEWTON_UR_CRAFT: CharacterCardCraftSpec = {
         <ellipse cx="172" cy="242" rx="128" ry="44" transform="rotate(-18 172 242)" />
         <polygon points="172,196 202,256 142,256" strokeWidth="0.85" />
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

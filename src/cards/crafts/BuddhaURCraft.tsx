@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -89,12 +90,7 @@ export const BUDDHA_UR_CRAFT: CharacterCardCraftSpec = {
     return (
       <>
         {/* ===== LAYER 1: PERMANENT GANDHARA & DUNHUANG SAFFRON-GOLD ENGRAVINGS ===== */}
-        <svg
-          viewBox="0 0 344 506"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          fill="none"
-          aria-hidden="true"
-        >
+        <FrontEtching>
           <defs>
             <linearGradient id={`b-saffron-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff6d8" stopOpacity="0.94" />
@@ -377,13 +373,13 @@ export const BUDDHA_UR_CRAFT: CharacterCardCraftSpec = {
           >
             缘起性空 · 八正道
           </text>
-        </svg>
+        </FrontEtching>
 
         {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
             Hidden head-on; awakens in Dunhuang saffron-pearl gold when tilted into grazing light!
             Portrait face zone remains strictly protected via smooth radial cutout mask. */}
         <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-          <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+          <LatentFoil>
             <defs>
               <linearGradient id={`b-latent-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#fffaf0" stopOpacity="0.96" />
@@ -518,7 +514,7 @@ export const BUDDHA_UR_CRAFT: CharacterCardCraftSpec = {
                 BODH GAYA · c. 528 BCE
               </text>
             </g>
-          </svg>
+          </LatentFoil>
         </div>
       </>
     );
@@ -528,12 +524,7 @@ export const BUDDHA_UR_CRAFT: CharacterCardCraftSpec = {
     const sixteenPetals = Array.from({ length: 16 }, (_, i) => i * 22.5);
 
     return (
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-        fill="none"
-        aria-hidden="true"
-      >
+      <BackCrest>
         <defs>
           <linearGradient id={`b-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#8c4f14" stopOpacity="0.16" />
@@ -574,7 +565,7 @@ export const BUDDHA_UR_CRAFT: CharacterCardCraftSpec = {
           <circle cx="0" cy="0" r="13" strokeWidth="1.05" />
           <circle cx="0" cy="0" r="5.5" strokeWidth="0.8" />
         </g>
-      </svg>
+      </BackCrest>
     );
   },
 };

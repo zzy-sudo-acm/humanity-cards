@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -97,12 +98,7 @@ export const EINSTEIN_UR_CRAFT: CharacterCardCraftSpec = {
     return (
       <>
         {/* ===== LAYER 1: PERMANENT MERCURY-TITANIUM SPACETIME METRIC & EINSTEIN RING ===== */}
-        <svg
-          viewBox="0 0 344 506"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          fill="none"
-          aria-hidden="true"
-        >
+        <FrontEtching>
           <defs>
             <linearGradient id={`ein-merc-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#eff8ff" stopOpacity="0.94" />
@@ -334,13 +330,13 @@ export const EINSTEIN_UR_CRAFT: CharacterCardCraftSpec = {
           >
             E = mc²
           </text>
-        </svg>
+        </FrontEtching>
 
         {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
             Hidden head-on; awakens in mercury-cyan & starlight-gold relief on grazing tilt!
             Portrait zone (x=100..244, y=75..265) remains strictly clean. */}
         <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-          <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+          <LatentFoil>
             <defs>
               <linearGradient id={`ein-latent-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
@@ -491,18 +487,13 @@ export const EINSTEIN_UR_CRAFT: CharacterCardCraftSpec = {
               strokeDasharray="4 4"
               opacity="0.72"
             />
-          </svg>
+          </LatentFoil>
         </div>
       </>
     );
   },
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`ein-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#1e2f4f" stopOpacity="0.18" />
@@ -529,6 +520,6 @@ export const EINSTEIN_UR_CRAFT: CharacterCardCraftSpec = {
         <circle cx="172" cy="236" r="108" strokeDasharray="4 6" strokeWidth="0.85" />
         <circle cx="172" cy="236" r="76" strokeWidth="0.7" opacity="0.75" />
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

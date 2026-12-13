@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
 interface OrganRailPipeSpec {
@@ -80,12 +81,7 @@ export const BACH_UR_CRAFT: CharacterCardCraftSpec = {
     return (
       <>
         {/* ===== LAYER 1: PERMANENT BAROQUE ORGAN SPIRES, SCROLLWORK & B-A-C-H STAFF ===== */}
-        <svg
-          viewBox="0 0 344 506"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          fill="none"
-          aria-hidden="true"
-        >
+        <FrontEtching>
           <defs>
             <linearGradient id={`bc-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff9e4" stopOpacity="0.95" />
@@ -399,13 +395,13 @@ export const BACH_UR_CRAFT: CharacterCardCraftSpec = {
           >
             S.D.G. · BWV 1080
           </text>
-        </svg>
+        </FrontEtching>
 
         {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
             Hidden head-on; awakens in burnished organ pewter-gold relief on grazing tilt!
             Portrait center (x=100..244, y=75..265) remains strictly clean. */}
         <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-          <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+          <LatentFoil>
             <defs>
               <linearGradient id={`bc-latent-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#fffdf2" stopOpacity="0.96" />
@@ -650,7 +646,7 @@ export const BACH_UR_CRAFT: CharacterCardCraftSpec = {
               strokeWidth="1.2"
               opacity="0.72"
             />
-          </svg>
+          </LatentFoil>
         </div>
       </>
     );
@@ -674,12 +670,7 @@ export const BACH_UR_CRAFT: CharacterCardCraftSpec = {
     ];
 
     return (
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-        fill="none"
-        aria-hidden="true"
-      >
+      <BackCrest>
         <defs>
           <linearGradient id={`bc-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#33261d" stopOpacity="0.18" />
@@ -725,7 +716,7 @@ export const BACH_UR_CRAFT: CharacterCardCraftSpec = {
             </g>
           </g>
         </g>
-      </svg>
+      </BackCrest>
     );
   },
 };

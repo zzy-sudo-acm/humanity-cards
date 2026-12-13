@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
 const GREEK_KEY_CORNER = (
@@ -107,12 +108,7 @@ export const ARISTOTLE_UR_CRAFT: CharacterCardCraftSpec = {
   renderFrontPlate: ({ idSuffix }) => (
     <>
       {/* ===== LAYER 1: PERMANENT ETCHED HELLENIC MEANDER, DORIC COLUMNS & SYLLOGISM TRI-RING ===== */}
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        fill="none"
-        aria-hidden="true"
-      >
+      <FrontEtching>
         <defs>
           <linearGradient id={`ar-bronze-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#fff4d6" stopOpacity="0.92" />
@@ -271,12 +267,12 @@ export const ARISTOTLE_UR_CRAFT: CharacterCardCraftSpec = {
         >
           A → B, B → C ⊢ A → C
         </text>
-      </svg>
+      </FrontEtching>
 
       {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
           Hidden head-on; awakens in burnished bronze-gold relief when tilted into grazing light! */}
       <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-        <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+        <LatentFoil>
           <defs>
             <linearGradient id={`ar-latent-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff8e0" stopOpacity="0.96" />
@@ -458,17 +454,12 @@ export const ARISTOTLE_UR_CRAFT: CharacterCardCraftSpec = {
               LYCEUM · CCCXXXV BCE
             </text>
           </g>
-        </svg>
+        </LatentFoil>
       </div>
     </>
   ),
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`ar-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#8c5820" stopOpacity="0.18" />
@@ -517,6 +508,6 @@ export const ARISTOTLE_UR_CRAFT: CharacterCardCraftSpec = {
           <path d="M -30 42 Q 0 38 30 42" strokeWidth="0.85" />
         </g>
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

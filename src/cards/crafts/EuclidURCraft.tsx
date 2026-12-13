@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -60,12 +61,7 @@ export const EUCLID_UR_CRAFT: CharacterCardCraftSpec = {
     return (
       <>
         {/* ===== LAYER 1: PERMANENT MILLED PLATINUM-BRASS GEOMETRIC ENGRAVINGS ===== */}
-        <svg
-          viewBox="0 0 344 506"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          fill="none"
-          aria-hidden="true"
-        >
+        <FrontEtching>
           <defs>
             <linearGradient id={`eu-plat-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#f5f9ff" stopOpacity="0.94" />
@@ -345,13 +341,13 @@ export const EUCLID_UR_CRAFT: CharacterCardCraftSpec = {
           >
             a² + b² = c² · Q.E.D.
           </text>
-        </svg>
+        </FrontEtching>
 
         {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
             Hidden head-on; awakens in platinum-sapphire & brass relief on grazing tilt!
             Portrait zone (x=100..244, y=75..265) remains strictly clean. */}
         <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-          <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+          <LatentFoil>
             <defs>
               <linearGradient id={`eu-latent-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
@@ -532,18 +528,13 @@ export const EUCLID_UR_CRAFT: CharacterCardCraftSpec = {
               strokeWidth="1.5"
               opacity="0.78"
             />
-          </svg>
+          </LatentFoil>
         </div>
       </>
     );
   },
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`eu-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#264470" stopOpacity="0.16" />
@@ -576,6 +567,6 @@ export const EUCLID_UR_CRAFT: CharacterCardCraftSpec = {
         <line x1="176" y1="187" x2="212" y2="306" strokeWidth="1.1" />
         <path d="M 142 266 Q 172 280 202 266" strokeWidth="0.85" />
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

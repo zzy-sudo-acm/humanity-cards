@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -209,12 +210,7 @@ export const DARWIN_UR_CRAFT: CharacterCardCraftSpec = {
   renderFrontPlate: ({ idSuffix }) => (
     <>
       {/* ===== LAYER 1: PERMANENT VICTORIAN COPPERPLATE NATURALIST ENGRAVINGS ===== */}
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        fill="none"
-        aria-hidden="true"
-      >
+      <FrontEtching>
         <defs>
           <linearGradient id={`d-brass-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#f8efc8" stopOpacity="0.92" />
@@ -437,12 +433,12 @@ export const DARWIN_UR_CRAFT: CharacterCardCraftSpec = {
         >
           I THINK · TREE OF LIFE
         </text>
-      </svg>
+      </FrontEtching>
 
       {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
           Hidden head-on; awakens smoothly in liquid botanical-gold & verdigris sheen when tilted! */}
       <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-        <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+        <LatentFoil>
           <defs>
             <linearGradient id={`d-latent-foil-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff9dc" stopOpacity="0.96" />
@@ -732,17 +728,12 @@ export const DARWIN_UR_CRAFT: CharacterCardCraftSpec = {
             <path d="M 292 310 C 303 303 312 298 320 292" strokeWidth="0.7" />
             <path d="M 301 304 L 303 295 M 309 299 L 311 292 M 304 303 L 312 304" strokeWidth="0.52" />
           </g>
-        </svg>
+        </LatentFoil>
       </div>
     </>
   ),
   renderBackWatermark: ({ idSuffix }) => (
-    <svg
-      viewBox="0 0 344 506"
-      className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-      fill="none"
-      aria-hidden="true"
-    >
+    <BackCrest>
       <defs>
         <linearGradient id={`d-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
           <stop offset="0%" stopColor="#3d6954" stopOpacity="0.18" />
@@ -775,6 +766,6 @@ export const DARWIN_UR_CRAFT: CharacterCardCraftSpec = {
         <path d="M 241 276 L 253 268 M 244 258 L 257 252 M 245 240 L 257 236 M 242 222 L 253 218 M 236 205 L 245 201" strokeWidth="0.75" />
         <path d="M 241 276 L 230 270 M 244 258 L 232 253 M 245 240 L 233 237 M 242 222 L 231 221" strokeWidth="0.7" />
       </g>
-    </svg>
+    </BackCrest>
   ),
 };

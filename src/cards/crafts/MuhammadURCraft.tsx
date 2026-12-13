@@ -1,3 +1,4 @@
+import { BackCrest, FrontEtching, LatentFoil } from '../CraftLayers';
 import React from 'react';
 import type { CharacterCardCraftSpec } from '../cardCraftRegistry';
 
@@ -249,12 +250,7 @@ export const MUHAMMAD_UR_CRAFT: CharacterCardCraftSpec = {
     return (
       <>
         {/* ===== LAYER 1: PERMANENT OTTOMAN TEZHIP GOLD FILIGREE, MIHRAB ARCH & ASTROLABE ===== */}
-        <svg
-          viewBox="0 0 344 506"
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-          fill="none"
-          aria-hidden="true"
-        >
+        <FrontEtching>
           <defs>
             <linearGradient id={`m-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#fff7d8" stopOpacity="0.96" />
@@ -526,13 +522,13 @@ export const MUHAMMAD_UR_CRAFT: CharacterCardCraftSpec = {
               NOOR · HIJRA 622
             </text>
           </g>
-        </svg>
+        </FrontEtching>
 
         {/* ===== LAYER 2: ANGLE-GATED LATENT HOT-FOIL ENGRAVINGS =====
             Virtually invisible head-on; awakens in luminous 24K Ottoman gold, lapis-azure &
             sanctuary-emerald relief when tilted into grazing light! */}
         <div className="ur-latent-foil-layer z-20" aria-hidden="true">
-          <svg viewBox="0 0 344 506" className="w-full h-full" fill="none">
+          <LatentFoil>
             <defs>
               <linearGradient id={`m-latent-gold-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#fff9e2" stopOpacity="0.96" />
@@ -680,7 +676,7 @@ export const MUHAMMAD_UR_CRAFT: CharacterCardCraftSpec = {
               strokeWidth="1.9"
               opacity="0.85"
             />
-          </svg>
+          </LatentFoil>
         </div>
       </>
     );
@@ -697,12 +693,7 @@ export const MUHAMMAD_UR_CRAFT: CharacterCardCraftSpec = {
     const octagonPts = buildPolygonPoints(cx, cy, 8, 108, Math.PI / 8);
 
     return (
-      <svg
-        viewBox="0 0 344 506"
-        className="absolute inset-0 w-full h-full pointer-events-none z-0 ur-back-latent-crest"
-        fill="none"
-        aria-hidden="true"
-      >
+      <BackCrest>
         <defs>
           <linearGradient id={`m-back-seal-${idSuffix}`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#194582" stopOpacity="0.18" />
@@ -746,7 +737,7 @@ export const MUHAMMAD_UR_CRAFT: CharacterCardCraftSpec = {
           <polygon points={buildStarPolygonPoints(cx, cy, 8, 24, 10)} strokeWidth="0.85" />
           <circle cx={cx} cy={cy} r="6.5" strokeWidth="0.85" />
         </g>
-      </svg>
+      </BackCrest>
     );
   },
 };
