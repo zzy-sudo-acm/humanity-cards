@@ -327,42 +327,50 @@ const CHIBI_SPECS: Record<string, SpecTuple> = {
   'CHAR-198': ['olive', 'curly-fluffy', '#4f3a2c', 'goatee', 'tricorn', 'none', 'wink', 'joy', 'baroque-coat', '#785544', '#f2dfb8', 'compass-map', ['🧭', '丝', '★']],
 };
 
-export function getChibiProfile(character: CharacterCardDefinition): ChibiProfile {
-  const tuple = CHIBI_SPECS[character.id];
-  if (tuple) {
-    return {
-      skin: tuple[0],
-      hairStyle: tuple[1],
-      hairColor: tuple[2],
-      beard: tuple[3],
-      hat: tuple[4],
-      glasses: tuple[5],
-      eyes: tuple[6],
-      mouth: tuple[7],
-      outfit: tuple[8],
-      outfitPrimary: tuple[9],
-      outfitSecondary: tuple[10],
-      prop: tuple[11],
-      doodles: tuple[12],
-      isFemale: tuple[13],
-    };
-  }
+const profileCache = new Map<string, ChibiProfile>();
 
-  // Fallback for any future SR/R/N character added to the catalog
-  const isEastAsia = character.region.includes('中国') || character.region.includes('日本');
-  return {
-    skin: isEastAsia ? 'warm' : 'fair',
-    hairStyle: isEastAsia ? 'scholar-bun' : 'short-parted',
-    hairColor: isEastAsia ? '#2e2825' : '#57463a',
-    beard: 'none',
-    hat: isEastAsia ? 'han-guan' : 'none',
-    glasses: 'none',
-    eyes: 'sparkle',
-    mouth: 'smile',
-    outfit: isEastAsia ? 'hanfu-scholar' : 'victorian-suit',
-    outfitPrimary: '#52657a',
-    outfitSecondary: '#efe4cc',
-    prop: character.domain === 'math' ? 'math-cube' : character.domain === 'science' ? 'flask' : 'quill-book',
-    doodles: ['✦', '★', '◈'],
-  };
+export function getChibiProfile(character: CharacterCardDefinition): ChibiProfile {
+  const cached = profileCache.get(character.id);
+  if (cached) return cached;
+
+  const tuple = CHIBI_SPECS[character.id];
+  const profile: ChibiProfile = tuple
+    ? {
+        skin: tuple[0],
+        hairStyle: tuple[1],
+        hairColor: tuple[2],
+        beard: tuple[3],
+        hat: tuple[4],
+        glasses: tuple[5],
+        eyes: tuple[6],
+        mouth: tuple[7],
+        outfit: tuple[8],
+        outfitPrimary: tuple[9],
+        outfitSecondary: tuple[10],
+        prop: tuple[11],
+        doodles: tuple[12],
+        isFemale: tuple[13],
+      }
+    : (() => {
+        // Fallback for any future SR/R/N character added to the catalog
+        const isEastAsia = character.region.includes('中国') || character.region.includes('日本');
+        return {
+          skin: isEastAsia ? 'warm' : 'fair',
+          hairStyle: isEastAsia ? 'scholar-bun' : 'short-parted',
+          hairColor: isEastAsia ? '#2e2825' : '#57463a',
+          beard: 'none',
+          hat: isEastAsia ? 'han-guan' : 'none',
+          glasses: 'none',
+          eyes: 'sparkle',
+          mouth: 'smile',
+          outfit: isEastAsia ? 'hanfu-scholar' : 'victorian-suit',
+          outfitPrimary: '#52657a',
+          outfitSecondary: '#efe4cc',
+          prop: character.domain === 'math' ? 'math-cube' : character.domain === 'science' ? 'flask' : 'quill-book',
+          doodles: ['✦', '★', '◈'],
+        };
+      })();
+
+  profileCache.set(character.id, profile);
+  return profile;
 }

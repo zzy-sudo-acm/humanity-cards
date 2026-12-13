@@ -34,6 +34,7 @@
   max-height: calc(100dvh - 1rem);
   overflow-x: hidden;
   overscroll-behavior: contain;
+  contain: layout style;
   border-radius: 1rem;
   background: #fbf9f3;
   color: #282119;
@@ -197,6 +198,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  contain: layout style;
   border-radius: 1rem;
   padding: 0.85rem;
   transition:

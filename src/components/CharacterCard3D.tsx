@@ -614,7 +614,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
 
           {/* ================= FRONT FACE ================= */}
           <div
-            className={`ur-card-face ${frontChassisClass}`}
+            className={`ur-card-face ur-card-face-front ${frontChassisClass}`}
             style={{
               ...craft?.chassisStyle,
               transform: thumbnail ? undefined : `translateZ(${halfDepth.toFixed(2)}px)`,
@@ -634,7 +634,7 @@ export const CharacterCard3D: React.FC<CharacterCard3DProps> = ({
             >
               {/* Portrait Zone: Q-version Chibi Illustration for SR/R/N, Museum Oil Painting for UR/SSR/EX */}
               {isChibiTier ? (
-                <ChibiPortraitArt character={character} idSuffix={idSuffix} variant="card" />
+                <ChibiPortraitArt character={character} idSuffix={idSuffix} variant="card" lazy={thumbnail} />
               ) : (
                 <>
                   <img
