@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { CameraRig } from '../cameraRig';
+import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -936,21 +936,11 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
   const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
   const [cinematicRafActive, setCinematicRafActive] = useState(true);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const cameraContainerRef = useRef<HTMLDivElement>(null);
-  const cameraRef = useRef(new CameraRig());
-  const windSparksRef = useRef<WindSpark[]>([]);
-  const motesRef = useRef<SteppeMote[]>([]);
-  const skippedRef = useRef(false);
-  const triumphNotifiedRef = useRef(false);
-  const onReachedTriumphRef = useRef(onReachedTriumph);
-  onReachedTriumphRef.current = onReachedTriumph;
+  const timeline = useUrTimeline(onReachedTriumph);
+  const { canvasRef, cameraContainerRef, camera } = timeline;
 
   const jumpToQuietTriumph = useCallback(() => {
-    skippedRef.current = true;
-    soundEngine.stopCinematicAudio();
-    cameraRef.current.reset();
-    motesRef.current = [];
+    timeline.skip();
     setBeat('triumph');
     setDarknessLevel(0);
     setDawnRadius(1);
@@ -961,17 +951,12 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
     setHeaderVisible(true);
     setControlsReady(true);
     setCinematicRafActive(false);
-    if (!triumphNotifiedRef.current) {
-      triumphNotifiedRef.current = true;
-      onReachedTriumphRef.current();
-    }
-  }, []);
+    timeline.notify();
+  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    skippedRef.current = false;
-    triumphNotifiedRef.current = false;
     setHeroFlipped(false);
     setCinematicRafActive(false);
     setBeat('act1');
@@ -983,42 +968,28 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
     setControlsReady(false);
     soundEngine.playUrThemeCue('genghiskhan', 'act1');
 
-    const t1 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('act2');
-      setAct2MarginaliaAlpha(0.88);
-      soundEngine.playUrThemeCue('genghiskhan', 'act2');
-    }, 750);
-
-    const t2 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('act4');
-      setAct2MarginaliaAlpha(0);
-      setDarknessLevel(0);
-      setDawnRadius(1);
-      setEpigraphMode('tengri');
-      setCardVisible(true);
-      setHeaderVisible(true);
-      soundEngine.playUrThemeCue('genghiskhan', 'act4');
-    }, 1550);
-
-    const t3 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('triumph');
-      setControlsReady(true);
-      if (!triumphNotifiedRef.current) {
-        triumphNotifiedRef.current = true;
-        onReachedTriumphRef.current();
+    return timeline.reduced(
+      [750, () => {
+        setBeat('act2');
+        setAct2MarginaliaAlpha(0.88);
+        soundEngine.playUrThemeCue('genghiskhan', 'act2');
+      }],
+      [1550, () => {
+        setBeat('act4');
+        setAct2MarginaliaAlpha(0);
+        setDarknessLevel(0);
+        setDawnRadius(1);
+        setEpigraphMode('tengri');
+        setCardVisible(true);
+        setHeaderVisible(true);
+        soundEngine.playUrThemeCue('genghiskhan', 'act4');
+      }],
+      () => {
+        setBeat('triumph');
+        setControlsReady(true);
       }
-    }, 2200);
-
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(t3);
-      soundEngine.stopCinematicAudio();
-    };
-  }, [reducedMotion, runId]);
+    );
+  }, [reducedMotion, runId, timeline]);
 
   // Full wall-clock-synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1028,8 +999,6 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    skippedRef.current = false;
-    triumphNotifiedRef.current = false;
     setHeroFlipped(false);
     setBeat('extract');
     setCardVisible(false);
@@ -1042,13 +1011,12 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
     setAct2MarginaliaAlpha(0);
     setCinematicRafActive(true);
 
-    const camera = cameraRef.current;
     camera.reset();
-    motesRef.current = [];
+    let activeMotes: SteppeMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
     // Seed sweeping silver steppe wind streaks
-    windSparksRef.current = Array.from({ length: 48 }, () => ({
+    const windSparks: WindSpark[] = Array.from({ length: 48 }, () => ({
       x: Math.random() * initSize.w,
       y: initSize.h * (0.08 + Math.random() * 0.8),
       vx: 160 + Math.random() * 240,
@@ -1078,42 +1046,17 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
           kind: i % 3 === 0 ? 'spark' : i % 3 === 1 ? 'diamond' : 'star',
         });
       }
-      motesRef.current = list;
+      activeMotes = list;
     };
 
-    const fired = {
-      extract: false,
-      breach: false,
-      act1: false,
-      act2: false,
-      act2PanShift: false,
-      act3: false,
-      act4: false,
-      cardEmerge: false,
-      headerReveal: false,
-      triumph: false,
-    };
-
-    const startTs = performance.now();
-    let lastTs = startTs;
-    let rafId = 0;
+    const fired = { ...createCueFlags(), act2PanShift: false };
 
     let lastDarkness = -1;
     let lastDawn = -1;
     let lastBloom = -1;
     let lastMarginalia = -1;
 
-    const tick = (now: number) => {
-      if (skippedRef.current) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        return;
-      }
-
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-      const elapsed = Math.max(0, (now - startTs) / 1000);
-
-      const { w, h } = syncHighDpiCanvas(canvas, ctx);
+    return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.48;
 
@@ -1179,17 +1122,11 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
         setBeat('triumph');
         setHeaderVisible(true);
         setControlsReady(true);
-        if (!triumphNotifiedRef.current) {
-          triumphNotifiedRef.current = true;
-          onReachedTriumphRef.current();
-        }
+        timeline.notify();
       }
 
       // ===== 2. CAMERA RIG UPDATE =====
-      const cam = camera.update(dt, false);
-      if (cameraContainerRef.current) {
-        cameraContainerRef.current.style.transform = `translate3d(${(cam.tx + cam.impulseX).toFixed(2)}px, ${(cam.ty + cam.impulseY).toFixed(2)}px, 0) scale(${cam.scale.toFixed(4)})`;
-      }
+      timeline.moveCamera(dt);
 
       // ===== 3. BACKDROP DARKNESS, RADIAL DAWN, CLIMAX BLOOM & MARGINALIA =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
@@ -1245,7 +1182,7 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
 
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        for (const sp of windSparksRef.current) {
+        for (const sp of windSparks) {
           sp.x += sp.vx * (0.7 + windIntensity * 0.65) * dt;
           sp.y += (sp.vy + Math.sin(elapsed * 2.5 + sp.phase) * 14) * dt;
           if (sp.x > w + 40) {
@@ -1355,10 +1292,10 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
 
       // --- ACT 4 -> TRIUMPH: SILVER STEPPE WIND-SPARKS SETTLING CLEANLY ---
       let motesStillAlive = false;
-      if (elapsed >= T_ACT4 && motesRef.current.length > 0) {
+      if (elapsed >= T_ACT4 && activeMotes.length > 0) {
         const alive: SteppeMote[] = [];
         const drag = Math.exp(-dt * 2.5);
-        for (const m of motesRef.current) {
+        for (const m of activeMotes) {
           m.age += dt;
           if (m.age >= m.maxAge) continue;
           m.vx = m.vx * drag + 16 * dt; // gentle breeze carry
@@ -1400,27 +1337,14 @@ export const GenghisKhanRevealStage: React.FC<RevealStageProps> = ({
           }
           alive.push(m);
         }
-        motesRef.current = alive;
+        activeMotes = alive;
         motesStillAlive = alive.length > 0;
       }
 
       // Stop rAF completely once Triumph settles (0% idle canvas CPU!)
-      if (fired.triumph && (!motesStillAlive || elapsed >= T_TRIUMPH + 1.8)) {
-        ctx.clearRect(0, 0, w, h);
-        setCinematicRafActive(false);
-        return;
-      }
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      soundEngine.stopCinematicAudio();
-    };
-  }, [reducedMotion, runId]);
+      return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
+    }, () => setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline]);
 
   const showSkip = beat !== 'triumph';
   const isBreached = beat !== 'extract';

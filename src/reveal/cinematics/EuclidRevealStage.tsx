@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { CameraRig } from '../cameraRig';
+import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -743,21 +743,11 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
   const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
   const [cinematicRafActive, setCinematicRafActive] = useState(true);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const cameraContainerRef = useRef<HTMLDivElement>(null);
-  const cameraRef = useRef(new CameraRig());
-  const dustRef = useRef<AmbientDust[]>([]);
-  const motesRef = useRef<EuclidMote[]>([]);
-  const skippedRef = useRef(false);
-  const triumphNotifiedRef = useRef(false);
-  const onReachedTriumphRef = useRef(onReachedTriumph);
-  onReachedTriumphRef.current = onReachedTriumph;
+  const timeline = useUrTimeline(onReachedTriumph);
+  const { canvasRef, cameraContainerRef, camera } = timeline;
 
   const jumpToQuietTriumph = useCallback(() => {
-    skippedRef.current = true;
-    soundEngine.stopCinematicAudio();
-    cameraRef.current.reset();
-    motesRef.current = [];
+    timeline.skip();
     setBeat('triumph');
     setDarknessLevel(0);
     setDawnRadius(1);
@@ -768,17 +758,12 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
     setHeaderVisible(true);
     setControlsReady(true);
     setCinematicRafActive(false);
-    if (!triumphNotifiedRef.current) {
-      triumphNotifiedRef.current = true;
-      onReachedTriumphRef.current();
-    }
-  }, []);
+    timeline.notify();
+  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    skippedRef.current = false;
-    triumphNotifiedRef.current = false;
     setHeroFlipped(false);
     setCinematicRafActive(false);
     setBeat('act1');
@@ -790,42 +775,28 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
     setControlsReady(false);
     soundEngine.playUrThemeCue('euclid', 'act1');
 
-    const t1 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('act2');
-      setAct2MarginaliaAlpha(0.86);
-      soundEngine.playUrThemeCue('euclid', 'act2');
-    }, 750);
-
-    const t2 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('act4');
-      setAct2MarginaliaAlpha(0);
-      setDarknessLevel(0);
-      setDawnRadius(1);
-      setEpigraphMode('eternal');
-      setCardVisible(true);
-      setHeaderVisible(true);
-      soundEngine.playUrThemeCue('euclid', 'act4');
-    }, 1550);
-
-    const t3 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('triumph');
-      setControlsReady(true);
-      if (!triumphNotifiedRef.current) {
-        triumphNotifiedRef.current = true;
-        onReachedTriumphRef.current();
+    return timeline.reduced(
+      [750, () => {
+        setBeat('act2');
+        setAct2MarginaliaAlpha(0.86);
+        soundEngine.playUrThemeCue('euclid', 'act2');
+      }],
+      [1550, () => {
+        setBeat('act4');
+        setAct2MarginaliaAlpha(0);
+        setDarknessLevel(0);
+        setDawnRadius(1);
+        setEpigraphMode('eternal');
+        setCardVisible(true);
+        setHeaderVisible(true);
+        soundEngine.playUrThemeCue('euclid', 'act4');
+      }],
+      () => {
+        setBeat('triumph');
+        setControlsReady(true);
       }
-    }, 2200);
-
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(t3);
-      soundEngine.stopCinematicAudio();
-    };
-  }, [reducedMotion, runId]);
+    );
+  }, [reducedMotion, runId, timeline]);
 
   // Full continuous 4-Act wall-clock timeline + clamped dt physics engine
   useEffect(() => {
@@ -834,8 +805,6 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    skippedRef.current = false;
-    triumphNotifiedRef.current = false;
     setHeroFlipped(false);
     setBeat('extract');
     setCardVisible(false);
@@ -848,9 +817,8 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
     setAct2MarginaliaAlpha(0);
     setCinematicRafActive(true);
 
-    const camera = cameraRef.current;
     camera.reset();
-    motesRef.current = [];
+    let activeMotes: EuclidMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
     // Seed quiet floating marble-silver dust motes
@@ -866,7 +834,6 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
         phase: Math.random() * Math.PI * 2,
       });
     }
-    dustRef.current = dust;
 
     const spawnGeometricMotes = (cx: number, cy: number) => {
       const palette = ['#edf4fc', '#b7d4f6', '#edd492', '#ffffff', '#8ab4e6'];
@@ -888,41 +855,17 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
           kind: i % 3 === 0 ? 'diamond' : 'star',
         });
       }
-      motesRef.current = motes;
+      activeMotes = motes;
     };
 
-    const fired = {
-      extract: false,
-      breach: false,
-      act1: false,
-      act2: false,
-      act3: false,
-      act4: false,
-      cardEmerge: false,
-      headerReveal: false,
-      triumph: false,
-    };
-
-    const startTs = performance.now();
-    let lastTs = startTs;
-    let rafId = 0;
+    const fired = createCueFlags();
 
     let lastDarkness = -1;
     let lastDawn = -1;
     let lastBloom = -1;
     let lastMarginalia = -1;
 
-    const tick = (now: number) => {
-      if (skippedRef.current) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        return;
-      }
-
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-      const elapsed = Math.max(0, (now - startTs) / 1000);
-
-      const { w, h } = syncHighDpiCanvas(canvas, ctx);
+    return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.48;
       const unit = Math.min(w, h);
@@ -984,17 +927,11 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
         setBeat('triumph');
         setHeaderVisible(true);
         setControlsReady(true);
-        if (!triumphNotifiedRef.current) {
-          triumphNotifiedRef.current = true;
-          onReachedTriumphRef.current();
-        }
+        timeline.notify();
       }
 
       // ===== 2. CAMERA RIG UPDATE =====
-      const cam = camera.update(dt, false);
-      if (cameraContainerRef.current) {
-        cameraContainerRef.current.style.transform = `translate3d(${(cam.tx + cam.impulseX).toFixed(2)}px, ${(cam.ty + cam.impulseY).toFixed(2)}px, 0) scale(${cam.scale.toFixed(4)})`;
-      }
+      timeline.moveCamera(dt);
 
       // ===== 3. CONTINUOUS AEGEAN INDIGO DARKNESS -> CARRARA MARBLE DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
@@ -1039,7 +976,7 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
         (1 - smoothstep(T_ACT4 - 0.1, T_ACT4 + 0.35, elapsed));
       if (ambientAlpha > 0.01) {
         ctx.save();
-        for (const d of dustRef.current) {
+        for (const d of dust) {
           d.x += (d.vx + Math.sin(elapsed * 0.7 + d.phase) * 3) * dt;
           d.y += d.vy * dt;
           if (d.y < 10) {
@@ -1302,10 +1239,10 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
 
       // --- ACT 4 & TRIUMPH: GENTLE GEOMETRIC SILVER-GOLD SETTLING MOTES ---
       let motesStillAlive = false;
-      if (elapsed >= T_ACT4 && motesRef.current.length > 0) {
+      if (elapsed >= T_ACT4 && activeMotes.length > 0) {
         const alive: EuclidMote[] = [];
         const drag = Math.exp(-dt * 2.55);
-        for (const m of motesRef.current) {
+        for (const m of activeMotes) {
           m.age += dt;
           if (m.age >= m.maxAge) continue;
           m.vx *= drag;
@@ -1337,27 +1274,14 @@ export const EuclidRevealStage: React.FC<RevealStageProps> = ({
           }
           alive.push(m);
         }
-        motesRef.current = alive;
+        activeMotes = alive;
         motesStillAlive = alive.length > 0;
       }
 
       // Stop rAF completely after Triumph settles so museum inspection runs at 0% idle canvas CPU
-      if (fired.triumph && (!motesStillAlive || elapsed >= T_TRIUMPH + 1.8)) {
-        ctx.clearRect(0, 0, w, h);
-        setCinematicRafActive(false);
-        return;
-      }
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      soundEngine.stopCinematicAudio();
-    };
-  }, [reducedMotion, runId]);
+      return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
+    }, () => setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline]);
 
   const showSkip = beat !== 'triumph';
   const isBreached = beat !== 'extract';

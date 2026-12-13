@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { CameraRig } from '../cameraRig';
+import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -982,22 +982,11 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
   const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
   const [cinematicRafActive, setCinematicRafActive] = useState(true);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const cameraContainerRef = useRef<HTMLDivElement>(null);
-  const cameraRef = useRef(new CameraRig());
-  const embersRef = useRef<CaveEmber[]>([]);
-  const motesRef = useRef<IdealMote[]>([]);
-  const skippedRef = useRef(false);
-  const triumphNotifiedRef = useRef(false);
-  const onReachedTriumphRef = useRef(onReachedTriumph);
-  onReachedTriumphRef.current = onReachedTriumph;
+  const timeline = useUrTimeline(onReachedTriumph);
+  const { canvasRef, cameraContainerRef, camera } = timeline;
 
   const jumpToQuietTriumph = useCallback(() => {
-    skippedRef.current = true;
-    soundEngine.stopCinematicAudio();
-    embersRef.current = [];
-    motesRef.current = [];
-    cameraRef.current.reset();
+    timeline.skip();
     setBeat('triumph');
     setDarknessLevel(0);
     setIdealSkyBlend(1);
@@ -1009,17 +998,12 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
     setHeaderVisible(true);
     setControlsReady(true);
     setCinematicRafActive(false);
-    if (!triumphNotifiedRef.current) {
-      triumphNotifiedRef.current = true;
-      onReachedTriumphRef.current();
-    }
-  }, []);
+    timeline.notify();
+  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    skippedRef.current = false;
-    triumphNotifiedRef.current = false;
     setHeroFlipped(false);
     setCinematicRafActive(false);
     setBeat('act1');
@@ -1034,43 +1018,29 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
     setControlsReady(false);
     soundEngine.playUrThemeCue('plato', 'act1');
 
-    const t1 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('act2');
-      setIdealSkyBlend(1);
-      setAct2MarginaliaAlpha(0.88);
-      soundEngine.playUrThemeCue('plato', 'act2');
-    }, 760);
-
-    const t2 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('act4');
-      setAct2MarginaliaAlpha(0);
-      setDarknessLevel(0);
-      setDawnRadius(1);
-      setEpigraphMode('light');
-      setCardVisible(true);
-      setHeaderVisible(true);
-      soundEngine.playUrThemeCue('plato', 'act4');
-    }, 1540);
-
-    const t3 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('triumph');
-      setControlsReady(true);
-      if (!triumphNotifiedRef.current) {
-        triumphNotifiedRef.current = true;
-        onReachedTriumphRef.current();
+    return timeline.reduced(
+      [760, () => {
+        setBeat('act2');
+        setIdealSkyBlend(1);
+        setAct2MarginaliaAlpha(0.88);
+        soundEngine.playUrThemeCue('plato', 'act2');
+      }],
+      [1540, () => {
+        setBeat('act4');
+        setAct2MarginaliaAlpha(0);
+        setDarknessLevel(0);
+        setDawnRadius(1);
+        setEpigraphMode('light');
+        setCardVisible(true);
+        setHeaderVisible(true);
+        soundEngine.playUrThemeCue('plato', 'act4');
+      }],
+      () => {
+        setBeat('triumph');
+        setControlsReady(true);
       }
-    }, 2200);
-
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(t3);
-      soundEngine.stopCinematicAudio();
-    };
-  }, [reducedMotion, runId]);
+    );
+  }, [reducedMotion, runId, timeline]);
 
   // Full continuous wall-clock synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1080,8 +1050,6 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    skippedRef.current = false;
-    triumphNotifiedRef.current = false;
     setHeroFlipped(false);
     setBeat('extract');
     setCardVisible(false);
@@ -1095,28 +1063,13 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
     setAct2MarginaliaAlpha(0);
     setCinematicRafActive(true);
 
-    const camera = cameraRef.current;
     camera.reset();
+    let activeMotes: IdealMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
-    embersRef.current = seedCaveEmbers(initSize.w, initSize.h, 46);
-    motesRef.current = [];
+    const embers: CaveEmber[] = seedCaveEmbers(initSize.w, initSize.h, 46);
 
-    const fired = {
-      extract: false,
-      breach: false,
-      act1: false,
-      act2: false,
-      act3: false,
-      act4: false,
-      cardEmerge: false,
-      headerReveal: false,
-      triumph: false,
-    };
-
-    const startTs = performance.now();
-    let lastTs = startTs;
-    let rafId = 0;
+    const fired = createCueFlags();
 
     let lastDarkness = -1;
     let lastSkyBlend = -1;
@@ -1124,17 +1077,7 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
     let lastBloom = -1;
     let lastMarginalia = -1;
 
-    const tick = (now: number) => {
-      if (skippedRef.current) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        return;
-      }
-
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-      const elapsed = Math.max(0, (now - startTs) / 1000);
-
-      const { w, h } = syncHighDpiCanvas(canvas, ctx);
+    return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.48;
 
@@ -1181,7 +1124,7 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
         soundEngine.playUrThemeCue('plato', 'act4');
         camera.triggerImpulse(3.1);
         camera.setTarget(1.025, 0, 0);
-        motesRef.current = spawnIdealMotes(cx, cy);
+        activeMotes = spawnIdealMotes(cx, cy);
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
@@ -1197,17 +1140,11 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
         setBeat('triumph');
         setHeaderVisible(true);
         setControlsReady(true);
-        if (!triumphNotifiedRef.current) {
-          triumphNotifiedRef.current = true;
-          onReachedTriumphRef.current();
-        }
+        timeline.notify();
       }
 
       // ===== 2. CAMERA RIG UPDATE =====
-      const cam = camera.update(dt, false);
-      if (cameraContainerRef.current) {
-        cameraContainerRef.current.style.transform = `translate3d(${(cam.tx + cam.impulseX).toFixed(2)}px, ${(cam.ty + cam.impulseY).toFixed(2)}px, 0) scale(${cam.scale.toFixed(4)})`;
-      }
+      timeline.moveCamera(dt);
 
       // ===== 3. BACKDROP: FIRE-LIT CAVE (#120906) -> AEGEAN CERULEAN IDEAL SKY -> PURE SUNLIT DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
@@ -1256,7 +1193,7 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
       if (elapsed >= T_ACT1 - 0.18 && elapsed <= T_ACT2 + 0.65) {
         const a1In = smoothstep(T_ACT1 - 0.12, T_ACT1 + 0.24, elapsed);
         const a1Out = 1 - smoothstep(T_ACT2 + 0.05, T_ACT2 + 0.58, elapsed);
-        drawCaveFireShadowsScene(ctx, w, h, cx, cy, a1In * a1Out, embersRef.current, dt, elapsed);
+        drawCaveFireShadowsScene(ctx, w, h, cx, cy, a1In * a1Out, embers, dt, elapsed);
       }
 
       // --- ACTS 2 & 3: 3D TUNNEL ASCENT OUT OF CAVE -> FIVE 3D PLATONIC SOLIDS -> CONVERGING FRAME ---
@@ -1283,26 +1220,13 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
       // --- ACT 4: SERENE LUMINOUS ALABASTER-GOLD & CERULEAN SETTLING MOTES ---
       let motesStillAlive = false;
       if (elapsed >= T_ACT4) {
-        motesStillAlive = updateAndDrawIdealMotes(ctx, motesRef.current, dt);
+        motesStillAlive = updateAndDrawIdealMotes(ctx, activeMotes, dt);
       }
 
       // Stop rAF completely once triumph is settled
-      if (fired.triumph && (!motesStillAlive || elapsed >= T_TRIUMPH + 1.8)) {
-        ctx.clearRect(0, 0, w, h);
-        setCinematicRafActive(false);
-        return;
-      }
-
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      soundEngine.stopCinematicAudio();
-    };
-  }, [reducedMotion, runId]);
+      return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
+    }, () => setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline]);
 
   const showSkip = beat !== 'triumph';
   const isBreached = beat !== 'extract';

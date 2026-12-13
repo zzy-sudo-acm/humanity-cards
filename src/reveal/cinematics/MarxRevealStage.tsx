@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { CameraRig } from '../cameraRig';
+import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
 import type { RevealStageProps } from '../types';
 import {
   clamp01,
@@ -1003,30 +1003,13 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
   const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
   const [cinematicRafActive, setCinematicRafActive] = useState(!reducedMotion);
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const cameraContainerRef = useRef<HTMLDivElement>(null);
-  const cameraRef = useRef(new CameraRig());
-  const rafIdRef = useRef<number>(0);
-  const skippedRef = useRef(false);
-  const triumphNotifiedRef = useRef(false);
-  const onReachedTriumphRef = useRef(onReachedTriumph);
-  onReachedTriumphRef.current = onReachedTriumph;
+  const timeline = useUrTimeline(onReachedTriumph);
+  const { canvasRef, cameraContainerRef, camera } = timeline;
 
   const jumpToQuietTriumph = useCallback(() => {
-    skippedRef.current = true;
-    if (rafIdRef.current) {
-      cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = 0;
-    }
-    soundEngine.stopCinematicAudio();
-    cameraRef.current.reset();
+    timeline.skip();
     if (cameraContainerRef.current) {
       cameraContainerRef.current.style.transform = '';
-    }
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (canvas && ctx) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
     setBeat('triumph');
     setDarknessLevel(0);
@@ -1038,17 +1021,12 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
     setHeaderVisible(true);
     setControlsReady(true);
     setCinematicRafActive(false);
-    if (!triumphNotifiedRef.current) {
-      triumphNotifiedRef.current = true;
-      onReachedTriumphRef.current();
-    }
-  }, []);
+    timeline.notify();
+  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    skippedRef.current = false;
-    triumphNotifiedRef.current = false;
     setHeroFlipped(false);
     setCinematicRafActive(false);
     setBeat('act1');
@@ -1062,42 +1040,28 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
     setControlsReady(false);
     soundEngine.playUrThemeCue('marx', 'act1');
 
-    const t1 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('act2');
-      setAct2MarginaliaAlpha(0.86);
-      soundEngine.playUrThemeCue('marx', 'act2');
-    }, 750);
-
-    const t2 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('act4');
-      setAct2MarginaliaAlpha(0);
-      setDarknessLevel(0);
-      setDawnRadius(1);
-      setEpigraphMode('light');
-      setCardVisible(true);
-      setHeaderVisible(true);
-      soundEngine.playUrThemeCue('marx', 'act4');
-    }, 1550);
-
-    const t3 = window.setTimeout(() => {
-      if (skippedRef.current) return;
-      setBeat('triumph');
-      setControlsReady(true);
-      if (!triumphNotifiedRef.current) {
-        triumphNotifiedRef.current = true;
-        onReachedTriumphRef.current();
+    return timeline.reduced(
+      [750, () => {
+        setBeat('act2');
+        setAct2MarginaliaAlpha(0.86);
+        soundEngine.playUrThemeCue('marx', 'act2');
+      }],
+      [1550, () => {
+        setBeat('act4');
+        setAct2MarginaliaAlpha(0);
+        setDarknessLevel(0);
+        setDawnRadius(1);
+        setEpigraphMode('light');
+        setCardVisible(true);
+        setHeaderVisible(true);
+        soundEngine.playUrThemeCue('marx', 'act4');
+      }],
+      () => {
+        setBeat('triumph');
+        setControlsReady(true);
       }
-    }, 2200);
-
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(t3);
-      soundEngine.stopCinematicAudio();
-    };
-  }, [reducedMotion, runId]);
+    );
+  }, [reducedMotion, runId, timeline]);
 
   // Full continuous wall-clock-synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1107,8 +1071,6 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    skippedRef.current = false;
-    triumphNotifiedRef.current = false;
     setHeroFlipped(false);
     setBeat('extract');
     setCardVisible(false);
@@ -1121,44 +1083,20 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
     setAct2MarginaliaAlpha(0);
     setCinematicRafActive(true);
 
-    const camera = cameraRef.current;
     camera.reset();
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
     const forgeEmbers = seedForgeEmbers(initSize.w, initSize.h, 46);
     let coolingSparks: CoolingSpark[] = [];
 
-    const fired = {
-      extract: false,
-      breach: false,
-      act1: false,
-      act2: false,
-      act3: false,
-      act4: false,
-      cardEmerge: false,
-      headerReveal: false,
-      triumph: false,
-    };
-
-    const startTs = performance.now();
-    let lastTs = startTs;
+    const fired = createCueFlags();
 
     let lastDarkness = -1;
     let lastDawn = -1;
     let lastBloom = -1;
     let lastMarginalia = -1;
 
-    const tick = (now: number) => {
-      if (skippedRef.current) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        return;
-      }
-
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
-      const elapsed = Math.max(0, (now - startTs) / 1000);
-
-      const { w, h } = syncHighDpiCanvas(canvas, ctx);
+    return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.48;
 
@@ -1219,17 +1157,11 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
         setBeat('triumph');
         setHeaderVisible(true);
         setControlsReady(true);
-        if (!triumphNotifiedRef.current) {
-          triumphNotifiedRef.current = true;
-          onReachedTriumphRef.current();
-        }
+        timeline.notify();
       }
 
       // ===== 2. CAMERA RIG UPDATE =====
-      const cam = camera.update(dt, false);
-      if (cameraContainerRef.current) {
-        cameraContainerRef.current.style.transform = `translate3d(${(cam.tx + cam.impulseX).toFixed(2)}px, ${(cam.ty + cam.impulseY).toFixed(2)}px, 0) scale(${cam.scale.toFixed(4)})`;
-      }
+      timeline.moveCamera(dt);
 
       // ===== 3. BACKDROP DARKNESS, STEEL-CRIMSON-IVORY DAWN & BACK-STAGE CLIMAX BLOOM =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
@@ -1378,26 +1310,9 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
       }
 
       // Once Triumph is reached and forge sparks cool & settle (or safety cap), STOP rAF completely!
-      if (fired.triumph && (!sparksStillAlive || elapsed >= T_TRIUMPH + 1.8)) {
-        ctx.clearRect(0, 0, w, h);
-        rafIdRef.current = 0;
-        setCinematicRafActive(false);
-        return;
-      }
-
-      rafIdRef.current = requestAnimationFrame(tick);
-    };
-
-    rafIdRef.current = requestAnimationFrame(tick);
-
-    return () => {
-      if (rafIdRef.current) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = 0;
-      }
-      soundEngine.stopCinematicAudio();
-    };
-  }, [reducedMotion, runId]);
+      return !fired.triumph || (sparksStillAlive && elapsed < T_TRIUMPH + 1.8);
+    }, () => setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline]);
 
   const showSkip = beat !== 'triumph';
   const isBreached = beat !== 'extract';
