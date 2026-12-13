@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { preloadCharacterCardCraft } from '../cards/urCraftLoaders';
 import { CHARACTER_CATALOG, CHARACTER_MAP } from '../data/charactersCatalog';
 import type { CharacterCardDefinition } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
@@ -79,6 +80,8 @@ export const HumanityApp: React.FC = () => {
   };
 
   const handleOpenGlobalCard = (char: CharacterCardDefinition) => {
+    void preloadCharacterCardCraft(char);
+    void CharacterCard3D.preload();
     setGlobalInspectChar(char);
     setGlobalInspectFlipped(false);
     soundEngine.playClick();
@@ -239,6 +242,7 @@ export const HumanityApp: React.FC = () => {
         onRevealBusyChange={setIsRevealBusy}
         onJumpToVault={() => setActiveTab('vault')}
         onPreviewNewton={() => {
+          void preloadCharacterCardCraft(CHARACTER_MAP['CHAR-001']);
           soundEngine.playClick();
           setDirectReplayChar(CHARACTER_MAP['CHAR-001']);
           setDirectReplayFinish('standard');

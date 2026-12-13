@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Eye, Sparkles } from 'lucide-react';
+import { preloadCharacterCardCraft } from '../../cards/urCraftLoaders';
+import { CharacterCard3D } from '../deferredCards';
 import { PACK_MAP } from '../../config/packs';
 import {
   CHARACTER_BONDS,
@@ -142,6 +144,14 @@ export const ConstellationDossierSidebar: React.FC<ConstellationDossierSidebarPr
                   <button
                     key={cid}
                     type="button"
+                    onPointerEnter={() => {
+                      void preloadCharacterCardCraft(c);
+                      void CharacterCard3D.preload();
+                    }}
+                    onFocus={() => {
+                      void preloadCharacterCardCraft(c);
+                      void CharacterCard3D.preload();
+                    }}
                     onClick={() => onInspectCharacter(c)}
                     className="w-full text-left flex items-center justify-between gap-2.5 p-2 rounded-xl border bg-[#fffdf8] border-[#dfd4be] hover:border-[#b8892e] transition-all cursor-pointer"
                   >
@@ -307,6 +317,14 @@ export const ConstellationDossierSidebar: React.FC<ConstellationDossierSidebarPr
 
           <button
             type="button"
+            onPointerEnter={() => {
+              void preloadCharacterCardCraft(selectedChar);
+              void CharacterCard3D.preload();
+            }}
+            onFocus={() => {
+              void preloadCharacterCardCraft(selectedChar);
+              void CharacterCard3D.preload();
+            }}
             onClick={() => onInspectCharacter(selectedChar)}
             className="mt-5 w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs font-bold cursor-pointer shadow-sm"
           >

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { preloadCharacterCardCrafts } from '../cards/urCraftLoaders';
 import { PACKS, PACK_MAP, PACK_TIER_META } from '../config/packs';
 import type { CharacterRarity } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';
@@ -246,6 +247,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
       }
 
       const cards = outcome.cards.map((card) => ({ ...card, director: resolveRevealDirector(card.character) }));
+      preloadCharacterCardCrafts(cards.map((card) => card.character));
       for (const [index, { character, director }] of cards.entries()) {
         const portrait = new Image();
         portrait.decoding = 'async';

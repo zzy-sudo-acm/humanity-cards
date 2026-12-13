@@ -1,27 +1,30 @@
-import React from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import type { CharacterCardDefinition } from '../data/charactersSchema';
 import type { CardFinish } from '../types/game';
-import { ARISTOTLE_UR_CRAFT } from './crafts/AristotleURCraft';
-import { BACH_UR_CRAFT } from './crafts/BachURCraft';
-import { BUDDHA_UR_CRAFT } from './crafts/BuddhaURCraft';
-import { CONFUCIUS_UR_CRAFT } from './crafts/ConfuciusURCraft';
-import { DARWIN_UR_CRAFT } from './crafts/DarwinURCraft';
-import { DAVINCI_UR_CRAFT } from './crafts/DaVinciURCraft';
-import { EINSTEIN_UR_CRAFT } from './crafts/EinsteinURCraft';
-import { EUCLID_UR_CRAFT } from './crafts/EuclidURCraft';
-import { GENGHISKHAN_UR_CRAFT } from './crafts/GenghisKhanURCraft';
-import { GUTENBERG_UR_CRAFT } from './crafts/GutenbergURCraft';
-import { JESUS_UR_CRAFT } from './crafts/JesusURCraft';
-import { MARX_UR_CRAFT } from './crafts/MarxURCraft';
-import { MUHAMMAD_UR_CRAFT } from './crafts/MuhammadURCraft';
-import { NEWTON_UR_CRAFT } from './crafts/NewtonURCraft';
-import { PLATO_UR_CRAFT } from './crafts/PlatoURCraft';
-import { QINSHIHUANG_UR_CRAFT } from './crafts/QinShiHuangURCraft';
-import { SHAKESPEARE_UR_CRAFT } from './crafts/ShakespeareURCraft';
-import { TURING_UR_CRAFT } from './crafts/TuringURCraft';
 import { buildSsrCharacterCraft } from './ssr/ssrCraftFactory';
 import { buildStandardCharacterCraft } from './standard/standardCraftFactory';
 import { isStandardTierRarity } from './standard/standardTierProfiles';
+import {
+  getCraftRegistryVersion,
+  getRegisteredCardCraft,
+  hasLoadedUrCraft,
+  loadUrCraftById,
+  needsAsyncUrCraft,
+  preloadCharacterCardCraft,
+  preloadCharacterCardCrafts,
+  preloadUrCraftById,
+  registerCharacterCardCraft,
+  subscribeCraftRegistry,
+} from './urCraftLoaders';
+
+export {
+  hasLoadedUrCraft,
+  loadUrCraftById,
+  preloadCharacterCardCraft,
+  preloadCharacterCardCrafts,
+  preloadUrCraftById,
+  registerCharacterCardCraft,
+};
 
 export interface CardOpticalProfile {
   /** Weight of micro-diffraction prismatic sheen outside the protected portrait mask */
@@ -164,46 +167,84 @@ export interface CharacterCardCraftSpec {
   renderBackWatermark?: (ctx: CardCraftRenderContext) => React.ReactNode;
 }
 
-const CRAFT_REGISTRY: Record<string, CharacterCardCraftSpec> = {
-  [NEWTON_UR_CRAFT.id]: NEWTON_UR_CRAFT,
-  [EUCLID_UR_CRAFT.id]: EUCLID_UR_CRAFT,
-  [EINSTEIN_UR_CRAFT.id]: EINSTEIN_UR_CRAFT,
-  [DARWIN_UR_CRAFT.id]: DARWIN_UR_CRAFT,
-  [ARISTOTLE_UR_CRAFT.id]: ARISTOTLE_UR_CRAFT,
-  [PLATO_UR_CRAFT.id]: PLATO_UR_CRAFT,
-  [CONFUCIUS_UR_CRAFT.id]: CONFUCIUS_UR_CRAFT,
-  [MARX_UR_CRAFT.id]: MARX_UR_CRAFT,
-  [BUDDHA_UR_CRAFT.id]: BUDDHA_UR_CRAFT,
-  [JESUS_UR_CRAFT.id]: JESUS_UR_CRAFT,
-  [MUHAMMAD_UR_CRAFT.id]: MUHAMMAD_UR_CRAFT,
-  [DAVINCI_UR_CRAFT.id]: DAVINCI_UR_CRAFT,
-  [BACH_UR_CRAFT.id]: BACH_UR_CRAFT,
-  [SHAKESPEARE_UR_CRAFT.id]: SHAKESPEARE_UR_CRAFT,
-  [GUTENBERG_UR_CRAFT.id]: GUTENBERG_UR_CRAFT,
-  [TURING_UR_CRAFT.id]: TURING_UR_CRAFT,
-  [QINSHIHUANG_UR_CRAFT.id]: QINSHIHUANG_UR_CRAFT,
-  [GENGHISKHAN_UR_CRAFT.id]: GENGHISKHAN_UR_CRAFT,
-};
-
-export function registerCharacterCardCraft(spec: CharacterCardCraftSpec): void {
-  CRAFT_REGISTRY[spec.id] = spec;
-}
+// Per-character memo cache for generated SSR and SR/R/N craft specs
+const derivedCraftCache = new WeakMap<
+  CharacterCardDefinition,
+  Map<string, CharacterCardCraftSpec>
+>();
 
 export function resolveCharacterCardCraft(
   character: CharacterCardDefinition,
   finish?: CardFinish
 ): CharacterCardCraftSpec | null {
   // 1. Flagship bespoke UR crafts (all 18 UR cards preserved 100% intact)
-  if (character.cardCraftId && CRAFT_REGISTRY[character.cardCraftId]) {
-    return CRAFT_REGISTRY[character.cardCraftId];
+  const registered = getRegisteredCardCraft(character.cardCraftId);
+  if (registered) {
+    return registered;
   }
-  // 2. Reusable 4-domain configurable SSR Hall-of-Fame crafts with 3-tier finish optics
+  // 2. Reusable 4-domain configurable SSR Hall-of-Fame crafts (cached per character)
   if (character.rarity === 'SSR') {
-    return buildSsrCharacterCraft(character, finish);
+    let byFinish = derivedCraftCache.get(character);
+    if (!byFinish) {
+      byFinish = new Map();
+      derivedCraftCache.set(character, byFinish);
+    }
+    const key = 'gilded';
+    let spec = byFinish.get(key);
+    if (!spec) {
+      spec = buildSsrCharacterCraft(character, finish);
+      byFinish.set(key, spec);
+    }
+    return spec;
   }
   // 3. Reusable low-tier template crafts for SR (silver-amethyst) / R (satin enamel) / N (archival paper)
   if (isStandardTierRarity(character.rarity)) {
-    return buildStandardCharacterCraft(character, finish);
+    let byFinish = derivedCraftCache.get(character);
+    if (!byFinish) {
+      byFinish = new Map();
+      derivedCraftCache.set(character, byFinish);
+    }
+    const key = finish === 'holo' || finish === 'gilded' ? 'enhanced' : 'standard';
+    let spec = byFinish.get(key);
+    if (!spec) {
+      spec = buildStandardCharacterCraft(character, finish);
+      byFinish.set(key, spec);
+    }
+    return spec;
   }
   return null;
+}
+
+/**
+ * React hook resolving a character's craft specification synchronously when cached
+ * (always synchronous for SSR / SR / R / N / preloaded UR) and transparently triggering
+ * on-demand chunk loading with automatic re-render for uncached UR crafts.
+ */
+export function useCharacterCardCraft(
+  character: CharacterCardDefinition,
+  finish?: CardFinish
+): CharacterCardCraftSpec | null {
+  const craftId = character.cardCraftId;
+  const needsAsyncUr = needsAsyncUrCraft(craftId);
+
+  // Subscribe only to registry version changes; O(1) snapshot check with zero tearing.
+  const version = useSyncExternalStore(
+    subscribeCraftRegistry,
+    getCraftRegistryVersion,
+    getCraftRegistryVersion
+  );
+
+  useEffect(() => {
+    if (!needsAsyncUr || !craftId) return;
+    let active = true;
+    void loadUrCraftById(craftId).catch(() => {
+      // Transient fetch failure is cleared from pendingCraftLoads so a retry or remount can recover.
+      if (!active) return;
+    });
+    return () => {
+      active = false;
+    };
+  }, [craftId, needsAsyncUr, version]);
+
+  return resolveCharacterCardCraft(character, finish);
 }

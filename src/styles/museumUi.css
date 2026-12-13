@@ -207,6 +207,21 @@
     border-color 180ms ease;
 }
 
+.vault-cv-monumental {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px 540px;
+}
+
+.vault-cv-masterpiece {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px 390px;
+}
+
+.vault-cv-standard {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 190px 280px;
+}
+
 .vault-vitrine-card:hover {
   transform: translateY(-3px);
 }

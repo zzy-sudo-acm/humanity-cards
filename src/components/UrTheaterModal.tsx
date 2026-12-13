@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { preloadCharacterCardCraft } from '../cards/urCraftLoaders';
 import {
   SSR_FINISH_LABELS,
   getSsrVisualProfile,
@@ -83,6 +84,8 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
   };
 
   const playCharacter = (char: CharacterCardDefinition, finishOverride?: CardFinish) => {
+    void preloadCharacterCardCraft(char);
+    void CharacterCard3D.preload();
     soundEngine.stopCinematicAudio();
     setInspectChar(null);
     setPlayingChar(char);
@@ -342,6 +345,10 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
               <div
                 key={char.id}
                 data-testid={`ur-theater-card-${char.id}`}
+                onPointerEnter={() => {
+                  void preloadCharacterCardCraft(char);
+                  void CharacterCard3D.preload();
+                }}
                 className="rounded-2xl bg-[#fbf9f4] border border-[#e3d9c5] hover:border-[#c99b3c] p-3 flex items-center gap-3 shadow-[0_4px_14px_rgba(44,34,18,0.05)] transition-all"
               >
                 <img
@@ -350,6 +357,7 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
                   src={char.portraitUrl}
                   alt={char.name}
                   onClick={() => {
+                    void preloadCharacterCardCraft(char);
                     soundEngine.playClick();
                     setInspectChar(char);
                     setInspectFlipped(false);

@@ -1,3 +1,4 @@
+import { preloadCharacterCardCraft } from '../cards/urCraftLoaders';
 import { SSR_FINISH_LABELS } from '../cards/ssr/ssrVisualProfiles';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Check, Play, Search, Sparkles } from 'lucide-react';
@@ -6,7 +7,8 @@ import type { CharacterCardDefinition, CharacterRarity } from '../data/character
 import { soundEngine } from '../engine/soundEngine';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
 import type { CardFinish } from '../types/game';
-import { CharacterCard3D, CharacterCardThumbnail } from './CharacterCard3D';
+import { CharacterCardThumbnail } from './CharacterCardThumbnail';
+import { CharacterCard3D } from './deferredCards';
 import { MuseumDialog } from './MuseumDialog';
 
 interface CollectionVaultViewProps {
@@ -207,7 +209,13 @@ export function CollectionVaultView({
     return FINISH_ORDER.find((candidate) => ownedFinishes[character.id]?.includes(candidate)) ?? 'standard';
   };
 
+  const preloadInspectCard = (character: CharacterCardDefinition) => {
+    void CharacterCard3D.preload();
+    void preloadCharacterCardCraft(character);
+  };
+
   const openCard = (character: CharacterCardDefinition) => {
+    preloadInspectCard(character);
     soundEngine.playClick();
     setInspected(character);
     setFinish(bestFinish(character));
@@ -237,7 +245,7 @@ export function CollectionVaultView({
             return (
               <li
                 key={character.id}
-                className={`vault-vitrine-card [content-visibility:auto] ${
+                className={`vault-vitrine-card vault-cv-monumental ${
                   tier === 'EX' ? 'vault-vitrine-ex' : 'vault-vitrine-ur'
                 }`}
               >
@@ -245,6 +253,8 @@ export function CollectionVaultView({
                   type="button"
                   data-testid={`vault-card-${character.id}`}
                   aria-label={owned ? `查看 ${character.name} ${character.rarity} 卡牌` : `${character.name}，未收藏，前往抽卡`}
+                  onPointerEnter={owned ? () => preloadInspectCard(character) : undefined}
+                  onFocus={owned ? () => preloadInspectCard(character) : undefined}
                   onClick={owned ? () => openCard(character) : onJumpToDraw}
                   className="block w-full cursor-pointer rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9e6e18]"
                 >
@@ -352,11 +362,13 @@ export function CollectionVaultView({
             const cardFinish = bestFinish(character);
             const finishBadge = FINISH_BADGE_META[cardFinish];
             return (
-              <li key={character.id} className="vault-vitrine-card vault-vitrine-ssr [content-visibility:auto]">
+              <li key={character.id} className="vault-vitrine-card vault-vitrine-ssr vault-cv-masterpiece">
                 <button
                   type="button"
                   data-testid={`vault-card-${character.id}`}
                   aria-label={owned ? `查看 ${character.name} ${character.rarity} 卡牌` : `${character.name}，未收藏，前往抽卡`}
+                  onPointerEnter={owned ? () => preloadInspectCard(character) : undefined}
+                  onFocus={owned ? () => preloadInspectCard(character) : undefined}
                   onClick={owned ? () => openCard(character) : onJumpToDraw}
                   className="block w-full cursor-pointer rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9e6e18]"
                 >
@@ -409,11 +421,13 @@ export function CollectionVaultView({
         {items.map((character) => {
           const owned = (ownedCounts[character.id] ?? 0) > 0;
           return (
-            <li key={character.id} className="aspect-[356/518] [content-visibility:auto]">
+            <li key={character.id} className="aspect-[356/518] vault-cv-standard">
               <button
                 type="button"
                 data-testid={`vault-card-${character.id}`}
                 aria-label={owned ? `查看 ${character.name} ${character.rarity} 卡牌` : `${character.name}，未收藏，前往抽卡`}
+                onPointerEnter={owned ? () => preloadInspectCard(character) : undefined}
+                onFocus={owned ? () => preloadInspectCard(character) : undefined}
                 onClick={owned ? () => openCard(character) : onJumpToDraw}
                 className="block w-full cursor-pointer rounded-lg text-left transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9e6e18]"
               >
@@ -779,11 +793,13 @@ export function CollectionVaultView({
                 const owned = (ownedCounts[character.id] ?? 0) > 0;
                 const rMeta = RARITY_DISPLAY_META[character.rarity];
                 return (
-                  <li key={character.id} className="aspect-[356/518] [content-visibility:auto]">
+                  <li key={character.id} className="aspect-[356/518] vault-cv-standard">
                     <button
                       type="button"
                       data-testid={`vault-card-${character.id}`}
                       aria-label={owned ? `查看 ${character.name} ${character.rarity} 卡牌` : `${character.name}，未收藏，前往抽卡`}
+                      onPointerEnter={owned ? () => preloadInspectCard(character) : undefined}
+                      onFocus={owned ? () => preloadInspectCard(character) : undefined}
                       onClick={owned ? () => openCard(character) : onJumpToDraw}
                       className="block w-full cursor-pointer rounded-lg text-left"
                     >
