@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SSR_FINISH_LABELS } from '../../cards/ssr/ssrCraftFactory';
 import {
+  SSR_FINISH_LABELS,
   getSsrVisualProfile,
   SSR_DOMAIN_META,
   type SsrDomainTemplate,

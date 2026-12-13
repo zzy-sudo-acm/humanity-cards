@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { SSR_FINISH_LABELS } from '../cards/ssr/ssrCraftFactory';
 import {
+  SSR_FINISH_LABELS,
   getSsrVisualProfile,
   SSR_DOMAIN_META,
   type SsrDomainTemplate,
@@ -12,7 +12,7 @@ import { soundEngine } from '../engine/soundEngine';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
 import { useRevealDirector } from '../reveal/useRevealDirector';
 import type { CardFinish } from '../types/game';
-import { CharacterCard3D } from './CharacterCard3D';
+import { CharacterCard3D } from './deferredCards';
 
 export interface UrTheaterModalProps {
   open: boolean;
@@ -391,6 +391,8 @@ export const UrTheaterModal: React.FC<UrTheaterModalProps> = ({
                 className="rounded-2xl bg-[#fbf9f4] border border-[#e3d9c5] hover:border-[#c99b3c] p-3 flex items-center gap-3 shadow-[0_4px_14px_rgba(44,34,18,0.05)] transition-all"
               >
                 <img
+                  loading="lazy"
+                  decoding="async"
                   src={char.portraitUrl}
                   alt={char.name}
                   onClick={() => {

@@ -1,6 +1,6 @@
+import { SSR_FINISH_LABELS } from '../cards/ssr/ssrVisualProfiles';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Check, Play, Search, Sparkles } from 'lucide-react';
-import { SSR_FINISH_LABELS } from '../cards/ssr/ssrCraftFactory';
 import { CHARACTER_CATALOG, DOMAIN_LABELS, RARITY_DISPLAY_META } from '../data/charactersCatalog';
 import type { CharacterCardDefinition, CharacterRarity } from '../data/charactersSchema';
 import { soundEngine } from '../engine/soundEngine';

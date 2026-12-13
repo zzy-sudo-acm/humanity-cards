@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { resolveCharacterCardCraft } from '../../cards/cardCraftRegistry';
-import { SSR_FINISH_LABELS } from '../../cards/ssr/ssrCraftFactory';
 import {
+  SSR_FINISH_LABELS,
   getSsrVisualProfile,
   SSR_DOMAIN_META,
   type SsrDomainTemplate,

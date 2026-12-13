@@ -5,13 +5,18 @@ import { soundEngine } from '../engine/soundEngine';
 import { useMuseumGameState } from '../hooks/useMuseumGameState';
 import type { CardFinish } from '../types/game';
 import { CelebrationOverlay } from './CelebrationOverlay';
-import { CharacterCard3D } from './CharacterCard3D';
-import { CollectionVaultView } from './CollectionVaultView';
-import { UrDebugStudioModal } from './dev/UrDebugStudioModal';
+import { CharacterCard3D } from './deferredCards';
+import { deferredView } from './deferredView';
 import { DrawStageView } from './DrawStageView';
-import { HonorsAndBondsView, type HonorsSubTab } from './HonorsAndBondsView';
+import type { HonorsSubTab } from './HonorsAndBondsView';
 import { MuseumSettings } from './MuseumSettings';
 import { UrTheaterModal } from './UrTheaterModal';
+
+const CollectionVaultView = deferredView(() => import('./CollectionVaultView').then(m => m.CollectionVaultView));
+const HonorsAndBondsView = deferredView(() => import('./HonorsAndBondsView').then(m => m.HonorsAndBondsView));
+const UrDebugStudioModal = import.meta.env.DEV
+  ? deferredView(() => import('./dev/UrDebugStudioModal').then(m => m.UrDebugStudioModal))
+  : null;
 
 type PrimaryTab = 'draw' | 'vault' | 'honors';
 
@@ -136,6 +141,8 @@ export const HumanityApp: React.FC = () => {
             <button
               type="button"
               data-testid="nav-vault"
+              onPointerEnter={CollectionVaultView.preload}
+              onFocus={CollectionVaultView.preload}
               onClick={() => setActiveTab('vault')}
               className={`px-2.5 max-[359px]:px-1.5 sm:px-5 py-1.5 rounded-full text-[11.5px] sm:text-[13px] font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1 sm:gap-1.5 ${
                 activeTab === 'vault'
@@ -155,6 +162,8 @@ export const HumanityApp: React.FC = () => {
             <button
               type="button"
               data-testid="nav-honors"
+              onPointerEnter={HonorsAndBondsView.preload}
+              onFocus={HonorsAndBondsView.preload}
               onClick={() => {
                 setFocusedBondCharId(null);
                 if (activeTab !== 'honors') {
@@ -348,7 +357,7 @@ export const HumanityApp: React.FC = () => {
       />
 
       {/* Dev-Mode Exclusive UR Craft & Cinematic Debug Studio */}
-      {import.meta.env.DEV && (
+      {UrDebugStudioModal && (
         <UrDebugStudioModal
           open={urDebugOpen}
           reducedMotion={reducedMotion}

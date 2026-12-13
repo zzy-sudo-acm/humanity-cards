@@ -1,3 +1,4 @@
+import { SSR_FINISH_LABELS } from './ssrVisualProfiles';
 import React from 'react';
 import type { CharacterCardDefinition } from '../../data/charactersSchema';
 import type { CardFinish } from '../../types/game';
@@ -21,36 +22,6 @@ function normalizeSsrFinish(finish?: CardFinish): 'standard' | 'holo' | 'gilded'
   if (finish === 'gilded' || finish === 'anomaly') return 'gilded';
   return 'standard';
 }
-
-export const SSR_FINISH_LABELS: Record<
-  'standard' | 'holo' | 'gilded',
-  { cn: string; shortCn: string; en: string; badgeBg: string; badgeText: string; badgeBorder: string }
-> = {
-  standard: {
-    cn: '普通典藏',
-    shortCn: '典藏',
-    en: 'GALLERY EDITION',
-    badgeBg: 'rgba(24, 21, 18, 0.86)',
-    badgeText: '#e8dec8',
-    badgeBorder: 'rgba(205, 188, 152, 0.55)',
-  },
-  holo: {
-    cn: '全息闪卡',
-    shortCn: '闪卡',
-    en: 'PRISMATIC HOLO',
-    badgeBg: 'linear-gradient(135deg, rgba(16, 36, 56, 0.92), rgba(40, 74, 108, 0.88))',
-    badgeText: '#dff7ff',
-    badgeBorder: 'rgba(136, 224, 248, 0.82)',
-  },
-  gilded: {
-    cn: '24K 镀金卡',
-    shortCn: '24K镀金',
-    en: '24K GILDED',
-    badgeBg: 'linear-gradient(135deg, rgba(56, 36, 6, 0.94), rgba(142, 96, 20, 0.9))',
-    badgeText: '#fff2c2',
-    badgeBorder: 'rgba(248, 214, 118, 0.92)',
-  },
-};
 
 function buildFallbackProfile(character: CharacterCardDefinition): SsrCharacterVisualProfile {
   const domain: SsrDomainTemplate =

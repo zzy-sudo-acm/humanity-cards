@@ -11,11 +11,11 @@ import {
   type RevealPresentationContextValue,
 } from '../reveal/revealPresentationContext';
 import { resolveRevealDirector } from '../reveal/revealRegistry';
-import { StandardTierRevealStage } from '../reveal/StandardTierRevealStage';
+import { deferredView } from './deferredView';
 import { useRevealDirector } from '../reveal/useRevealDirector';
 import type { PackDefinition, PackId } from '../types/game';
 import '../styles/drawStage.css';
-import { CharacterCard3D, CharacterCardThumbnail } from './CharacterCard3D';
+import { CharacterCard3D, CharacterCardThumbnail } from './deferredCards';
 import { MuseumDialog } from './MuseumDialog';
 import { PackThumbnail } from './PackThumbnail';
 import {
@@ -24,6 +24,10 @@ import {
   type TearDirection,
   type TearStatusSnapshot,
 } from './TactilePack3D';
+
+const StandardTierRevealStage = deferredView(() =>
+  import('../reveal/StandardTierRevealStage').then(m => m.StandardTierRevealStage)
+);
 
 type ShelfTab = 'permanent' | 'rotating' | 'inventory' | 'all';
 
@@ -226,6 +230,9 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
   const handleTearComplete = useCallback(async () => {
     if (openingRef.current || phase !== 'sealed' || !affordInfo.ok) return;
     openingRef.current = true;
+    void StandardTierRevealStage.preload();
+    void CharacterCardThumbnail.preload();
+    void CharacterCard3D.preload();
     dispatch({ type: 'open' });
     setOpenNotice('');
     try {
@@ -239,8 +246,10 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
       }
 
       const cards = outcome.cards.map((card) => ({ ...card, director: resolveRevealDirector(card.character) }));
-      for (const { character, director } of cards) {
+      for (const [index, { character, director }] of cards.entries()) {
         const portrait = new Image();
+        portrait.decoding = 'async';
+        portrait.fetchPriority = index === 0 ? 'high' : 'low';
         portrait.src = character.portraitUrl;
         // A failed prefetch can be retried when the card becomes active.
         void director?.load().catch(() => {});
@@ -766,6 +775,7 @@ export const DrawStageView: React.FC<DrawStageViewProps> = ({
               <button
                 type="button"
                 data-testid="btn-open-ur-theater"
+                onPointerEnter={CharacterCard3D.preload}
                 onClick={() => {
                   soundEngine.playClick();
                   onOpenUrTheater();
