@@ -19,6 +19,8 @@ import {
   type StarNode3D,
 } from '../engine/constellationLayout';
 import { ConstellationSkyWebGL, detectLowPowerDevice } from '../engine/constellationWebGL';
+import { quadPoint, getArcControlPoint, distToQuadCurve } from '../engine/constellationCurves';
+import { DOMAIN_TOTALS, useConstellationSelection } from '../hooks/useConstellationSelection';
 import { soundEngine } from '../engine/soundEngine';
 
 export { buildDefaultPositions };
@@ -66,14 +68,6 @@ const STAR_RARITY_COLOR: Record<CharacterRarity, { core: string; halo: string; l
   N: { core: '#f7f1e6', halo: '#c7b89c', label: '#e2d7c2' },
 };
 
-const DOMAIN_TOTALS: Record<ConstellationDomain, number> = DOMAIN_CLUSTER_LIST.reduce(
-  (acc, c) => {
-    acc[c.id] = CHARACTER_CATALOG.filter((ch) => ch.domain === c.id).length;
-    return acc;
-  },
-  {} as Record<ConstellationDomain, number>,
-);
-
 const BOND_CATEGORY_LABELS: Record<'all' | CharacterBondDefinition['category'], string> = {
   all: '全部',
   science: '科学探索',
@@ -88,53 +82,6 @@ type SidebarMode = 'lit' | 'clues' | 'all';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
-}
-
-function quadPoint(
-  ax: number,
-  ay: number,
-  cx: number,
-  cy: number,
-  bx: number,
-  by: number,
-  t: number,
-): { x: number; y: number } {
-  const u = 1 - t;
-  return {
-    x: u * u * ax + 2 * u * t * cx + t * t * bx,
-    y: u * u * ay + 2 * u * t * cy + t * t * by,
-  };
-}
-
-function getArcControlPoint(ax: number, ay: number, bx: number, by: number, bend: number) {
-  const mx = (ax + bx) / 2;
-  const my = (ay + by) / 2;
-  const dx = bx - ax;
-  const dy = by - ay;
-  const len = Math.max(1, Math.hypot(dx, dy));
-  return {
-    cx: mx + (-dy / len) * bend,
-    cy: my + (dx / len) * bend,
-  };
-}
-
-function distToQuadCurve(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  cx: number,
-  cy: number,
-  bx: number,
-  by: number,
-): number {
-  let minD = Infinity;
-  for (let i = 0; i <= 16; i++) {
-    const pt = quadPoint(ax, ay, cx, cy, bx, by, i / 16);
-    const d = Math.hypot(px - pt.x, py - pt.y);
-    if (d < minD) minD = d;
-  }
-  return minD;
 }
 
 /**
@@ -225,105 +172,11 @@ export const BondConstellationGraph: React.FC<BondConstellationGraphProps> = ({
 
   const renderDirtyRef = useRef(true);
 
-  // Compute owned stars & completed bonds (strictly progressive!)
-  const ownedStarNodes = useMemo<StarNode3D[]>(() => {
-    const list: StarNode3D[] = [];
-    for (const c of CHARACTER_CATALOG) {
-      if ((ownedCounts[c.id] ?? 0) > 0) {
-        const node = CONSTELLATION_NODES[c.id];
-        if (node) list.push(node);
-      }
-    }
-    return list;
-  }, [ownedCounts]);
-
-  const ownedIdSet = useMemo(() => new Set(ownedStarNodes.map((n) => n.id)), [ownedStarNodes]);
-
-  const domainOwnedCounts = useMemo(() => {
-    const counts: Record<ConstellationDomain, number> = {
-      math: 0,
-      science: 0,
-      arts: 0,
-      history: 0,
-      anomaly: 0,
-    };
-    for (const n of ownedStarNodes) counts[n.domain] += 1;
-    return counts;
-  }, [ownedStarNodes]);
-
-  const domainActivityVec = useMemo(() => {
-    const arr = new Float32Array(5);
-    DOMAIN_CLUSTER_LIST.forEach((c, i) => {
-      const total = Math.max(1, DOMAIN_TOTALS[c.id]);
-      arr[i] = domainOwnedCounts[c.id] / total;
-    });
-    return arr;
-  }, [domainOwnedCounts]);
-
-  const completedBonds = useMemo(
-    () => CHARACTER_BONDS.filter((b) => unlockedBondIds.has(b.id)),
-    [unlockedBondIds],
-  );
-
-  // Exploration hints: incomplete bonds where player already owns at least 1 member!
-  const explorationClueBonds = useMemo(() => {
-    return CHARACTER_BONDS.filter((b) => {
-      if (unlockedBondIds.has(b.id)) return false;
-      return b.characterIds.some((id) => ownedIdSet.has(id));
-    }).sort((a, b) => {
-      const aHave = a.characterIds.filter((id) => ownedIdSet.has(id)).length;
-      const bHave = b.characterIds.filter((id) => ownedIdSet.has(id)).length;
-      const aRem = a.characterIds.length - aHave;
-      const bRem = b.characterIds.length - bHave;
-      return aRem - bRem || bHave - aHave;
-    });
-  }, [ownedIdSet, unlockedBondIds]);
-
-  const selectedBond = useMemo(
-    () => (selectedBondId ? CHARACTER_BONDS.find((b) => b.id === selectedBondId) ?? null : null),
-    [selectedBondId],
-  );
-
-  const selectedChar = useMemo(
-    () => (selectedCharId && ownedIdSet.has(selectedCharId) ? CHARACTER_MAP[selectedCharId] ?? null : null),
-    [ownedIdSet, selectedCharId],
-  );
-
-  const relatedBondsForSelectedChar = useMemo(() => {
-    if (!selectedCharId) return [];
-    return CHARACTER_BONDS.filter((b) => b.characterIds.includes(selectedCharId));
-  }, [selectedCharId]);
-
-  const highlightedCharSet = useMemo(() => {
-    const set = new Set<string>();
-    if (selectedBond) {
-      selectedBond.characterIds.forEach((id) => {
-        if (ownedIdSet.has(id)) set.add(id);
-      });
-    } else if (selectedCharId && ownedIdSet.has(selectedCharId)) {
-      set.add(selectedCharId);
-      for (const b of relatedBondsForSelectedChar) {
-        if (unlockedBondIds.has(b.id)) {
-          b.characterIds.forEach((id) => set.add(id));
-        }
-      }
-    }
-    return set;
-  }, [ownedIdSet, relatedBondsForSelectedChar, selectedBond, selectedCharId, unlockedBondIds]);
-
-  const highlightedBondSet = useMemo(() => {
-    const set = new Set<string>();
-    if (selectedBond && unlockedBondIds.has(selectedBond.id)) {
-      set.add(selectedBond.id);
-    } else if (selectedCharId) {
-      for (const b of relatedBondsForSelectedChar) {
-        if (unlockedBondIds.has(b.id)) set.add(b.id);
-      }
-    }
-    return set;
-  }, [relatedBondsForSelectedChar, selectedBond, selectedCharId, unlockedBondIds]);
-
-  const hasSelection = Boolean(selectedBond || selectedChar);
+  const {
+    ownedStarNodes, ownedIdSet, domainOwnedCounts, domainActivityVec, completedBonds,
+    explorationClueBonds, selectedBond, selectedChar, relatedBondsForSelectedChar,
+    highlightedCharSet, highlightedBondSet, hasSelection,
+  } = useConstellationSelection(ownedCounts, unlockedBondIds, selectedBondId, selectedCharId);
 
   // Camera helper functions
   const fitPanorama = useCallback(

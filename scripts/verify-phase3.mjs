@@ -15,7 +15,7 @@ function randomFrom(seed) {
 try {
   const { CHARACTER_BONDS, CHARACTER_CATALOG, CHARACTER_MAP, RARITY_DISPLAY_META } =
     await vite.ssrLoadModule('/src/data/charactersCatalog.ts');
-  const { PACK_MAP } = await vite.ssrLoadModule('/src/config/packs.ts');
+  const { PACKS, PACK_MAP } = await vite.ssrLoadModule('/src/config/packs.ts');
   const { buildCollectionPool, drawFromPack, planPackDraw } = await vite.ssrLoadModule('/src/engine/packDraw.ts');
   const { normalizeOwnedCounts } = await vite.ssrLoadModule('/src/hooks/useMuseumGameState.ts');
   const { buildDefaultPositions } = await vite.ssrLoadModule('/src/components/BondConstellationGraph.tsx');
@@ -65,6 +65,33 @@ try {
   const mini = PACK_MAP['omni-mini'];
   const oneCard = { ...mini, cardsPerPack: 1 };
   const full = buildCollectionPool({});
+  const tiers = ['N', 'R', 'SR', 'SSR', 'UR', 'EX'];
+  const finishes = ['standard', 'holo', 'gilded', 'anomaly'];
+  // rollFinish reserves anomaly for EX. A non-EX anomaly roll becomes gilded.
+  function minimumFinish(slot, rarity) {
+    return slot.minFinish === 'anomaly' && rarity !== 'EX' ? 'gilded' : slot.minFinish;
+  }
+  // Results are sorted. A slot may have several candidates but each card can satisfy only one slot.
+  function matchesGuarantees(cards, [slot, ...rest]) {
+    if (!slot) return true;
+    return cards.some(({ character, finish }, index) =>
+      (!slot.exactRarity || character.rarity === slot.exactRarity) &&
+      (!slot.minRarity || tiers.indexOf(character.rarity) >= tiers.indexOf(slot.minRarity)) &&
+      (!slot.minFinish || finishes.indexOf(finish) >= finishes.indexOf(minimumFinish(slot, character.rarity))) &&
+      matchesGuarantees(cards.filter((_, i) => i !== index), rest));
+  }
+  const rng = randomFrom(20261213);
+  for (const pack of PACKS) {
+    const drawPlan = planPackDraw(pack, full);
+    assert.equal(drawPlan.count, pack.cardsPerPack, pack.id);
+    for (let trial = 0; trial < 50; trial++) {
+      const cards = drawFromPack(pack, full, drawPlan, rng);
+      assert.equal(new Set(cards.map(c => c.character.id)).size, pack.cardsPerPack, pack.id);
+      assert.ok(cards.every(({ character, finish }) => (character.rarity === 'EX') === (finish === 'anomaly')));
+      assert.ok(matchesGuarantees(cards, drawPlan.guarantees), pack.id);
+    }
+  }
+  console.log('PASS', PACKS.length, 'packs x 50 full-pool draws, uniqueness and guarantees.');
   const plan = planPackDraw(oneCard, full);
   assert.equal(plan.count, 1);
   const random = randomFrom(1348134);
