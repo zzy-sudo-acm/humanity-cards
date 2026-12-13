@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import type { RevealStageProps } from '../types';
 import {
   clamp01,
@@ -10,12 +10,16 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type MuhammadBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const MUHAMMAD_BACKDROP: UrBackdropConfig = {
+  darkBg:
+    'radial-gradient(ellipse 74% 64% at 50% 44%, #0f234c 0%, #071229 48%, #060e1f 78%, #030712 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(255, 245, 214, 0) ${(r * 48).toFixed(1)}%, rgba(25, 69, 130, 0.78) ${(r * 66 + 12).toFixed(1)}%, rgba(6, 14, 31, 0.96) ${(r * 82 + 20).toFixed(1)}%, #040916 100%)`,
+};
 
 // Wall-clock synced 4-act cinematic timeline (~8.15s, matched to Newton flagship museum pacing)
 const T_BREACH = 0.78;
@@ -1333,77 +1337,23 @@ export const MuhammadRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<MuhammadBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'night' | 'dawn'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(!reducedMotion);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-
-
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('dawn');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('night');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('muhammad', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2MarginaliaAlpha(0.86);
-        soundEngine.playUrThemeCue('muhammad', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2MarginaliaAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('dawn');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('muhammad', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: MUHAMMAD_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.86,
+      onAct1Sound: () => soundEngine.playUrThemeCue('muhammad', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('muhammad', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('muhammad', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous wall-clock synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1413,30 +1363,13 @@ export const MuhammadRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(MUHAMMAD_BACKDROP.darkBg);
     let activeMotes: SanctuaryMote[] = [];
     const stars: DesertStar[] = seedDesertStars(96);
     const weave: WeaveStar[] = seedWeaveStars(76);
     syncHighDpiCanvas(canvas, ctx);
 
     const fired = createCueFlags();
-
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastMarginalia = -1;
 
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
@@ -1451,36 +1384,36 @@ export const MuhammadRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('muhammad', 'breach');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('night');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('muhammad', 'act1');
         camera.setTarget(1.06, 0, 6);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('muhammad', 'act2');
         camera.triggerImpulse(1.8);
         camera.setTarget(1.01, 0, 0);
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('muhammad', 'act3');
         camera.setTarget(1.04, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('dawn');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('muhammad', 'act4');
         camera.triggerImpulse(3.0);
         camera.setTarget(1.025, 0, 0);
@@ -1488,18 +1421,18 @@ export const MuhammadRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.72) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1509,36 +1442,16 @@ export const MuhammadRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. CONTINUOUS ARABIAN LAPIS NIGHT -> LUMINOUS LAPIS-GOLD PARCHMENT DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.22, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.45) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.45, elapsed);
-        nextBloom = Number((rise * fall * 0.9).toFixed(2));
+        nextBloom = rise * fall * 0.9;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const mgIn = smoothstep(T_ACT2 + 0.24, T_ACT2 + 0.72, elapsed);
       const mgOut = 1 - smoothstep(T_ACT3 - 0.24, T_ACT3 + 0.22, elapsed);
-      const nextMg = Number((mgIn * mgOut).toFixed(2));
-      if (Math.abs(nextMg - lastMarginalia) >= 0.02) {
-        lastMarginalia = nextMg;
-        setAct2MarginaliaAlpha(nextMg);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, mgIn * mgOut, MUHAMMAD_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1653,246 +1566,172 @@ export const MuhammadRevealStage: React.FC<RevealStageProps> = ({
 
       // Once Triumph is reached and motes finish fading (or by safety cap), STOP rAF completely!
       return !fired.triumph || (motesAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="muhammad-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= DEEP ARABIAN LAPIS NIGHT -> LUMINOUS LAPIS & GOLD PARCHMENT DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(255, 245, 214, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(25, 69, 130, 0.78) ${(dawnRadius * 66 + 12).toFixed(1)}%, rgba(6, 14, 31, 0.96) ${(dawnRadius * 82 + 20).toFixed(1)}%, #040916 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 44%, #0f234c 0%, #071229 48%, #060e1f 78%, #030712 100%)',
-        }}
-      />
-
-      {/* Quiet Warm Parchment & Lapis-Gold Illumination Halo behind settled card (Triumph appreciation state) */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.62 : 0.88) : 0,
-          background:
-            'radial-gradient(circle 470px at 50% 48%, rgba(255, 244, 210, 0.76) 0%, rgba(232, 192, 98, 0.22) 40%, rgba(25, 69, 130, 0.08) 64%, transparent 80%)',
-        }}
-      />
-
-      {/* BACK-STAGE WARM LUMINOUS LAPIS-GOLD CLIMAX BLOOM (sits behind card so Mihrab & lamp stay crisp!) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 560px at 50% 48%, rgba(255, 250, 232, 0.96) 0%, rgba(246, 210, 118, 0.56) 38%, rgba(36, 98, 178, 0.22) 66%, rgba(24, 152, 116, 0.1) 82%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        {/* High-DPI Continuous Canvas (Crescent & Rub el Hizb -> 16-Fold Girih Shamsa, Mihrab & Lamp -> Tezhip Weave -> Motes) */}
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* Reduced-Motion Reverent Static Sacred Geometry Stillness Emblem */}
-        {reducedMotion && !cardVisible && (
-          <div className="relative z-20 flex flex-col items-center justify-center pointer-events-none px-4">
-            <svg viewBox="0 0 260 280" className="w-[210px] sm:w-[250px] h-auto" fill="none" aria-hidden="true">
-              {/* Crescent Moon */}
-              <path
-                d="M 132 16 A 16 16 0 1 0 145 40 A 13 13 0 1 1 132 16 Z"
-                fill="#ffefc0"
-                fillOpacity="0.92"
-              />
-              {/* Pointed Mihrab Arch */}
-              <path
-                d="M 38 258 L 38 148 C 38 104, 78 72, 130 48 C 182 72, 222 104, 222 148 L 222 258"
-                stroke="#f4cb66"
-                strokeWidth="1.6"
-                strokeOpacity="0.88"
-              />
-              {/* Rub el Hizb (two overlapping rotated squares) */}
-              <rect
-                x="84"
-                y="112"
-                width="92"
-                height="92"
-                stroke="#ffefc0"
-                strokeWidth="1.15"
-                fill="rgba(25, 69, 130, 0.36)"
-              />
-              <rect
-                x="84"
-                y="112"
-                width="92"
-                height="92"
-                transform="rotate(45 130 158)"
-                stroke="#24b588"
-                strokeWidth="1.15"
-                fill="rgba(15, 110, 82, 0.28)"
-              />
-              {/* Central Noor Radiance & Hanging Lamp */}
-              <line x1="130" y1="50" x2="130" y2="128" stroke="#ffefc0" strokeWidth="1" strokeOpacity="0.8" />
-              <circle cx="130" cy="158" r="24" fill="rgba(255, 232, 152, 0.35)" />
-              <polygon
-                points="120,144 140,144 137,172 123,172"
-                fill="#ffe598"
-                stroke="#fff7dc"
-                strokeWidth="1.2"
-              />
-            </svg>
-          </div>
-        )}
-
-        {/* ===== PHASE 0: SEAMLESS PHYSICAL EXTRACTION & SURPRISE UR BREACH ===== */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#f4cb66"
-            breachGlowRgba="rgba(244, 203, 102, 0.56)"
-            breachLabel="✦ 检测到至高群星共鸣 · 智慧之光苏醒"
-          />
-        )}
-
-        {/* ===== ACT 2 BAYT AL-HIKMA & SACRED GEOMETRY MARGINALIA OVERLAY ===== */}
-        {act2MarginaliaAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2MarginaliaAlpha }}
-            aria-hidden="true"
-          >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              {/* Upper-Left Miniature Rub el Hizb Compass Construction Diagram (Desktop) */}
-              <svg
-                viewBox="0 0 180 130"
-                className="hidden sm:block absolute top-8 left-8 w-[166px] h-[118px] opacity-85"
-                fill="none"
-              >
-                <circle cx="90" cy="54" r="40" stroke="#76b2ff" strokeWidth="0.8" strokeDasharray="3 4" strokeOpacity="0.6" />
-                <rect x="64" y="28" width="52" height="52" stroke="#f5d27a" strokeWidth="0.95" strokeOpacity="0.78" />
-                <rect
-                  x="64"
-                  y="28"
-                  width="52"
-                  height="52"
-                  transform="rotate(45 90 54)"
-                  stroke="#36cfa0"
-                  strokeWidth="0.95"
-                  strokeOpacity="0.74"
+    <UrRevealStageFrame
+      testId="muhammad-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={MUHAMMAD_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 470px at 50% 48%, rgba(255, 244, 210, 0.76) 0%, rgba(232, 192, 98, 0.22) 40%, rgba(25, 69, 130, 0.08) 64%, transparent 80%)"
+      galleryHaloOpacity={{ active: 0.88, triumph: 0.62 }}
+      climaxBloomBg="radial-gradient(circle 560px at 50% 48%, rgba(255, 250, 232, 0.96) 0%, rgba(246, 210, 118, 0.56) 38%, rgba(36, 98, 178, 0.22) 66%, rgba(24, 152, 116, 0.1) 82%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#f4cb66',
+        glowRgba: 'rgba(244, 203, 102, 0.56)',
+        label: '✦ 检测到至高群星共鸣 · 智慧之光苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6 flex items-center justify-center">
+          {/* Reduced-Motion Reverent Static Sacred Geometry Stillness Emblem */}
+          {reducedMotion && !ctrl.cardVisible && (
+            <div className="relative z-20 flex flex-col items-center justify-center pointer-events-none px-4">
+              <svg viewBox="0 0 260 280" className="w-[210px] sm:w-[250px] h-auto" fill="none" aria-hidden="true">
+                {/* Crescent Moon */}
+                <path
+                  d="M 132 16 A 16 16 0 1 0 145 40 A 13 13 0 1 1 132 16 Z"
+                  fill="#ffefc0"
+                  fillOpacity="0.92"
                 />
-                <circle cx="90" cy="54" r="3" fill="#fff4cf" />
-                <text
-                  x="90"
-                  y="116"
-                  fill="#e8cb84"
-                  fontSize="8.2"
-                  fontFamily="JetBrains Mono, monospace"
-                  textAnchor="middle"
-                  letterSpacing="1.6"
-                >
-                  BAYT AL-HIKMA · BAGHDAD
-                </text>
+                {/* Pointed Mihrab Arch */}
+                <path
+                  d="M 38 258 L 38 148 C 38 104, 78 72, 130 48 C 182 72, 222 104, 222 148 L 222 258"
+                  stroke="#f4cb66"
+                  strokeWidth="1.6"
+                  strokeOpacity="0.88"
+                />
+                {/* Rub el Hizb (two overlapping rotated squares) */}
+                <rect
+                  x="84"
+                  y="112"
+                  width="92"
+                  height="92"
+                  stroke="#ffefc0"
+                  strokeWidth="1.15"
+                  fill="rgba(25, 69, 130, 0.36)"
+                />
+                <rect
+                  x="84"
+                  y="112"
+                  width="92"
+                  height="92"
+                  transform="rotate(45 130 158)"
+                  stroke="#24b588"
+                  strokeWidth="1.15"
+                  fill="rgba(15, 110, 82, 0.28)"
+                />
+                {/* Central Noor Radiance & Hanging Lamp */}
+                <line x1="130" y1="50" x2="130" y2="128" stroke="#ffefc0" strokeWidth="1" strokeOpacity="0.8" />
+                <circle cx="130" cy="158" r="24" fill="rgba(255, 232, 152, 0.35)" />
+                <polygon
+                  points="120,144 140,144 137,172 123,172"
+                  fill="#ffe598"
+                  stroke="#fff7dc"
+                  strokeWidth="1.2"
+                />
               </svg>
+            </div>
+          )}
 
-              {/* Upper-Right Core Sacred Geometry Marginalia */}
-              <div className="absolute top-12 right-6 sm:right-12 text-right">
-                <div className="font-mono-archival text-xs sm:text-base tracking-[0.18em] text-[#ffefc0]/94">
-                  NOOR · 信仰与文明
-                </div>
-                <div className="font-mono-archival text-[10.5px] sm:text-xs tracking-[0.16em] text-[#9ec8ff]/82 mt-1">
-                  SHAMSA · 16-FOLD GEOMETRY
-                </div>
-              </div>
+          {/* Upper-Left Miniature Rub el Hizb Compass Construction Diagram (Desktop) */}
+          <svg
+            viewBox="0 0 180 130"
+            className="hidden sm:block absolute top-8 left-8 w-[166px] h-[118px] opacity-85"
+            fill="none"
+          >
+            <circle cx="90" cy="54" r="40" stroke="#76b2ff" strokeWidth="0.8" strokeDasharray="3 4" strokeOpacity="0.6" />
+            <rect x="64" y="28" width="52" height="52" stroke="#f5d27a" strokeWidth="0.95" strokeOpacity="0.78" />
+            <rect
+              x="64"
+              y="28"
+              width="52"
+              height="52"
+              transform="rotate(45 90 54)"
+              stroke="#36cfa0"
+              strokeWidth="0.95"
+              strokeOpacity="0.74"
+            />
+            <circle cx="90" cy="54" r="3" fill="#fff4cf" />
+            <text
+              x="90"
+              y="116"
+              fill="#e8cb84"
+              fontSize="8.2"
+              fontFamily="JetBrains Mono, monospace"
+              textAnchor="middle"
+              letterSpacing="1.6"
+            >
+              BAYT AL-HIKMA · BAGHDAD
+            </text>
+          </svg>
 
-              {/* Lower-Left Hijra Chronology Stamp */}
-              <div className="hidden sm:block absolute bottom-20 left-12">
-                <div className="font-mono-archival text-xs tracking-[0.22em] text-[#6ce0ba]/82">
-                  HIJRA · 622 CE
-                </div>
-              </div>
-
-              {/* Lower-Right Golden Age Centers of Learning */}
-              <div className="hidden sm:block absolute bottom-20 right-12 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e8cb84]/78">
-                  AL-JABR · CORDOBA · DAMASCUS · ALHAMBRA
-                </div>
-              </div>
+          {/* Upper-Right Core Sacred Geometry Marginalia */}
+          <div className="absolute top-12 right-6 sm:right-12 text-right">
+            <div className="font-mono-archival text-xs sm:text-base tracking-[0.18em] text-[#ffefc0]/94">
+              NOOR · 信仰与文明
+            </div>
+            <div className="font-mono-archival text-[10.5px] sm:text-xs tracking-[0.16em] text-[#9ec8ff]/82 mt-1">
+              SHAMSA · 16-FOLD GEOMETRY
             </div>
           </div>
-        )}
 
-        {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO MUHAMMAD UR CARD ===== */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph={MUHAMMAD_EPIGRAPH}
-            inspectionHint="拖动倾斜细赏青金泥金边框与倾角显现的十六瓣星芒几何烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#194582"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          {/* Lower-Left Hijra Chronology Stamp */}
+          <div className="hidden sm:block absolute bottom-20 left-12">
+            <div className="font-mono-archival text-xs tracking-[0.22em] text-[#6ce0ba]/82">
+              HIJRA · 622 CE
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER (ACTS 1–2 NIGHT & ACT 4 DAWN LEAD-IN) ================= */}
-      {epigraphMode === 'night' && !cardVisible && (
-        <div
-          data-testid="muhammad-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#f7e8c2]/92 drop-shadow-[0_2px_16px_rgba(3,8,22,0.9)] transition-opacity duration-700">
-            “星夜静默，新月悬空，智慧之光自几何中初启……”
-          </p>
+          {/* Lower-Right Golden Age Centers of Learning */}
+          <div className="hidden sm:block absolute bottom-20 right-12 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e8cb84]/78">
+              AL-JABR · CORDOBA · DAMASCUS · ALHAMBRA
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'dawn' && !headerVisible && (
-        <div
-          data-testid="muhammad-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#194582] drop-shadow-[0_2px_18px_rgba(255,248,224,0.96)]">
-            {MUHAMMAD_EPIGRAPH}
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: MUHAMMAD_EPIGRAPH,
+        inspectionHint:
+          '拖动倾斜细赏青金泥金边框与倾角显现的十六瓣星芒几何烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#194582',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'muhammad-act-subtitle',
+        text: '“星夜静默，新月悬空，智慧之光自几何中初启……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#f7e8c2]/92 drop-shadow-[0_2px_16px_rgba(3,8,22,0.9)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'muhammad-dawn-epigraph',
+        text: MUHAMMAD_EPIGRAPH,
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#194582] drop-shadow-[0_2px_18px_rgba(255,248,224,0.96)]',
+      }}
+    />
   );
 };

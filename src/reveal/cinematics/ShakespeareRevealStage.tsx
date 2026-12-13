@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -11,12 +11,16 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { compactInPlace } from './shared/urCanvasPrimitives';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type ShakespeareBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const SHAKESPEARE_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 48%, #280a11 0%, #140609 52%, #080204 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(255, 245, 214, 0) ${(r * 48).toFixed(1)}%, rgba(36, 8, 15, 0.92) ${(r * 74 + 18).toFixed(1)}%, #140609 100%)`,
+};
 
 // Seamless single-shot wall-clock timeline (~8.05s)
 const T_BREACH = 0.76;
@@ -1222,72 +1226,23 @@ export const ShakespeareRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<ShakespeareBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'curtain' | 'stage'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(true);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('stage');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero rapid motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setEpigraphMode('curtain');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('shakespeare', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2MarginaliaAlpha(0.86);
-        soundEngine.playUrThemeCue('shakespeare', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2MarginaliaAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('stage');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('shakespeare', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: SHAKESPEARE_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.86,
+      onAct1Sound: () => soundEngine.playUrThemeCue('shakespeare', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('shakespeare', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('shakespeare', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous 4-Act wall-clock synced timeline + clamped dt physics engine
   useEffect(() => {
@@ -1296,19 +1251,7 @@ export const ShakespeareRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(SHAKESPEARE_BACKDROP.darkBg);
     let activeMotes: StageMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
@@ -1351,11 +1294,6 @@ export const ShakespeareRevealStage: React.FC<RevealStageProps> = ({
 
     const fired = createCueFlags();
 
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastMarginalia = -1;
-
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.48;
@@ -1369,36 +1307,36 @@ export const ShakespeareRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('shakespeare', 'breach');
         camera.triggerImpulse(2.6);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('curtain');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('shakespeare', 'act1');
         camera.setTarget(1.055, 0, 6);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('shakespeare', 'act2');
         camera.triggerImpulse(2.0);
         camera.setTarget(1.01, 0, 0);
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('shakespeare', 'act3');
         camera.setTarget(1.042, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('stage');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('shakespeare', 'act4');
         camera.triggerImpulse(3.0);
         camera.setTarget(1.024, 0, 0);
@@ -1406,18 +1344,18 @@ export const ShakespeareRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.7) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1427,36 +1365,16 @@ export const ShakespeareRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. DEEP VELVET CRIMSON DARKNESS -> WARM FOOTLIGHT GOLD DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.18, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.14, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.14, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.4) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.4, elapsed);
-        nextBloom = Number((rise * fall * 0.88).toFixed(2));
+        nextBloom = rise * fall * 0.88;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const mIn = smoothstep(T_ACT2 + 0.2, T_ACT2 + 0.7, elapsed);
       const mOut = 1 - smoothstep(T_ACT3 - 0.24, T_ACT3 + 0.2, elapsed);
-      const nextMarg = Number((mIn * mOut).toFixed(2));
-      if (Math.abs(nextMarg - lastMarginalia) >= 0.02) {
-        lastMarginalia = nextMarg;
-        setAct2MarginaliaAlpha(nextMarg);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, mIn * mOut, SHAKESPEARE_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI STAGE COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1604,11 +1522,10 @@ export const ShakespeareRevealStage: React.FC<RevealStageProps> = ({
       // --- ACT 4 & TRIUMPH: GOLDEN STAGE-DUST & VELVET PETAL MOTES SETTLING ---
       let motesStillAlive = false;
       if (elapsed >= T_ACT4 && activeMotes.length > 0) {
-        const alive: StageMote[] = [];
         const drag = Math.exp(-dt * 2.55);
-        for (const m of activeMotes) {
+        motesStillAlive = compactInPlace(activeMotes, (m) => {
           m.age += dt;
-          if (m.age >= m.maxAge) continue;
+          if (m.age >= m.maxAge) return false;
           m.vx *= drag;
           m.vy = m.vy * drag + 38 * dt;
           m.x += m.vx * dt;
@@ -1631,177 +1548,102 @@ export const ShakespeareRevealStage: React.FC<RevealStageProps> = ({
           } else {
             drawFourPointStar(ctx, m.x, m.y, m.size, m.rot, m.color, alpha);
           }
-          alive.push(m);
-        }
-        activeMotes = alive;
-        motesStillAlive = alive.length > 0;
+          return true;
+        });
       }
 
       // Stop rAF completely after Triumph settles for 0% idle canvas CPU
       return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="shakespeare-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= DEEP VELVET CRIMSON -> WARM ELIZABETHAN FOOTLIGHT GOLD DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(255, 245, 214, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(36, 8, 15, 0.92) ${(dawnRadius * 74 + 18).toFixed(1)}%, #140609 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 48%, #280a11 0%, #140609 52%, #080204 100%)',
-        }}
-      />
-
-      {/* Quiet Warm Curtain-Call Footlight Gold Halo behind settled card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.58 : 0.86) : 0,
-          background:
-            'radial-gradient(circle 460px at 50% 48%, rgba(255, 244, 212, 0.76) 0%, rgba(232, 186, 98, 0.22) 42%, rgba(154, 34, 56, 0.08) 66%, transparent 80%)',
-        }}
-      />
-
-      {/* Back-Stage Golden Curtain-Call Climax Bloom (behind card so portrait stays razor-crisp) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 251, 232, 0.96) 0%, rgba(248, 208, 118, 0.54) 42%, rgba(196, 54, 78, 0.18) 72%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* PHASE 0: PHYSICAL CARD EXTRACTION & ROYAL VELVET CRIMSON-GOLD UR BREACH */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#fae09b"
-            breachGlowRgba="rgba(186, 40, 68, 0.62)"
-            breachLabel="✦ 检测到环球剧场共鸣 · UR 档案苏醒"
-          />
-        )}
-
-        {/* ACT 2 ARCHIVAL MARGINALIA OVERLAY (SUBTLE ELIZABETHAN GOLD INK) */}
-        {act2MarginaliaAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2MarginaliaAlpha }}
-            aria-hidden="true"
-          >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              <div className="hidden sm:block absolute top-10 left-6 sm:left-12">
-                <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.22em] text-[#fae3a4]/88">
-                  FIRST FOLIO · 1623
-                </div>
-                <div className="font-editorial italic text-xs sm:text-sm tracking-[0.14em] text-[#f2c2cc]/78 mt-1">
-                  To be, or not to be · Act III, Sc. I
-                </div>
-              </div>
-
-              <div className="absolute top-10 right-6 sm:right-12 text-right">
-                <div className="font-editorial italic text-sm sm:text-lg tracking-[0.14em] text-[#fff2cb]/94">
-                  ALL THE WORLD&apos;S A STAGE
-                </div>
-                <div className="font-mono-archival text-[10.5px] sm:text-xs tracking-[0.18em] text-[#ebd088]/82 mt-1">
-                  THE GLOBE · LONDON
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-16 left-12">
-                <div className="font-mono-archival text-xs tracking-[0.2em] text-[#f2d68d]/76">
-                  ABAB · CDCD · EFEF · GG · SONNETS
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-16 right-12 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#f5d892]/78">
-                  HAMLET · ROMEO &amp; JULIET · THE TEMPEST
-                </div>
-              </div>
+    <UrRevealStageFrame
+      testId="shakespeare-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={SHAKESPEARE_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 460px at 50% 48%, rgba(255, 244, 212, 0.76) 0%, rgba(232, 186, 98, 0.22) 42%, rgba(154, 34, 56, 0.08) 66%, transparent 80%)"
+      galleryHaloOpacity={{ active: 0.86, triumph: 0.58 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 251, 232, 0.96) 0%, rgba(248, 208, 118, 0.54) 42%, rgba(196, 54, 78, 0.18) 72%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#fae09b',
+        glowRgba: 'rgba(186, 40, 68, 0.62)',
+        label: '✦ 检测到环球剧场共鸣 · UR 档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          <div className="hidden sm:block absolute top-10 left-6 sm:left-12">
+            <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.22em] text-[#fae3a4]/88">
+              FIRST FOLIO · 1623
+            </div>
+            <div className="font-editorial italic text-xs sm:text-sm tracking-[0.14em] text-[#f2c2cc]/78 mt-1">
+              To be, or not to be · Act III, Sc. I
             </div>
           </div>
-        )}
 
-        {/* ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED 3D SHAKESPEARE UR CARD */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“世界是一个舞台，所有男男女女皆在其中演绎永恒。”"
-            inspectionHint="拖动倾斜细赏天鹅绒绯红鎏金倒角与倾角显现的环球剧场「木质O形」及十四行诗隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#8c1d31"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          <div className="absolute top-10 right-6 sm:right-12 text-right">
+            <div className="font-editorial italic text-sm sm:text-lg tracking-[0.14em] text-[#fff2cb]/94">
+              ALL THE WORLD&apos;S A STAGE
+            </div>
+            <div className="font-mono-archival text-[10.5px] sm:text-xs tracking-[0.18em] text-[#ebd088]/82 mt-1">
+              THE GLOBE · LONDON
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER ================= */}
-      {epigraphMode === 'curtain' && !cardVisible && (
-        <div
-          data-testid="shakespeare-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#fae8bc]/94 drop-shadow-[0_2px_16px_rgba(20,6,9,0.92)] transition-opacity duration-700">
-            “大幕将启，烛火微明，人间悲欢尽在一方木质剧场……”
-          </p>
+          <div className="hidden sm:block absolute bottom-16 left-12">
+            <div className="font-mono-archival text-xs tracking-[0.2em] text-[#f2d68d]/76">
+              ABAB · CDCD · EFEF · GG · SONNETS
+            </div>
+          </div>
+
+          <div className="hidden sm:block absolute bottom-16 right-12 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#f5d892]/78">
+              HAMLET · ROMEO &amp; JULIET · THE TEMPEST
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'stage' && !headerVisible && (
-        <div
-          data-testid="shakespeare-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#7c1b2d] drop-shadow-[0_2px_18px_rgba(255,248,224,0.96)]">
-            “世界是一个舞台，所有男男女女皆在其中演绎永恒。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“世界是一个舞台，所有男男女女皆在其中演绎永恒。”',
+        inspectionHint:
+          '拖动倾斜细赏天鹅绒绯红鎏金倒角与倾角显现的环球剧场「木质O形」及十四行诗隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#8c1d31',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'shakespeare-act-subtitle',
+        text: '“大幕将启，烛火微明，人间悲欢尽在一方木质剧场……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#fae8bc]/94 drop-shadow-[0_2px_16px_rgba(20,6,9,0.92)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'shakespeare-dawn-epigraph',
+        text: '“世界是一个舞台，所有男男女女皆在其中演绎永恒。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#7c1b2d] drop-shadow-[0_2px_18px_rgba(255,248,224,0.96)]',
+      }}
+    />
   );
 };

@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -11,12 +11,16 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { updateAndDrawConeDust } from './shared/urCanvasPrimitives';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type TuringBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const TURING_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 46%, #0d202c 0%, #07131c 48%, #050c12 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(242, 252, 249, 0) ${(r * 50).toFixed(1)}%, rgba(12, 32, 42, 0.88) ${(r * 74 + 18).toFixed(1)}%, #050c12 100%)`,
+};
 
 // Seamless single-shot narrative timeline (wall-clock seconds, ~8.05s synced tightly to urSoundThemes 'turing')
 const T_BREACH = 0.78;
@@ -1355,80 +1359,23 @@ export const TuringRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<TuringBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'darkness' | 'light'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2ManuscriptAlpha, setAct2ManuscriptAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(!reducedMotion);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-
-    if (cameraContainerRef.current) {
-      cameraContainerRef.current.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
-    }
-
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2ManuscriptAlpha(0);
-    setEpigraphMode('light');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero rapid motion or strobing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2ManuscriptAlpha(0);
-    setEpigraphMode('darkness');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('turing', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2ManuscriptAlpha(0.88);
-        soundEngine.playUrThemeCue('turing', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2ManuscriptAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('light');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('turing', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: TURING_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.88,
+      onAct1Sound: () => soundEngine.playUrThemeCue('turing', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('turing', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('turing', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous wall-clock synced timeline + clamped deltaTime physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1438,19 +1385,7 @@ export const TuringRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2ManuscriptAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(TURING_BACKDROP.darkBg);
     let activeMotes: LogicMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
@@ -1458,11 +1393,6 @@ export const TuringRevealStage: React.FC<RevealStageProps> = ({
     const pulses: BinaryStarPulse[] = seedBinaryPulses(64);
 
     const fired = { ...createCueFlags(), rotorLock: false };
-
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastManuscript = -1;
 
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
@@ -1476,21 +1406,21 @@ export const TuringRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('turing', 'breach');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('darkness');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('turing', 'act1');
         camera.setTarget(1.06, 0, 6);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('turing', 'act2');
         camera.setTarget(1.01, 0, -4);
       }
@@ -1500,15 +1430,15 @@ export const TuringRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('turing', 'act3');
         camera.setTarget(1.045, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('light');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('turing', 'act4');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.025, 0, 0);
@@ -1516,18 +1446,18 @@ export const TuringRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.72) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1537,36 +1467,16 @@ export const TuringRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. CONTINUOUS BACKDROP DARKNESS, RADIAL PLATINUM DAWN & CLIMAX BLOOM =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.2, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.16, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.16, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.1 && elapsed <= T_ACT4 + 1.42) {
         const rise = smoothstep(T_ACT4 - 0.1, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.42, elapsed);
-        nextBloom = Number((rise * fall * 0.86).toFixed(2));
+        nextBloom = rise * fall * 0.86;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const msIn = smoothstep(T_ACT2 + 0.28, T_ACT2 + 0.72, elapsed);
       const msOut = 1 - smoothstep(T_ACT3 - 0.24, T_ACT3 + 0.2, elapsed);
-      const nextMs = Number((msIn * msOut).toFixed(2));
-      if (Math.abs(nextMs - lastManuscript) >= 0.02) {
-        lastManuscript = nextMs;
-        setAct2ManuscriptAlpha(nextMs);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, msIn * msOut, TURING_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1578,28 +1488,7 @@ export const TuringRevealStage: React.FC<RevealStageProps> = ({
         const act1Alpha = act1In * act1Out;
 
         drawCambridgeStudySpotlight(ctx, w, h, cx, act1Alpha);
-
-        // Update & draw gentle dust motes inside desk-lamp cone
-        ctx.save();
-        for (const d of dust) {
-          d.x += (d.vx + Math.sin(elapsed * 0.85 + d.phase) * 3.5) * dt;
-          d.y += d.vy * dt;
-          if (d.y < h * 0.02) {
-            d.y = h * 0.94;
-            d.x = w * (0.24 + Math.random() * 0.52);
-          }
-          const coneHalfW = 42 + (d.y / Math.max(1, h)) * Math.min(w * 0.24, 210);
-          const inCone = Math.max(0, 1 - Math.abs(d.x - cx) / coneHalfW);
-          const twinkle = 0.65 + 0.35 * Math.sin(elapsed * 2.1 + d.phase);
-          const a = d.alpha * (0.12 + inCone * 0.88) * twinkle * act1Alpha;
-          if (a <= 0.01) continue;
-          ctx.fillStyle = `rgba(220, 250, 244, ${a.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-
+        updateAndDrawConeDust(ctx, dust, w, h, cx, dt, elapsed, act1Alpha, '220, 250, 244');
         drawAct1TapeAndHead(ctx, w, h, cx, cy, elapsed - T_ACT1, act1Alpha);
       }
 
@@ -1647,191 +1536,107 @@ export const TuringRevealStage: React.FC<RevealStageProps> = ({
 
       // Once Triumph is reached and motes finish settling (or safety cap), STOP rAF completely!
       return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="turing-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= BLETCHLEY MIDNIGHT NAVY -> CRISP PHOSPHOR-IVORY & PLATINUM DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(242, 252, 249, 0) ${(dawnRadius * 50).toFixed(1)}%, rgba(12, 32, 42, 0.88) ${(dawnRadius * 74 + 18).toFixed(1)}%, #050c12 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 46%, #0d202c 0%, #07131c 48%, #050c12 100%)',
-        }}
-      />
-
-      {/* Quiet Platinum-Ivory Gallery Halo behind settled card (Triumph appreciation state) */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.6 : 0.86) : 0,
-          background:
-            'radial-gradient(circle 470px at 50% 48%, rgba(238, 252, 248, 0.78) 0%, rgba(154, 230, 216, 0.16) 44%, transparent 78%)',
-        }}
-      />
-
-      {/* BACK-STAGE PHOSPHOR-IVORY & PLATINUM CLIMAX BLOOM (strictly behind card so portrait & bevel stay crisp!) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(248, 255, 253, 0.96) 0%, rgba(176, 244, 232, 0.48) 40%, rgba(238, 244, 240, 0.24) 74%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        {/* High-DPI Continuous Canvas (Paper Tape & Head -> Bombe Rotors & Automaton + 3D Lattice -> Convergence -> Logic Motes) */}
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* ===== PHASE 0: SEAMLESS PHYSICAL EXTRACTION & BLETCHLEY PHOSPHOR UR BREACH ===== */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#8ef2dc"
-            breachGlowRgba="rgba(126, 242, 216, 0.62)"
-            breachLabel="✦ 检测到至高逻辑共鸣 · UR 档案苏醒"
-          />
-        )}
-
-        {/* ===== ACT 2 CAMBRIDGE & BLETCHLEY MATHEMATICAL MARGINALIA OVERLAY ===== */}
-        {act2ManuscriptAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2ManuscriptAlpha }}
-            aria-hidden="true"
+    <UrRevealStageFrame
+      testId="turing-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={TURING_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 470px at 50% 48%, rgba(238, 252, 248, 0.78) 0%, rgba(154, 230, 216, 0.16) 44%, transparent 78%)"
+      galleryHaloOpacity={{ active: 0.86, triumph: 0.6 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(248, 255, 253, 0.96) 0%, rgba(176, 244, 232, 0.48) 40%, rgba(238, 244, 240, 0.24) 74%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#8ef2dc',
+        glowRgba: 'rgba(126, 242, 216, 0.62)',
+        label: '✦ 检测到至高逻辑共鸣 · UR 档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          <svg
+            viewBox="0 0 216 116"
+            className="hidden sm:block absolute top-8 left-8 w-[184px] h-[100px] opacity-82"
+            fill="none"
           >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              {/* Top-left subtle Turing Machine schematic diagram */}
-              <svg
-                viewBox="0 0 216 116"
-                className="hidden sm:block absolute top-8 left-8 w-[184px] h-[100px] opacity-82"
-                fill="none"
-              >
-                <path d="M 38 48 Q 76 18 114 44" stroke="#88f0dc" strokeWidth="1" strokeOpacity="0.72" />
-                <path d="M 118 54 Q 82 80 42 56" stroke="#88c8f4" strokeWidth="0.85" strokeDasharray="3 3" strokeOpacity="0.58" />
-                <path d="M 128 48 L 166 48" stroke="#f2da92" strokeWidth="1" strokeOpacity="0.78" />
-                <circle cx="30" cy="50" r="11" stroke="#b6f6e8" strokeWidth="1" />
-                <circle cx="118" cy="48" r="11" stroke="#b6f6e8" strokeWidth="1" />
-                <circle cx="178" cy="48" r="12" stroke="#f2da92" strokeWidth="1" />
-                <circle cx="178" cy="48" r="8.5" stroke="#88f0dc" strokeWidth="0.7" />
-                <text x="30" y="53" fill="#ecfffb" fontSize="9.5" fontFamily="Cormorant Garamond, Georgia, serif" fontStyle="italic" textAnchor="middle">
-                  q₀
-                </text>
-                <text x="118" y="51" fill="#ecfffb" fontSize="9.5" fontFamily="Cormorant Garamond, Georgia, serif" fontStyle="italic" textAnchor="middle">
-                  q₁
-                </text>
-                <text x="178" y="50.5" fill="#fff2c2" fontSize="6.5" fontFamily="JetBrains Mono, monospace" textAnchor="middle">
-                  HALT
-                </text>
-                <text x="108" y="102" fill="#9cdcd0" fontSize="8" fontFamily="JetBrains Mono, monospace" textAnchor="middle" letterSpacing="1.6">
-                  BLETCHLEY PARK · HUT 8
-                </text>
-              </svg>
+            <path d="M 38 48 Q 76 18 114 44" stroke="#88f0dc" strokeWidth="1" strokeOpacity="0.72" />
+            <path d="M 118 54 Q 82 80 42 56" stroke="#88c8f4" strokeWidth="0.85" strokeDasharray="3 3" strokeOpacity="0.58" />
+            <path d="M 128 48 L 166 48" stroke="#f2da92" strokeWidth="1" strokeOpacity="0.78" />
+            <circle cx="30" cy="50" r="11" stroke="#b6f6e8" strokeWidth="1" />
+            <circle cx="118" cy="48" r="11" stroke="#b6f6e8" strokeWidth="1" />
+            <circle cx="178" cy="48" r="12" stroke="#f2da92" strokeWidth="1" />
+            <circle cx="178" cy="48" r="8.5" stroke="#88f0dc" strokeWidth="0.7" />
+            <text x="30" y="53" fill="#ecfffb" fontSize="9.5" fontFamily="Cormorant Garamond, Georgia, serif" fontStyle="italic" textAnchor="middle">q₀</text>
+            <text x="118" y="51" fill="#ecfffb" fontSize="9.5" fontFamily="Cormorant Garamond, Georgia, serif" fontStyle="italic" textAnchor="middle">q₁</text>
+            <text x="178" y="50.5" fill="#fff2c2" fontSize="6.5" fontFamily="JetBrains Mono, monospace" textAnchor="middle">HALT</text>
+            <text x="108" y="102" fill="#9cdcd0" fontSize="8" fontFamily="JetBrains Mono, monospace" textAnchor="middle" letterSpacing="1.6">
+              BLETCHLEY PARK · HUT 8
+            </text>
+          </svg>
 
-              {/* Top-right formal Turing 5-tuple & transition function */}
-              <div className="absolute top-10 right-6 sm:right-12 text-right">
-                <div className="font-mono-archival text-xs sm:text-base tracking-[0.16em] text-[#dffcf5]/92">
-                  M = (Q, Σ, Γ, δ, q₀)
-                </div>
-                <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.12em] text-[#98e8d8]/82 mt-1.5">
-                  δ(q₀, 1) → (q₁, 0, R)
-                </div>
-              </div>
-
-              {/* Bottom-left landmark 1936 paper citation */}
-              <div className="hidden sm:block absolute bottom-16 left-12">
-                <div className="font-mono-archival text-xs tracking-[0.22em] text-[#b4f0e4]/80">
-                  COMPUTABLE NUMBERS · 1936
-                </div>
-              </div>
-
-              {/* Bottom-right 1950 Mind inquiry */}
-              <div className="hidden sm:block absolute bottom-16 right-12 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#ebd698]/78">
-                  CAN MACHINES THINK? · MIND 1950
-                </div>
-              </div>
+          <div className="absolute top-10 right-6 sm:right-12 text-right">
+            <div className="font-mono-archival text-xs sm:text-base tracking-[0.16em] text-[#dffcf5]/92">
+              M = (Q, Σ, Γ, δ, q₀)
+            </div>
+            <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.12em] text-[#98e8d8]/82 mt-1.5">
+              δ(q₀, 1) → (q₁, 0, R)
             </div>
           </div>
-        )}
 
-        {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO TURING UR CARD ===== */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“一条纸带与有限规则，足以承载无限宇宙的思想。”"
-            inspectionHint="拖动倾斜细赏布莱切利铂钢倒角与倾角显现的通用图灵机、恩尼格玛插线板与形态发生学隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#1e616e"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          <div className="hidden sm:block absolute bottom-16 left-12">
+            <div className="font-mono-archival text-xs tracking-[0.22em] text-[#b4f0e4]/80">
+              COMPUTABLE NUMBERS · 1936
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER (ACTS 1–2 MIDNIGHT & ACT 4 DAWN LEAD-IN) ================= */}
-      {epigraphMode === 'darkness' && !cardVisible && (
-        <div
-          data-testid="turing-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#daf8f1]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.88)] transition-opacity duration-700">
-            “一切可计算之物，皆始于纸带上的零与一……”
-          </p>
+          <div className="hidden sm:block absolute bottom-16 right-12 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#ebd698]/78">
+              CAN MACHINES THINK? · MIND 1950
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'light' && !headerVisible && (
-        <div
-          data-testid="turing-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#1c5662] drop-shadow-[0_2px_18px_rgba(244,255,252,0.96)]">
-            “一条纸带与有限规则，足以承载无限宇宙的思想。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“一条纸带与有限规则，足以承载无限宇宙的思想。”',
+        inspectionHint:
+          '拖动倾斜细赏布莱切利铂钢倒角与倾角显现的通用图灵机、恩尼格玛插线板与形态发生学隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#1e616e',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'turing-act-subtitle',
+        text: '“一切可计算之物，皆始于纸带上的零与一……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#daf8f1]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.88)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'turing-dawn-epigraph',
+        text: '“一条纸带与有限规则，足以承载无限宇宙的思想。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#1c5662] drop-shadow-[0_2px_18px_rgba(244,255,252,0.96)]',
+      }}
+    />
   );
 };

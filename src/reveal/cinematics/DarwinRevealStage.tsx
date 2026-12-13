@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import type { RevealStageProps } from '../types';
 import {
   clamp01,
@@ -10,12 +10,16 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { compactInPlace } from './shared/urCanvasPrimitives';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type DarwinBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const DARWIN_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 46%, #0c2927 0%, #051312 52%, #020808 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(248, 245, 222, 0) ${(r * 48).toFixed(1)}%, rgba(16, 30, 22, 0.88) ${(r * 74 + 18).toFixed(1)}%, #051312 100%)`,
+};
 
 // Seamless ~8.05s single-shot narrative timeline (locked to Darwin's procedural audio score)
 const T_BREACH = 0.78;
@@ -1241,81 +1245,24 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<DarwinBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'darkness' | 'light'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [sepiaBlend, setSepiaBlend] = useState(0); // 0 = deep abyssal oceanic teal, 1 = Victorian sepia-emerald
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2ManuscriptAlpha, setAct2ManuscriptAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(true);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    if (cameraContainerRef.current) {
-      cameraContainerRef.current.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
-    }
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setSepiaBlend(1);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2ManuscriptAlpha(0);
-    setEpigraphMode('light');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setSepiaBlend(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2ManuscriptAlpha(0);
-    setEpigraphMode('darkness');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('darwin', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setSepiaBlend(1);
-        setAct2ManuscriptAlpha(0.88);
-        soundEngine.playUrThemeCue('darwin', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2ManuscriptAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('light');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('darwin', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: DARWIN_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.88,
+      extraBackdropInAct2: 1,
+      onAct1Sound: () => soundEngine.playUrThemeCue('darwin', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('darwin', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('darwin', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous wall-clock-synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1325,20 +1272,7 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setSepiaBlend(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2ManuscriptAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(DARWIN_BACKDROP.darkBg);
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
     const rng = createSeededRng(18311227 + runId * 97); // HMS Beagle departure date: 27 Dec 1831
@@ -1409,12 +1343,6 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
 
     const fired = createCueFlags();
 
-    let lastDarkness = -1;
-    let lastSepia = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastManuscript = -1;
-
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.48;
@@ -1427,36 +1355,36 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('darwin', 'breach');
         camera.triggerImpulse(2.6);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('darkness');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('darwin', 'act1');
         camera.setTarget(1.07, 0, 8);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('darwin', 'act2');
         camera.triggerImpulse(1.9);
         camera.setTarget(1.0, 0, -4); // Pull smoothly back to behold full Tree of Life!
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('darwin', 'act3');
         camera.setTarget(1.035, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('light');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('darwin', 'act4');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.025, 0, 0);
@@ -1464,18 +1392,18 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.72) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1485,42 +1413,17 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. CONTINUOUS BACKDROP DARKNESS, PALETTE SHIFT & KEW DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.2, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextSepia = Number(smoothstep(T_ACT2 - 0.12, T_ACT2 + 0.58, elapsed).toFixed(2));
-      if (Math.abs(nextSepia - lastSepia) >= 0.03) {
-        lastSepia = nextSepia;
-        setSepiaBlend(nextSepia);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextSepia = smoothstep(T_ACT2 - 0.12, T_ACT2 + 0.58, elapsed);
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.42) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.24, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.36, T_ACT4 + 1.42, elapsed);
-        nextBloom = Number((rise * fall * 0.86).toFixed(2));
+        nextBloom = rise * fall * 0.86;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const msIn = smoothstep(T_ACT2 + 0.24, T_ACT2 + 0.74, elapsed);
       const msOut = 1 - smoothstep(T_ACT3 - 0.22, T_ACT3 + 0.22, elapsed);
-      const nextMs = Number((msIn * msOut).toFixed(2));
-      if (Math.abs(nextMs - lastManuscript) >= 0.02) {
-        lastManuscript = nextMs;
-        setAct2ManuscriptAlpha(nextMs);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, msIn * msOut, DARWIN_BACKDROP, nextSepia);
 
       // ===== 4. HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1854,13 +1757,12 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
       // --- ACT 4: DRIFTING GOLDEN BOTANICAL SPORES SETTLING GENTLY INTO QUIET TRIUMPH ---
       let sporesStillAlive = false;
       if (elapsed >= T_ACT4 && settlingSpores.length > 0) {
-        const alive: SettlingSpore[] = [];
         const drag = Math.exp(-dt * 2.4);
 
         ctx.save();
-        for (const m of settlingSpores) {
+        sporesStillAlive = compactInPlace(settlingSpores, (m) => {
           m.age += dt;
-          if (m.age >= m.maxAge) continue;
+          if (m.age >= m.maxAge) return false;
 
           m.vx *= drag;
           m.vy = m.vy * drag + 34 * dt; // soft botanical drift settle
@@ -1877,7 +1779,6 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
           ctx.globalAlpha = a;
           ctx.fillStyle = m.color;
           if (m.kind === 'seed') {
-            // Delicate winged samara / botanical leaf-seed silhouette
             ctx.scale(1, 0.65 + 0.35 * Math.cos(m.age * 4.5));
             ctx.beginPath();
             ctx.moveTo(-m.size * 1.15, 0);
@@ -1886,7 +1787,6 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
             ctx.closePath();
             ctx.fill();
           } else {
-            // Luminous golden pollen grain with soft aura
             ctx.beginPath();
             ctx.arc(0, 0, m.size * 0.56, 0, Math.PI * 2);
             ctx.fill();
@@ -1896,236 +1796,128 @@ export const DarwinRevealStage: React.FC<RevealStageProps> = ({
             ctx.fill();
           }
           ctx.restore();
-          alive.push(m);
-        }
+          return true;
+        });
         ctx.restore();
-
-        settlingSpores = alive;
-        sporesStillAlive = alive.length > 0;
       }
 
       // Once Triumph is reached and spores finish settling (or safety cap), STOP rAF completely!
       return !fired.triumph || (sporesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="darwin-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= CONTINUOUS DEEP ABYSSAL TEAL -> SEPIA-EMERALD -> KEW DAWN LAYER ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(248, 245, 222, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(16, 30, 22, 0.88) ${(dawnRadius * 74 + 18).toFixed(1)}%, #051312 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 46%, #0c2927 0%, #051312 52%, #020808 100%)',
-        }}
-      />
-
-      {/* Smooth Victorian sepia-emerald naturalist wash during Acts 2–3 */}
-      {sepiaBlend > 0.01 && darknessLevel > 0.02 && (
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            opacity: darknessLevel * sepiaBlend * (1 - dawnRadius * 0.85),
-            background:
-              'radial-gradient(ellipse 76% 68% at 50% 52%, #18281c 0%, #0d1a13 54%, #060d09 100%)',
-          }}
-        />
-      )}
-
-      {/* Quiet Sun-Dappled Kew Gardens Botanical Gallery Halo behind settled card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.56 : 0.84) : 0,
-          background:
-            'radial-gradient(circle 480px at 50% 48%, rgba(248, 244, 214, 0.74) 0%, rgba(182, 212, 152, 0.2) 45%, transparent 78%)',
-        }}
-      />
-
-      {/* BACK-STAGE SUN-DAPPLED KEW GARDENS GOLDEN-GREEN CLIMAX BLOOM (strictly behind card!) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 252, 232, 0.94) 0%, rgba(226, 232, 162, 0.52) 40%, rgba(154, 202, 144, 0.24) 72%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        {/* High-DPI Continuous Canvas (Abyssal Mitosis -> Tree of Life -> Botanical Frame -> Settling Spores) */}
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* ===== PHASE 0: SEAMLESS PHYSICAL EXTRACTION & VERDIGRIS-GOLD UR BREACH ===== */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#cbe69a"
-            breachGlowRgba="rgba(116, 206, 148, 0.58)"
-            breachLabel="✦ 检测到生命演化共鸣 · UR 博物档案苏醒"
-          />
-        )}
-
-        {/* ===== ACT 2 NOTEBOOK B MARGINALIA OVERLAY (SUBTLE NATURALIST INK-GOLD) ===== */}
-        {act2ManuscriptAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2ManuscriptAlpha }}
-            aria-hidden="true"
+    <UrRevealStageFrame
+      testId="darwin-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      extraBackdropRef={ctrl.extraBackdropRef}
+      extraBackdropBg="radial-gradient(ellipse 76% 68% at 50% 52%, #18281c 0%, #0d1a13 54%, #060d09 100%)"
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={DARWIN_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 480px at 50% 48%, rgba(248, 244, 214, 0.74) 0%, rgba(182, 212, 152, 0.2) 45%, transparent 78%)"
+      galleryHaloOpacity={{ active: 0.84, triumph: 0.56 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 252, 232, 0.94) 0%, rgba(226, 232, 162, 0.52) 40%, rgba(154, 202, 144, 0.24) 72%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#cbe69a',
+        glowRgba: 'rgba(116, 206, 148, 0.58)',
+        label: '✦ 检测到生命演化共鸣 · UR 博物档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          {/* Top-left: Faithful subtle echo of Darwin's 1837 Notebook B "I think" sketch */}
+          <svg
+            viewBox="0 0 180 140"
+            className="hidden sm:block absolute top-6 left-6 w-[166px] h-[130px] opacity-82"
+            fill="none"
           >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              {/* Top-left: Faithful subtle echo of Darwin's 1837 Notebook B "I think" sketch */}
-              <svg
-                viewBox="0 0 180 140"
-                className="hidden sm:block absolute top-6 left-6 w-[166px] h-[130px] opacity-82"
-                fill="none"
-              >
-                <text
-                  x="56"
-                  y="20"
-                  fill="#f4e6b4"
-                  fontSize="16"
-                  fontFamily="Cormorant Garamond, Georgia, serif"
-                  fontStyle="italic"
-                >
-                  “I think”
-                </text>
-                <g stroke="#e4d292" strokeWidth="1.15" strokeLinecap="round">
-                  <path d="M 78 112 L 78 88" />
-                  <path d="M 78 88 L 56 68 L 42 46" />
-                  <path d="M 56 68 L 60 44" />
-                  <path d="M 78 88 L 82 60 L 80 38" />
-                  <path d="M 82 60 L 96 42" />
-                  <path d="M 78 88 L 104 72 L 122 52" />
-                  <path d="M 104 72 L 124 82" />
-                  {/* Crossbar extant species tips */}
-                  <line x1="39" y1="48" x2="45" y2="44" />
-                  <line x1="57" y1="44" x2="63" y2="44" />
-                  <line x1="77" y1="38" x2="83" y2="38" />
-                  <line x1="93" y1="41" x2="99" y2="43" />
-                  <line x1="120" y1="50" x2="124" y2="54" />
-                  <line x1="123" y1="79" x2="125" y2="85" />
-                </g>
-                <circle cx="78" cy="112" r="2.6" fill="#fff2be" />
-                <text x="78" y="125" fill="#e6d698" fontSize="9.5" fontFamily="Cormorant Garamond, Georgia, serif" textAnchor="middle">
-                  1
-                </text>
-                <text x="34" y="40" fill="#a2e8be" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">
-                  A
-                </text>
-                <text x="82" y="31" fill="#f5e6b2" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">
-                  B
-                </text>
-                <text x="128" y="48" fill="#a2e8be" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">
-                  C
-                </text>
-                <text x="131" y="88" fill="#f5e6b2" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">
-                  D
-                </text>
-              </svg>
+            <text x="56" y="20" fill="#f4e6b4" fontSize="16" fontFamily="Cormorant Garamond, Georgia, serif" fontStyle="italic">
+              “I think”
+            </text>
+            <g stroke="#e4d292" strokeWidth="1.15" strokeLinecap="round">
+              <path d="M 78 112 L 78 88" />
+              <path d="M 78 88 L 56 68 L 42 46" />
+              <path d="M 56 68 L 60 44" />
+              <path d="M 78 88 L 82 60 L 80 38" />
+              <path d="M 82 60 L 96 42" />
+              <path d="M 78 88 L 104 72 L 122 52" />
+              <path d="M 104 72 L 124 82" />
+              <line x1="39" y1="48" x2="45" y2="44" />
+              <line x1="57" y1="44" x2="63" y2="44" />
+              <line x1="77" y1="38" x2="83" y2="38" />
+              <line x1="93" y1="41" x2="99" y2="43" />
+              <line x1="120" y1="50" x2="124" y2="54" />
+              <line x1="123" y1="79" x2="125" y2="85" />
+            </g>
+            <circle cx="78" cy="112" r="2.6" fill="#fff2be" />
+            <text x="78" y="125" fill="#e6d698" fontSize="9.5" fontFamily="Cormorant Garamond, Georgia, serif" textAnchor="middle">1</text>
+            <text x="34" y="40" fill="#a2e8be" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">A</text>
+            <text x="82" y="31" fill="#f5e6b2" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">B</text>
+            <text x="128" y="48" fill="#a2e8be" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">C</text>
+            <text x="131" y="88" fill="#f5e6b2" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">D</text>
+          </svg>
 
-              {/* Top-right: HMS Beagle Voyage coordinates */}
-              <div className="absolute top-10 right-6 sm:right-12 text-right">
-                <div className="font-mono-archival text-xs sm:text-base tracking-[0.2em] text-[#f5e7b8]/92">
-                  HMS BEAGLE · 1831–1836
-                </div>
-                <div className="font-editorial italic text-xs sm:text-sm tracking-[0.12em] text-[#a8dec0]/82 mt-1">
-                  “I think” · Transmutation Notebook B
-                </div>
-              </div>
-
-              {/* Bottom-left: Natural Selection 1859 */}
-              <div className="hidden sm:block absolute bottom-20 left-12">
-                <div className="font-mono-archival text-xs tracking-[0.22em] text-[#e5d496]/80">
-                  NATURAL SELECTION · 1859
-                </div>
-              </div>
-
-              {/* Bottom-right: Origin of Species */}
-              <div className="hidden sm:block absolute bottom-20 right-12 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#cbe4b8]/78">
-                  ON THE ORIGIN OF SPECIES · GALÁPAGOS 0°40&apos;S
-                </div>
-              </div>
+          <div className="absolute top-10 right-6 sm:right-12 text-right">
+            <div className="font-mono-archival text-xs sm:text-base tracking-[0.2em] text-[#f5e7b8]/92">
+              HMS BEAGLE · 1831–1836
+            </div>
+            <div className="font-editorial italic text-xs sm:text-sm tracking-[0.12em] text-[#a8dec0]/82 mt-1">
+              “I think” · Transmutation Notebook B
             </div>
           </div>
-        )}
 
-        {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO DARWIN UR CARD ===== */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph={DARWIN_EPIGRAPH}
-            inspectionHint="拖动倾斜细赏博物铜绿镀金与倾角显现的《笔记B·生命之树》隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#3c6b4f"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          <div className="hidden sm:block absolute bottom-20 left-12">
+            <div className="font-mono-archival text-xs tracking-[0.22em] text-[#e5d496]/80">
+              NATURAL SELECTION · 1859
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER (ACTS 1–2 DARKNESS & ACT 4 DAWN LEAD-IN) ================= */}
-      {epigraphMode === 'darkness' && !cardVisible && (
-        <div
-          data-testid="darwin-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#e6efd4]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.88)] transition-opacity duration-700">
-            “在远古深海的微光里，生命悄然分枝，写下第一行演化的诗篇……”
-          </p>
+          <div className="hidden sm:block absolute bottom-20 right-12 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#cbe4b8]/78">
+              ON THE ORIGIN OF SPECIES · GALÁPAGOS 0°40&apos;S
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'light' && !headerVisible && (
-        <div
-          data-testid="darwin-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#355941] drop-shadow-[0_2px_18px_rgba(252,250,236,0.95)]">
-            {DARWIN_EPIGRAPH}
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: DARWIN_EPIGRAPH,
+        inspectionHint:
+          '拖动倾斜细赏博物铜绿镀金与倾角显现的《笔记B·生命之树》隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#3c6b4f',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'darwin-act-subtitle',
+        text: '“在远古深海的微光里，生命悄然分枝，写下第一行演化的诗篇……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#e6efd4]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.88)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'darwin-dawn-epigraph',
+        text: DARWIN_EPIGRAPH,
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#355941] drop-shadow-[0_2px_18px_rgba(252,250,236,0.95)]',
+      }}
+    />
   );
 };

@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -10,12 +10,15 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type AristotleBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const ARISTOTLE_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 46%, #291b0f 0%, #1c1209 50%, #150e08 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(255, 244, 212, 0) ${(r * 48).toFixed(1)}%, rgba(36, 23, 12, 0.88) ${(r * 74 + 18).toFixed(1)}%, #150e08 100%)`,
+};
 
 // Wall-clock synced timeline (~7.75s, aligned tightly to Aristotle kithara/lyre audio cues)
 const T_BREACH = 0.78;
@@ -1094,74 +1097,23 @@ export const AristotleRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<AristotleBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'darkness' | 'light'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(true);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('light');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('darkness');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('aristotle', 'act1');
-
-    return timeline.reduced(
-      [740, () => {
-        setBeat('act2');
-        setAct2MarginaliaAlpha(0.86);
-        soundEngine.playUrThemeCue('aristotle', 'act2');
-      }],
-      [1520, () => {
-        setBeat('act4');
-        setAct2MarginaliaAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('light');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('aristotle', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: ARISTOTLE_BACKDROP,
+      act2Ms: 740,
+      act4Ms: 1520,
+      act2MarginaliaAlpha: 0.86,
+      onAct1Sound: () => soundEngine.playUrThemeCue('aristotle', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('aristotle', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('aristotle', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous wall-clock synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1171,30 +1123,13 @@ export const AristotleRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(ARISTOTLE_BACKDROP.darkBg);
     let activeMotes: LaurelMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
     const dust: DawnDust[] = seedDawnDust(initSize.w, initSize.h, 52);
 
     const fired = createCueFlags();
-
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastMarginalia = -1;
 
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
@@ -1208,36 +1143,36 @@ export const AristotleRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('aristotle', 'breach');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.028, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('darkness');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('aristotle', 'act1');
         camera.setTarget(1.055, 0, 6);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('aristotle', 'act2');
         camera.triggerImpulse(2.0);
         camera.setTarget(1.01, 0, 0);
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('aristotle', 'act3');
         camera.setTarget(1.045, 0, -4);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('light');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('aristotle', 'act4');
         camera.triggerImpulse(3.0);
         camera.setTarget(1.025, 0, 0);
@@ -1245,18 +1180,18 @@ export const AristotleRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.68) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1266,36 +1201,16 @@ export const AristotleRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. BACKDROP TERRACOTTA UMBER -> SUNLIT ATHENIAN OCHRE DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.06, T_ACT4 + 1.15, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.12, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.12, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.42) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.32, T_ACT4 + 1.42, elapsed);
-        nextBloom = Number((rise * fall * 0.88).toFixed(2));
+        nextBloom = rise * fall * 0.88;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const mgIn = smoothstep(T_ACT2 + 0.2, T_ACT2 + 0.68, elapsed);
       const mgOut = 1 - smoothstep(T_ACT3 - 0.24, T_ACT3 + 0.2, elapsed);
-      const nextMg = Number((mgIn * mgOut).toFixed(2));
-      if (Math.abs(nextMg - lastMarginalia) >= 0.02) {
-        lastMarginalia = nextMg;
-        setAct2MarginaliaAlpha(nextMg);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, mgIn * mgOut, ARISTOTLE_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1344,185 +1259,112 @@ export const AristotleRevealStage: React.FC<RevealStageProps> = ({
 
       // Stop rAF completely once triumph is settled (zero idle GPU/CPU drain!)
       return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="aristotle-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= WARM TERRACOTTA UMBER -> SUNLIT ATHENIAN OCHRE DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(255, 244, 212, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(36, 23, 12, 0.88) ${(dawnRadius * 74 + 18).toFixed(1)}%, #150e08 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 46%, #291b0f 0%, #1c1209 50%, #150e08 100%)',
-        }}
-      />
-
-      {/* Quiet Warm Attic Marble Illumination Halo behind settled card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.56 : 0.84) : 0,
-          background:
-            'radial-gradient(circle 460px at 50% 48%, rgba(255, 242, 204, 0.72) 0%, rgba(218, 174, 96, 0.18) 44%, transparent 78%)',
-        }}
-      />
-
-      {/* BACK-STAGE WARM OCHRE DAWN BLOOM (sits BEHIND card so portrait & bronze frame stay crisp) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 249, 230, 0.96) 0%, rgba(242, 202, 118, 0.54) 42%, rgba(238, 224, 196, 0.24) 74%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* ===== PHASE 0: SEAMLESS EXTRACTION & ATHENIAN BRONZE UR BREACH ===== */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#e8bc68"
-            breachGlowRgba="rgba(232, 188, 104, 0.56)"
-            breachLabel="✦ 吕克昂晨钟回响 · 至高理性档案苏醒"
-          />
-        )}
-
-        {/* ===== ACT 2 GREEK MARGINALIA & SQUARE OF OPPOSITION OVERLAY ===== */}
-        {act2MarginaliaAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2MarginaliaAlpha }}
-            aria-hidden="true"
+    <UrRevealStageFrame
+      testId="aristotle-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={ARISTOTLE_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 460px at 50% 48%, rgba(255, 242, 204, 0.72) 0%, rgba(218, 174, 96, 0.18) 44%, transparent 78%)"
+      galleryHaloOpacity={{ active: 0.84, triumph: 0.56 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 249, 230, 0.96) 0%, rgba(242, 202, 118, 0.54) 42%, rgba(238, 224, 196, 0.24) 74%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#e8bc68',
+        glowRgba: 'rgba(232, 188, 104, 0.56)',
+        label: '✦ 吕克昂晨钟回响 · 至高理性档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          {/* Top-Left Miniature Square of Opposition (A · E · I · O) */}
+          <svg
+            viewBox="0 0 180 130"
+            className="hidden sm:block absolute top-8 left-8 w-[166px] h-[120px] opacity-82"
+            fill="none"
           >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              {/* Top-Left Miniature Square of Opposition (A · E · I · O) */}
-              <svg
-                viewBox="0 0 180 130"
-                className="hidden sm:block absolute top-8 left-8 w-[166px] h-[120px] opacity-82"
-                fill="none"
-              >
-                <rect x="40" y="20" width="96" height="76" stroke="#e8c37a" strokeWidth="1" strokeOpacity="0.72" />
-                <line x1="40" y1="20" x2="136" y2="96" stroke="#f5d896" strokeWidth="0.85" strokeDasharray="3 3" strokeOpacity="0.58" />
-                <line x1="136" y1="20" x2="40" y2="96" stroke="#f5d896" strokeWidth="0.85" strokeDasharray="3 3" strokeOpacity="0.58" />
-                <circle cx="40" cy="20" r="2.8" fill="#fff2cc" />
-                <circle cx="136" cy="20" r="2.8" fill="#fff2cc" />
-                <circle cx="40" cy="96" r="2.8" fill="#e6b65e" />
-                <circle cx="136" cy="96" r="2.8" fill="#e6b65e" />
-                <text x="27" y="24" fill="#fff1c8" fontSize="11" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">A</text>
-                <text x="144" y="24" fill="#fff1c8" fontSize="11" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">E</text>
-                <text x="29" y="100" fill="#f3cd7e" fontSize="11" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">I</text>
-                <text x="144" y="100" fill="#f3cd7e" fontSize="11" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">O</text>
-                <text x="88" y="118" fill="#dfb96d" fontSize="8.5" fontFamily="JetBrains Mono, monospace" textAnchor="middle" letterSpacing="1.6">
-                  ΟΡΓΑΝΟΝ · SYLLOGISMUS
-                </text>
-              </svg>
+            <rect x="40" y="20" width="96" height="76" stroke="#e8c37a" strokeWidth="1" strokeOpacity="0.72" />
+            <line x1="40" y1="20" x2="136" y2="96" stroke="#f5d896" strokeWidth="0.85" strokeDasharray="3 3" strokeOpacity="0.58" />
+            <line x1="136" y1="20" x2="40" y2="96" stroke="#f5d896" strokeWidth="0.85" strokeDasharray="3 3" strokeOpacity="0.58" />
+            <circle cx="40" cy="20" r="2.8" fill="#fff2cc" />
+            <circle cx="136" cy="20" r="2.8" fill="#fff2cc" />
+            <circle cx="40" cy="96" r="2.8" fill="#e6b65e" />
+            <circle cx="136" cy="96" r="2.8" fill="#e6b65e" />
+            <text x="27" y="24" fill="#fff1c8" fontSize="11" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">A</text>
+            <text x="144" y="24" fill="#fff1c8" fontSize="11" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">E</text>
+            <text x="29" y="100" fill="#f3cd7e" fontSize="11" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">I</text>
+            <text x="144" y="100" fill="#f3cd7e" fontSize="11" fontFamily="Cormorant Garamond, Georgia, serif" fontWeight="700">O</text>
+            <text x="88" y="118" fill="#dfb96d" fontSize="8.5" fontFamily="JetBrains Mono, monospace" textAnchor="middle" letterSpacing="1.6">
+              ΟΡΓΑΝΟΝ · SYLLOGISMUS
+            </text>
+          </svg>
 
-              {/* Top-Right Syllogism Rule & Organon Reference */}
-              <div className="absolute top-12 right-8 sm:right-12 text-right">
-                <div className="font-mono-archival text-sm sm:text-lg tracking-[0.16em] text-[#ffefc2]/92">
-                  A → B, B → C ⊢ A → C
-                </div>
-                <div className="font-editorial italic text-xs sm:text-sm tracking-[0.14em] text-[#e0be7c]/80 mt-1">
-                  ΟΡΓΑΝΟΝ · Analytica Priora
-                </div>
-              </div>
-
-              {/* Bottom-Left Lyceum Date Stamp */}
-              <div className="hidden sm:block absolute bottom-20 left-12">
-                <div className="font-mono-archival text-xs tracking-[0.22em] text-[#e8cb84]/78">
-                  LYCEUM · 335 BCE
-                </div>
-              </div>
-
-              {/* Bottom-Right Golden Mean & Peripatetic Inscription */}
-              <div className="hidden sm:block absolute bottom-20 right-12 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e8cb84]/76">
-                  ΜΕΣΟΤΗΣ · ΗΘΙΚΑ ΝΙΚΟΜΑΧΕΙΑ
-                </div>
-              </div>
+          {/* Top-Right Syllogism Rule & Organon Reference */}
+          <div className="absolute top-12 right-8 sm:right-12 text-right">
+            <div className="font-mono-archival text-sm sm:text-lg tracking-[0.16em] text-[#ffefc2]/92">
+              A → B, B → C ⊢ A → C
+            </div>
+            <div className="font-editorial italic text-xs sm:text-sm tracking-[0.14em] text-[#e0be7c]/80 mt-1">
+              ΟΡΓΑΝΟΝ · Analytica Priora
             </div>
           </div>
-        )}
 
-        {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO ARISTOTLE UR CARD ===== */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“求知是人类的本性；吾爱吾师，吾更爱真理。”"
-            inspectionHint="拖动倾斜细赏多立克浮雕柱框与倾角显现的对当方阵、中道天平隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#8f571d"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          {/* Bottom-Left Lyceum Date Stamp */}
+          <div className="hidden sm:block absolute bottom-20 left-12">
+            <div className="font-mono-archival text-xs tracking-[0.22em] text-[#e8cb84]/78">
+              LYCEUM · 335 BCE
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER ================= */}
-      {epigraphMode === 'darkness' && !cardVisible && (
-        <div
-          data-testid="aristotle-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f5e3bd]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] transition-opacity duration-700">
-            “吕克昂晨雾散开，万物在理性与秩序中各归其位……”
-          </p>
+          {/* Bottom-Right Golden Mean & Peripatetic Inscription */}
+          <div className="hidden sm:block absolute bottom-20 right-12 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e8cb84]/76">
+              ΜΕΣΟΤΗΣ · ΗΘΙΚΑ ΝΙΚΟΜΑΧΕΙΑ
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'light' && !headerVisible && (
-        <div
-          data-testid="aristotle-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#7a4f1b] drop-shadow-[0_2px_18px_rgba(255,248,224,0.95)]">
-            “求知是人类的本性；吾爱吾师，吾更爱真理。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“求知是人类的本性；吾爱吾师，吾更爱真理。”',
+        inspectionHint:
+          '拖动倾斜细赏多立克浮雕柱框与倾角显现的对当方阵、中道天平隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#8f571d',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'aristotle-act-subtitle',
+        text: '“吕克昂晨雾散开，万物在理性与秩序中各归其位……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f5e3bd]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'aristotle-dawn-epigraph',
+        text: '“求知是人类的本性；吾爱吾师，吾更爱真理。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#7a4f1b] drop-shadow-[0_2px_18px_rgba(255,248,224,0.95)]',
+      }}
+    />
   );
 };

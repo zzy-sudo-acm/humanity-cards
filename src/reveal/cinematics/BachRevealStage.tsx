@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -11,12 +11,16 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { compactInPlace } from './shared/urCanvasPrimitives';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type BachBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const BACH_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 46%, #1c1514 0%, #120d0d 48%, #0c090a 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(252, 246, 228, 0) ${(r * 48).toFixed(1)}%, rgba(22, 17, 16, 0.92) ${(r * 74 + 18).toFixed(1)}%, #0c090a 100%)`,
+};
 
 // Seamless single-shot wall-clock timeline (~8.24s, locked to urSoundThemes 'bach' B-A-C-H fugue!)
 const T_BREACH = 0.76;
@@ -829,72 +833,23 @@ export const BachRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<BachBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'subject' | 'cathedral'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(true);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('cathedral');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setEpigraphMode('subject');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('bach', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2MarginaliaAlpha(0.88);
-        soundEngine.playUrThemeCue('bach', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2MarginaliaAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('cathedral');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('bach', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: BACH_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.88,
+      onAct1Sound: () => soundEngine.playUrThemeCue('bach', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('bach', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('bach', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous 4-Act wall-clock timeline + clamped dt physics engine
   useEffect(() => {
@@ -903,19 +858,7 @@ export const BachRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(BACH_BACKDROP.darkBg);
     let activeMotes: AcousticMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
@@ -960,11 +903,6 @@ export const BachRevealStage: React.FC<RevealStageProps> = ({
     // Per-pipe smooth acoustic resonance energy array (35 organ pipes)
     const pipeEnergies = new Array<number>(CATHEDRAL_ORGAN_PIPES.length).fill(0);
 
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastMarginalia = -1;
-
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.48;
@@ -978,36 +916,36 @@ export const BachRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('bach', 'breach');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.028, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('subject');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('bach', 'act1');
         camera.setTarget(1.048, 0, 4);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('bach', 'act2');
         camera.triggerImpulse(2.1);
         camera.setTarget(1.01, 0, -4);
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('bach', 'act3');
         camera.setTarget(1.042, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('cathedral');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('bach', 'act4');
         camera.triggerImpulse(3.2);
         camera.setTarget(1.026, 0, 0);
@@ -1015,18 +953,18 @@ export const BachRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.72) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1036,36 +974,16 @@ export const BachRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. LEIPZIG CATHEDRAL EBONY #0c090a -> WARM GILDED IVORY-EBONY DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.2, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.44) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.44, elapsed);
-        nextBloom = Number((rise * fall * 0.88).toFixed(2));
+        nextBloom = rise * fall * 0.88;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const mIn = smoothstep(T_ACT2 + 0.2, T_ACT2 + 0.68, elapsed);
       const mOut = 1 - smoothstep(T_ACT3 - 0.24, T_ACT3 + 0.2, elapsed);
-      const nextMarg = Number((mIn * mOut).toFixed(2));
-      if (Math.abs(nextMarg - lastMarginalia) >= 0.02) {
-        lastMarginalia = nextMarg;
-        setAct2MarginaliaAlpha(nextMarg);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, mIn * mOut, BACH_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1269,11 +1187,10 @@ export const BachRevealStage: React.FC<RevealStageProps> = ({
       // --- ACT 4 & TRIUMPH: GOLDEN ACOUSTIC DUST & MINIATURE HARMONIC MOTES SETTLING ---
       let motesStillAlive = false;
       if (elapsed >= T_ACT4 && activeMotes.length > 0) {
-        const alive: AcousticMote[] = [];
         const drag = Math.exp(-dt * 2.5);
-        for (const m of activeMotes) {
+        motesStillAlive = compactInPlace(activeMotes, (m) => {
           m.age += dt;
-          if (m.age >= m.maxAge) continue;
+          if (m.age >= m.maxAge) return false;
           m.vx *= drag;
           m.vy = m.vy * drag + 34 * dt;
           m.x += m.vx * dt;
@@ -1309,177 +1226,102 @@ export const BachRevealStage: React.FC<RevealStageProps> = ({
           } else {
             drawFourPointStar(ctx, m.x, m.y, m.size, m.rot, m.color, alpha);
           }
-          alive.push(m);
-        }
-        activeMotes = alive;
-        motesStillAlive = alive.length > 0;
+          return true;
+        });
       }
 
       // Stop rAF completely after Triumph settles so gallery inspection runs at 0% idle canvas CPU
       return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="bach-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= CANDLELIT LEIPZIG CATHEDRAL EBONY #0c090a -> GILDED IVORY-EBONY HALL DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(252, 246, 228, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(22, 17, 16, 0.92) ${(dawnRadius * 74 + 18).toFixed(1)}%, #0c090a 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 46%, #1c1514 0%, #120d0d 48%, #0c090a 100%)',
-        }}
-      />
-
-      {/* Quiet Warm Leipzig Gilded Ivory-Ebony Gallery Halo behind settled card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.56 : 0.86) : 0,
-          background:
-            'radial-gradient(circle 470px at 50% 48%, rgba(255, 249, 232, 0.8) 0%, rgba(226, 198, 134, 0.22) 44%, rgba(164, 152, 132, 0.12) 66%, transparent 82%)',
-        }}
-      />
-
-      {/* Back-Stage Candlelit Ivory & Organ-Gold Climax Bloom (behind card so portrait stays crisp) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 252, 240, 0.96) 0%, rgba(242, 214, 146, 0.52) 42%, rgba(208, 206, 212, 0.22) 72%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* PHASE 0: PHYSICAL CARD EXTRACTION & BAROQUE PEWTER-GOLD UR BREACH */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#f2dfa8"
-            breachGlowRgba="rgba(222, 192, 120, 0.58)"
-            breachLabel="✦ 检测到巴洛克复调共鸣 · UR 档案苏醒"
-          />
-        )}
-
-        {/* ACT 2 BAROQUE SCORE MARGINALIA OVERLAY */}
-        {act2MarginaliaAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2MarginaliaAlpha }}
-            aria-hidden="true"
-          >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              <div className="hidden sm:block absolute top-8 left-6 sm:left-10">
-                <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.22em] text-[#faf0cf]/88">
-                  BWV 1080 · DIE KUNST DER FUGE
-                </div>
-                <div className="font-editorial italic text-xs sm:text-sm tracking-[0.14em] text-[#d6dae2]/80 mt-1">
-                  Contrapunctus XIV · 4 Voices
-                </div>
-              </div>
-
-              <div className="absolute top-8 right-6 sm:right-10 text-right">
-                <div className="font-mono-archival text-sm sm:text-lg tracking-[0.18em] text-[#fff6da]/92">
-                  B♭ — A — C — B♮
-                </div>
-                <div className="font-editorial italic text-xs sm:text-sm tracking-[0.16em] text-[#e8cf94]/82 mt-1">
-                  SOLI DEO GLORIA
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-14 left-10">
-                <div className="font-mono-archival text-xs tracking-[0.2em] text-[#d8dce4]/78">
-                  THOMASKIRCHE · LEIPZIG · MDCCL
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-14 right-10 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#ebd59e]/80">
-                  S.D.G. · DAS WOHLTEMPERIERTE KLAVIER
-                </div>
-              </div>
+    <UrRevealStageFrame
+      testId="bach-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={BACH_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 470px at 50% 48%, rgba(255, 249, 232, 0.8) 0%, rgba(226, 198, 134, 0.22) 44%, rgba(164, 152, 132, 0.12) 66%, transparent 82%)"
+      galleryHaloOpacity={{ active: 0.86, triumph: 0.56 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 252, 240, 0.96) 0%, rgba(242, 214, 146, 0.52) 42%, rgba(208, 206, 212, 0.22) 72%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#f2dfa8',
+        glowRgba: 'rgba(222, 192, 120, 0.58)',
+        label: '✦ 检测到巴洛克复调共鸣 · UR 档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          <div className="hidden sm:block absolute top-8 left-6 sm:left-10">
+            <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.22em] text-[#faf0cf]/88">
+              BWV 1080 · DIE KUNST DER FUGE
+            </div>
+            <div className="font-editorial italic text-xs sm:text-sm tracking-[0.14em] text-[#d6dae2]/80 mt-1">
+              Contrapunctus XIV · 4 Voices
             </div>
           </div>
-        )}
 
-        {/* ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED 3D BACH UR CARD */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“音符如磐石砌筑圣殿，复调在时间的永恒中回响。”"
-            inspectionHint="拖动倾斜细赏圣托马斯乌木锡金倒角与倾角显现的四声部赋格手稿及镜像 JSB 徽章 · 点击或横滑翻看背面档案"
-            themeAccentColor="#785928"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          <div className="absolute top-8 right-6 sm:right-10 text-right">
+            <div className="font-mono-archival text-sm sm:text-lg tracking-[0.18em] text-[#fff6da]/92">
+              B♭ — A — C — B♮
+            </div>
+            <div className="font-editorial italic text-xs sm:text-sm tracking-[0.16em] text-[#e8cf94]/82 mt-1">
+              SOLI DEO GLORIA
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER ================= */}
-      {epigraphMode === 'subject' && !cardVisible && (
-        <div
-          data-testid="bach-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#faf0cf]/92 drop-shadow-[0_2px_16px_rgba(12,9,10,0.92)] transition-opacity duration-700">
-            “由四个音符起笔，四重声部交织成巍峨的声音圣殿……”
-          </p>
+          <div className="hidden sm:block absolute bottom-14 left-10">
+            <div className="font-mono-archival text-xs tracking-[0.2em] text-[#d8dce4]/78">
+              THOMASKIRCHE · LEIPZIG · MDCCL
+            </div>
+          </div>
+
+          <div className="hidden sm:block absolute bottom-14 right-10 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#ebd59e]/80">
+              S.D.G. · DAS WOHLTEMPERIERTE KLAVIER
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'cathedral' && !headerVisible && (
-        <div
-          data-testid="bach-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#6b4f22] drop-shadow-[0_2px_18px_rgba(255,250,234,0.96)]">
-            “音符如磐石砌筑圣殿，复调在时间的永恒中回响。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“音符如磐石砌筑圣殿，复调在时间的永恒中回响。”',
+        inspectionHint:
+          '拖动倾斜细赏圣托马斯乌木锡金倒角与倾角显现的四声部赋格手稿及镜像 JSB 徽章 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#785928',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'bach-act-subtitle',
+        text: '“由四个音符起笔，四重声部交织成巍峨的声音圣殿……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#faf0cf]/92 drop-shadow-[0_2px_16px_rgba(12,9,10,0.92)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'bach-dawn-epigraph',
+        text: '“音符如磐石砌筑圣殿，复调在时间的永恒中回响。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#6b4f22] drop-shadow-[0_2px_18px_rgba(255,250,234,0.96)]',
+      }}
+    />
   );
 };

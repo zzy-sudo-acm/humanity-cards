@@ -34,9 +34,17 @@ export function syncHighDpiCanvas(
   ctx: CanvasRenderingContext2D
 ): { w: number; h: number } {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const rect = canvas.getBoundingClientRect();
-  const w = Math.max(320, Math.round(rect.width));
-  const h = Math.max(320, Math.round(rect.height));
+  // Read un-transformed CSS layout dimensions so CameraRig CSS transforms do not
+  // trigger synchronous layout reflows or reallocate GPU canvas buffers every frame.
+  let layoutW = canvas.clientWidth;
+  let layoutH = canvas.clientHeight;
+  if (layoutW <= 0 || layoutH <= 0) {
+    const rect = canvas.getBoundingClientRect();
+    layoutW = rect.width;
+    layoutH = rect.height;
+  }
+  const w = Math.max(320, Math.round(layoutW));
+  const h = Math.max(320, Math.round(layoutH));
   const targetW = Math.round(w * dpr);
   const targetH = Math.round(h * dpr);
   if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -366,27 +374,32 @@ export const UrTriumphView: React.FC<UrTriumphViewProps> = ({
 };
 
 export const UrSkipButton: React.FC<{
-  darknessLevel: number;
+  darknessLevel?: number;
+  isDark?: boolean;
+  manageSequenceDarkness?: boolean;
   onSkip: () => void;
-}> = ({ darknessLevel, onSkip }) => {
+}> = ({ darknessLevel = 0, isDark, manageSequenceDarkness = true, onSkip }) => {
   const presentation = useRevealPresentation();
   const inSequence = Boolean(presentation?.inSequence);
   const onSkipRef = useRef(onSkip);
   onSkipRef.current = onSkip;
+  const darkButton = isDark ?? darknessLevel > 0.65;
 
   useEffect(() => {
     if (!inSequence || !presentation) return;
     presentation.registerSkipHandler(() => onSkipRef.current());
     return () => {
       presentation.registerSkipHandler(null);
-      presentation.setCinemaDarkness(0);
+      if (manageSequenceDarkness) {
+        presentation.setCinemaDarkness(0);
+      }
     };
-  }, [inSequence, presentation]);
+  }, [inSequence, manageSequenceDarkness, presentation]);
 
   useEffect(() => {
-    if (!inSequence || !presentation) return;
+    if (!inSequence || !presentation || !manageSequenceDarkness) return;
     presentation.setCinemaDarkness(darknessLevel);
-  }, [darknessLevel, inSequence, presentation]);
+  }, [darknessLevel, inSequence, manageSequenceDarkness, presentation]);
 
   if (inSequence) return null;
 
@@ -396,12 +409,241 @@ export const UrSkipButton: React.FC<{
       data-testid="btn-skip-reveal"
       onClick={onSkip}
       className={`absolute top-4 right-4 sm:top-6 sm:right-6 z-50 px-4 py-1.5 rounded-full backdrop-blur-md text-xs font-semibold tracking-[0.12em] transition-colors cursor-pointer ${
-        darknessLevel > 0.65
+        darkButton
           ? 'bg-white/12 hover:bg-white/22 border border-white/28 text-[#fff7e2]'
           : 'bg-[#1f1a14]/82 hover:bg-[#1f1a14] border border-[#c99b3c]/45 text-[#fff7e2]'
       }`}
     >
       跳过演出 →
     </button>
+  );
+};
+
+export interface UrRevealStageFrameProps {
+  testId: string;
+  beat: string;
+  cinematicRafActive: boolean;
+  darkStage: boolean;
+  skipDark: boolean;
+  reducedMotion: boolean;
+  darknessRef: React.RefObject<HTMLDivElement | null>;
+  extraBackdropRef?: React.RefObject<HTMLDivElement | null>;
+  extraBackdropBg?: string;
+  climaxBloomRef: React.RefObject<HTMLDivElement | null>;
+  marginaliaRef: React.RefObject<HTMLDivElement | null>;
+  initialDarkBg: string;
+  galleryHaloBg: string;
+  galleryHaloOpacity?: { active: number; triumph: number };
+  climaxBloomBg: string;
+  cameraContainerRef: React.RefObject<HTMLDivElement | null>;
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  character: CharacterCardDefinition;
+  isNew: boolean;
+  pack: PackDefinition;
+  totalCards: number;
+  runId: number;
+  cardVisible: boolean;
+  headerVisible: boolean;
+  controlsReady: boolean;
+  heroFlipped: boolean;
+  onFlipChange: (flipped: boolean) => void;
+  onViewAllResults: () => void;
+  onDrawAgain: () => void;
+  onSkip: () => void;
+  extraction: {
+    accentHex: string;
+    glowRgba: string;
+    label?: string;
+  };
+  marginalia?: React.ReactNode;
+  triumph: {
+    epigraph: string;
+    inspectionHint: string;
+    themeAccentColor: string;
+  };
+  epigraphPhase: 'none' | 'dark' | 'dawn';
+  darkSubtitle: {
+    testId: string;
+    text: string;
+    textClassName: string;
+  };
+  dawnSubtitle: {
+    testId: string;
+    text: string;
+    textClassName: string;
+  };
+}
+
+/**
+ * Shared layout & DOM-ref backdrop frame for all 18 UR reveal stages.
+ * Each character stage supplies its own bespoke canvas renderer, gradients,
+ * Act-2 archival marginalia SVG/typography, extraction resonance colors, and epigraphs.
+ */
+export const UrRevealStageFrame: React.FC<UrRevealStageFrameProps> = ({
+  testId,
+  beat,
+  cinematicRafActive,
+  darkStage,
+  skipDark,
+  reducedMotion,
+  darknessRef,
+  extraBackdropRef,
+  extraBackdropBg,
+  climaxBloomRef,
+  marginaliaRef,
+  initialDarkBg,
+  galleryHaloBg,
+  galleryHaloOpacity = { active: 0.85, triumph: 0.58 },
+  climaxBloomBg,
+  cameraContainerRef,
+  canvasRef,
+  character,
+  isNew,
+  pack,
+  totalCards,
+  runId,
+  cardVisible,
+  headerVisible,
+  controlsReady,
+  heroFlipped,
+  onFlipChange,
+  onViewAllResults,
+  onDrawAgain,
+  onSkip,
+  extraction,
+  marginalia,
+  triumph,
+  epigraphPhase,
+  darkSubtitle,
+  dawnSubtitle,
+}) => {
+  const showSkip = beat !== 'triumph';
+  const isBreached = beat !== 'extract';
+  const showExtractionCard = beat === 'extract' || beat === 'breach';
+  const isFullCinemaDark = (darkStage || beat === 'act4') && beat !== 'triumph';
+
+  return (
+    <div
+      data-testid={testId}
+      data-reveal-beat={beat}
+      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
+      className={
+        isFullCinemaDark
+          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
+          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
+      }
+    >
+      {/* Continuous dark void -> radial dawn layer (mutated directly via DOM ref at 60fps) */}
+      <div
+        ref={darknessRef}
+        className="absolute inset-0 pointer-events-none"
+        style={{ opacity: 0, background: initialDarkBg }}
+      />
+
+      {/* Optional character-specific secondary backdrop wash (e.g. Darwin sepia / Plato ideal sky) */}
+      {extraBackdropBg && (
+        <div
+          ref={extraBackdropRef}
+          className="absolute inset-0 pointer-events-none"
+          style={{ opacity: 0, visibility: 'hidden', background: extraBackdropBg }}
+        />
+      )}
+
+      {/* Quiet museum gallery halo behind settled card */}
+      <div
+        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
+        style={{
+          opacity: cardVisible
+            ? beat === 'triumph'
+              ? galleryHaloOpacity.triumph
+              : galleryHaloOpacity.active
+            : 0,
+          background: galleryHaloBg,
+        }}
+      />
+
+      {/* Back-stage climax bloom (strictly behind card so portrait & bezel stay crisp) */}
+      <div
+        ref={climaxBloomRef}
+        className="absolute inset-0 pointer-events-none z-10"
+        style={{ opacity: 0, visibility: 'hidden', background: climaxBloomBg }}
+      />
+
+      {/* Camera-controlled cinematic stage */}
+      <div
+        ref={cameraContainerRef}
+        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
+      >
+        <canvas
+          ref={canvasRef}
+          className="absolute inset-0 w-full h-full pointer-events-none z-10"
+        />
+
+        {showExtractionCard && !reducedMotion && (
+          <UrExtractionOverlay
+            pack={pack}
+            totalCards={totalCards}
+            runId={runId}
+            isBreached={isBreached}
+            breachAccentHex={extraction.accentHex}
+            breachGlowRgba={extraction.glowRgba}
+            breachLabel={extraction.label}
+          />
+        )}
+
+        {marginalia && (
+          <div
+            ref={marginaliaRef}
+            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
+            style={{ opacity: 0, visibility: 'hidden' }}
+            aria-hidden="true"
+          >
+            {marginalia}
+          </div>
+        )}
+
+        {cardVisible && (
+          <UrTriumphView
+            character={character}
+            isNew={isNew}
+            totalCards={totalCards}
+            runId={runId}
+            reducedMotion={reducedMotion}
+            headerVisible={headerVisible}
+            controlsReady={controlsReady}
+            heroFlipped={heroFlipped}
+            onFlipChange={onFlipChange}
+            epigraph={triumph.epigraph}
+            inspectionHint={triumph.inspectionHint}
+            themeAccentColor={triumph.themeAccentColor}
+            onViewAllResults={onViewAllResults}
+            onDrawAgain={onDrawAgain}
+          />
+        )}
+      </div>
+
+      {/* Editorial subtitle layer (Acts 1-2 darkness & Act 4 dawn lead-in) */}
+      {epigraphPhase === 'dark' && !cardVisible && (
+        <div
+          data-testid={darkSubtitle.testId}
+          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
+        >
+          <p className={darkSubtitle.textClassName}>{darkSubtitle.text}</p>
+        </div>
+      )}
+
+      {epigraphPhase === 'dawn' && !headerVisible && (
+        <div
+          data-testid={dawnSubtitle.testId}
+          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
+        >
+          <p className={dawnSubtitle.textClassName}>{dawnSubtitle.text}</p>
+        </div>
+      )}
+
+      {showSkip && (
+        <UrSkipButton isDark={skipDark} manageSequenceDarkness={false} onSkip={onSkip} />
+      )}
+    </div>
   );
 };

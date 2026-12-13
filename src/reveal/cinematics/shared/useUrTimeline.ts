@@ -23,11 +23,16 @@ export function useUrTimeline(onReachedTriumph: () => void) {
     let notified = false;
     let frame: number | undefined;
     let timers: number[] = [];
+    let resizeObserver: ResizeObserver | null = null;
 
     function stop() {
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
-      timers.forEach(id => window.clearTimeout(id));
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
+      timers.forEach((id) => window.clearTimeout(id));
       timers = [];
       soundEngine.stopCinematicAudio();
     }
@@ -35,6 +40,9 @@ export function useUrTimeline(onReachedTriumph: () => void) {
     function skip() {
       stop();
       camera.reset();
+      if (cameraContainerRef.current) {
+        cameraContainerRef.current.style.transform = '';
+      }
       const canvas = canvasRef.current;
       if (canvas) canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
     }
@@ -48,10 +56,12 @@ export function useUrTimeline(onReachedTriumph: () => void) {
     function reduced(act2: Cue, act4: Cue, finish: () => void) {
       notified = false;
       timers = [act2, act4].map(([ms, play]) => window.setTimeout(play, ms));
-      timers.push(window.setTimeout(() => {
-        finish();
-        notify();
-      }, 2200));
+      timers.push(
+        window.setTimeout(() => {
+          finish();
+          notify();
+        }, 2200)
+      );
       return stop;
     }
 
@@ -64,18 +74,40 @@ export function useUrTimeline(onReachedTriumph: () => void) {
 
     function play(ctx: CanvasRenderingContext2D, draw: DrawFrame, settled: () => void) {
       notified = false;
+      let size = syncHighDpiCanvas(ctx.canvas, ctx);
+      let needsSync = false;
+
+      // Track CSS layout box changes (window resize or fixed/relative switch) without
+      // triggering synchronous layout or reallocating GPU canvas buffers on CameraRig CSS scale.
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          needsSync = true;
+        });
+        resizeObserver.observe(ctx.canvas);
+      }
+
       const start = performance.now();
       let last = start;
       function tick(now: number) {
         // Audio uses wall time. Bound physics steps when frames drop.
         const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
         last = now;
-        const { w, h } = syncHighDpiCanvas(ctx.canvas, ctx);
-        if (draw(Math.max(0, (now - start) / 1000), dt, w, h)) {
+        if (needsSync || !resizeObserver || ctx.canvas.width === 0) {
+          size = syncHighDpiCanvas(ctx.canvas, ctx);
+          needsSync = false;
+        } else {
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        if (draw(Math.max(0, (now - start) / 1000), dt, size.w, size.h)) {
           frame = requestAnimationFrame(tick);
         } else {
           frame = undefined;
-          ctx.clearRect(0, 0, w, h);
+          if (resizeObserver) {
+            resizeObserver.disconnect();
+            resizeObserver = null;
+          }
+          ctx.clearRect(0, 0, size.w, size.h);
           settled();
         }
       }

@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -11,12 +11,15 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type PlatoBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const PLATO_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 76% 66% at 50% 62%, #29140b 0%, #190c07 48%, #120906 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(255, 250, 232, 0) ${(r * 48).toFixed(1)}%, rgba(36, 78, 132, 0.86) ${(r * 76 + 18).toFixed(1)}%, #142a4a 100%)`,
+};
 
 // Wall-clock synced timeline (~8.20s, aligned tightly to Plato cave-to-Lydian-sun audio cues)
 const T_BREACH = 0.78;
@@ -969,78 +972,24 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<PlatoBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'darkness' | 'light'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [idealSkyBlend, setIdealSkyBlend] = useState(0); // 0 = firelit cave #120906, 1 = sunlit Aegean cerulean sky!
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(true);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setIdealSkyBlend(1);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('light');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setIdealSkyBlend(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('darkness');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('plato', 'act1');
-
-    return timeline.reduced(
-      [760, () => {
-        setBeat('act2');
-        setIdealSkyBlend(1);
-        setAct2MarginaliaAlpha(0.88);
-        soundEngine.playUrThemeCue('plato', 'act2');
-      }],
-      [1540, () => {
-        setBeat('act4');
-        setAct2MarginaliaAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('light');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('plato', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: PLATO_BACKDROP,
+      act2Ms: 760,
+      act4Ms: 1540,
+      act2MarginaliaAlpha: 0.88,
+      extraBackdropInAct2: 1,
+      onAct1Sound: () => soundEngine.playUrThemeCue('plato', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('plato', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('plato', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous wall-clock synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1050,32 +999,13 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setIdealSkyBlend(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(PLATO_BACKDROP.darkBg);
     let activeMotes: IdealMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
     const embers: CaveEmber[] = seedCaveEmbers(initSize.w, initSize.h, 46);
 
     const fired = createCueFlags();
-
-    let lastDarkness = -1;
-    let lastSkyBlend = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastMarginalia = -1;
 
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
@@ -1089,22 +1019,22 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('plato', 'breach');
         camera.triggerImpulse(3.0);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('darkness');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('plato', 'act1');
         // Intimate subterranean cave framing
         camera.setTarget(1.055, 0, 12);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('plato', 'act2');
         camera.triggerImpulse(2.4);
         // Upward physical camera ascent out of the cave into open Aegean sky!
@@ -1112,15 +1042,15 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('plato', 'act3');
         camera.setTarget(1.035, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('light');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('plato', 'act4');
         camera.triggerImpulse(3.1);
         camera.setTarget(1.025, 0, 0);
@@ -1128,18 +1058,18 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.72) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1149,42 +1079,17 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. BACKDROP: FIRE-LIT CAVE (#120906) -> AEGEAN CERULEAN IDEAL SKY -> PURE SUNLIT DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.18, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextSky = Number(smoothstep(T_ACT2 + 0.18, T_ACT2 + 1.05, elapsed).toFixed(2));
-      if (Math.abs(nextSky - lastSkyBlend) >= 0.02) {
-        lastSkyBlend = nextSky;
-        setIdealSkyBlend(nextSky);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.15, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextIdealSky = smoothstep(T_ACT2 + 0.18, T_ACT2 + 1.05, elapsed);
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.15, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.46) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.46, elapsed);
-        nextBloom = Number((rise * fall * 0.9).toFixed(2));
+        nextBloom = rise * fall * 0.9;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const mgIn = smoothstep(T_ACT2 + 0.52, T_ACT2 + 1.0, elapsed);
       const mgOut = 1 - smoothstep(T_ACT3 - 0.18, T_ACT3 + 0.26, elapsed);
-      const nextMg = Number((mgIn * mgOut).toFixed(2));
-      if (Math.abs(nextMg - lastMarginalia) >= 0.02) {
-        lastMarginalia = nextMg;
-        setAct2MarginaliaAlpha(nextMg);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, mgIn * mgOut, PLATO_BACKDROP, nextIdealSky);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1225,201 +1130,119 @@ export const PlatoRevealStage: React.FC<RevealStageProps> = ({
 
       // Stop rAF completely once triumph is settled
       return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+  const inIdealSky = ctrl.beat === 'act2';
 
   return (
-    <div
-      data-testid="plato-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= LAYER A: SUBTERRANEAN FIRELIT CAVERN BACKDROP (#120906) ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel * (1 - idealSkyBlend * 0.94),
-          background:
-            'radial-gradient(ellipse 76% 66% at 50% 62%, #29140b 0%, #190c07 48%, #120906 100%)',
-        }}
-      />
-
-      {/* ================= LAYER B: LUMINOUS CERULEAN-GOLD AEGEAN IDEAL SKY -> SUNLIT DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel * idealSkyBlend,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(255, 250, 232, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(36, 78, 132, 0.86) ${(dawnRadius * 76 + 18).toFixed(1)}%, #142a4a 100%)`
-              : 'radial-gradient(ellipse 84% 72% at 50% 34%, #6ea8dc 0%, #2c5f98 38%, #183660 72%, #0e1e38 100%)',
-        }}
-      />
-
-      {/* Quiet Sunlit Alabaster Gallery Illumination Halo behind settled Plato UR card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.58 : 0.86) : 0,
-          background:
-            'radial-gradient(circle 460px at 50% 48%, rgba(255, 249, 224, 0.78) 0%, rgba(182, 214, 244, 0.22) 44%, transparent 78%)',
-        }}
-      />
-
-      {/* BACK-STAGE PURE AEGEAN SUNLIGHT BLOOM (sits BEHIND card so portrait & dual-tone frame stay crisp) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 560px at 50% 48%, rgba(255, 254, 244, 0.98) 0%, rgba(246, 226, 152, 0.56) 40%, rgba(188, 224, 252, 0.28) 72%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* ===== PHASE 0: SEAMLESS EXTRACTION & TWILIGHT-ALABASTER UR BREACH ===== */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#f0d58c"
-            breachGlowRgba="rgba(168, 210, 248, 0.58)"
-            breachLabel="✦ 阿卡德米学园共鸣 · 洞穴之外的理念之光苏醒"
-          />
-        )}
-
-        {/* ===== ACT 2 IDEAL WORLD MARGINALIA OVERLAY ===== */}
-        {act2MarginaliaAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2MarginaliaAlpha }}
-            aria-hidden="true"
+    <UrRevealStageFrame
+      testId="plato-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      extraBackdropRef={ctrl.extraBackdropRef}
+      extraBackdropBg="radial-gradient(ellipse 84% 72% at 50% 34%, #6ea8dc 0%, #2c5f98 38%, #183660 72%, #0e1e38 100%)"
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={PLATO_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 460px at 50% 48%, rgba(255, 249, 224, 0.78) 0%, rgba(182, 214, 244, 0.22) 44%, transparent 78%)"
+      galleryHaloOpacity={{ active: 0.86, triumph: 0.58 }}
+      climaxBloomBg="radial-gradient(circle 560px at 50% 48%, rgba(255, 254, 244, 0.98) 0%, rgba(246, 226, 152, 0.56) 40%, rgba(188, 224, 252, 0.28) 72%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#f0d58c',
+        glowRgba: 'rgba(168, 210, 248, 0.58)',
+        label: '✦ 阿卡德米学园共鸣 · 洞穴之外的理念之光苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          {/* Top-Left Plato's Divided Line Mini Diagram */}
+          <svg
+            viewBox="0 0 180 140"
+            className="hidden sm:block absolute top-8 left-8 w-[166px] h-[128px] opacity-86"
+            fill="none"
           >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              {/* Top-Left Plato's Divided Line Mini Diagram */}
-              <svg
-                viewBox="0 0 180 140"
-                className="hidden sm:block absolute top-8 left-8 w-[166px] h-[128px] opacity-86"
-                fill="none"
-              >
-                <line x1="32" y1="16" x2="32" y2="116" stroke="#fff5d2" strokeWidth="1.2" />
-                <line x1="22" y1="74" x2="42" y2="74" stroke="#fff8de" strokeWidth="1.4" />
-                <line x1="26" y1="42" x2="38" y2="42" stroke="#c8e6ff" strokeWidth="0.9" />
-                <line x1="26" y1="98" x2="38" y2="98" stroke="#c8e6ff" strokeWidth="0.9" />
-                <circle cx="32" cy="16" r="2.6" fill="#fffbe6" />
-                <circle cx="32" cy="74" r="2.2" fill="#f5d47a" />
-                <g fill="#fff6d8" fontFamily="Cormorant Garamond, Georgia, serif" fontSize="9.5" fontWeight="600">
-                  <text x="48" y="33">ΝΟΗΣΙΣ · Ideal Forms</text>
-                  <text x="48" y="61">ΔΙΑΝΟΙΑ · Geometry</text>
-                  <text x="48" y="90" fill="#d4ebff">ΠΙΣΤΙΣ · Sensibles</text>
-                  <text x="48" y="112" fill="#bad8f5">ΕΙΚΑΣΙΑ · Shadows</text>
-                </g>
-              </svg>
+            <line x1="32" y1="16" x2="32" y2="116" stroke="#fff5d2" strokeWidth="1.2" />
+            <line x1="22" y1="74" x2="42" y2="74" stroke="#fff8de" strokeWidth="1.4" />
+            <line x1="26" y1="42" x2="38" y2="42" stroke="#c8e6ff" strokeWidth="0.9" />
+            <line x1="26" y1="98" x2="38" y2="98" stroke="#c8e6ff" strokeWidth="0.9" />
+            <circle cx="32" cy="16" r="2.6" fill="#fffbe6" />
+            <circle cx="32" cy="74" r="2.2" fill="#f5d47a" />
+            <g fill="#fff6d8" fontFamily="Cormorant Garamond, Georgia, serif" fontSize="9.5" fontWeight="600">
+              <text x="48" y="33">ΝΟΗΣΙΣ · Ideal Forms</text>
+              <text x="48" y="61">ΔΙΑΝΟΙΑ · Geometry</text>
+              <text x="48" y="90" fill="#d4ebff">ΠΙΣΤΙΣ · Sensibles</text>
+              <text x="48" y="112" fill="#bad8f5">ΕΙΚΑΣΙΑ · Shadows</text>
+            </g>
+          </svg>
 
-              {/* Top-Right Republic Book VII & Academy Lintel Inscription */}
-              <div className="absolute top-12 right-8 sm:right-12 text-right">
-                <div className="font-mono-archival text-xs sm:text-base tracking-[0.16em] text-[#fff8dc]/95 drop-shadow-[0_2px_10px_rgba(14,32,62,0.55)]">
-                  ΑΓΕΩΜΕΤΡΗΤΟΣ ΜΗΔΕΙΣ ΕΙΣΙΤΩ
-                </div>
-                <div className="font-editorial italic text-xs sm:text-sm tracking-[0.16em] text-[#d6ecff]/88 mt-1">
-                  ΠΟΛΙΤΕΙΑ · LIB. VII · Allegoria Specus
-                </div>
-              </div>
-
-              {/* Bottom-Left Academy Date Stamp */}
-              <div className="hidden sm:block absolute bottom-20 left-12">
-                <div className="font-mono-archival text-xs tracking-[0.22em] text-[#f5e5b8]/85">
-                  ACADEMY OF ATHENS · 387 BCE
-                </div>
-              </div>
-
-              {/* Bottom-Right Ideal Form Tag */}
-              <div className="hidden sm:block absolute bottom-20 right-12 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e6f3ff]/84">
-                  ΤÒ ἈΓΑΘΌΝ · FIVE PLATONIC SOLIDS
-                </div>
-              </div>
+          {/* Top-Right Republic Book VII & Academy Lintel Inscription */}
+          <div className="absolute top-12 right-8 sm:right-12 text-right">
+            <div className="font-mono-archival text-xs sm:text-base tracking-[0.16em] text-[#fff8dc]/95 drop-shadow-[0_2px_10px_rgba(14,32,62,0.55)]">
+              ΑΓΕΩΜΕΤΡΗΤΟΣ ΜΗΔΕΙΣ ΕΙΣΙΤΩ
+            </div>
+            <div className="font-editorial italic text-xs sm:text-sm tracking-[0.16em] text-[#d6ecff]/88 mt-1">
+              ΠΟΛΙΤΕΙΑ · LIB. VII · Allegoria Specus
             </div>
           </div>
-        )}
 
-        {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO PLATO UR CARD ===== */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“离开洞穴中的阴影，抬头直视理念世界的永恒太阳。”"
-            inspectionHint="拖动倾斜细赏阴影至天光双色浮雕与倾角显现的洞穴寓言、线段比喻隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#495484"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          {/* Bottom-Left Academy Date Stamp */}
+          <div className="hidden sm:block absolute bottom-20 left-12">
+            <div className="font-mono-archival text-xs tracking-[0.22em] text-[#f5e5b8]/85">
+              ACADEMY OF ATHENS · 387 BCE
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER ================= */}
-      {epigraphMode === 'darkness' && !cardVisible && (
-        <div
-          data-testid="plato-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p
-            className={`font-editorial italic text-base sm:text-xl tracking-[0.22em] transition-colors duration-700 ${
-              idealSkyBlend > 0.45
-                ? 'text-[#fffbe8]/95 drop-shadow-[0_2px_16px_rgba(14,34,68,0.68)]'
-                : 'text-[#f8dec0]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.9)]'
-            }`}
-          >
-            {idealSkyBlend > 0.45
-              ? '“冲破幽暗洞口，万物在永恒理念的晴空中显露真形……”'
-              : '“洞壁摇曳的火影，不过是真实世界的微弱投射……”'}
-          </p>
+          {/* Bottom-Right Ideal Form Tag */}
+          <div className="hidden sm:block absolute bottom-20 right-12 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e6f3ff]/84">
+              ΤÒ ἈΓΑΘΌΝ · FIVE PLATONIC SOLIDS
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'light' && !headerVisible && (
-        <div
-          data-testid="plato-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#3a4678] drop-shadow-[0_2px_18px_rgba(255,252,238,0.96)]">
-            “离开洞穴中的阴影，抬头直视理念世界的永恒太阳。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“离开洞穴中的阴影，抬头直视理念世界的永恒太阳。”',
+        inspectionHint:
+          '拖动倾斜细赏阴影至天光双色浮雕与倾角显现的洞穴寓言、线段比喻隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#495484',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'plato-act-subtitle',
+        text: inIdealSky
+          ? '“冲破幽暗洞口，万物在永恒理念的晴空中显露真形……”'
+          : '“洞壁摇曳的火影，不过是真实世界的微弱投射……”',
+        textClassName: `font-editorial italic text-base sm:text-xl tracking-[0.22em] transition-colors duration-700 ${
+          inIdealSky
+            ? 'text-[#fffbe8]/95 drop-shadow-[0_2px_16px_rgba(14,34,68,0.68)]'
+            : 'text-[#f8dec0]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.9)]'
+        }`,
+      }}
+      dawnSubtitle={{
+        testId: 'plato-dawn-epigraph',
+        text: '“离开洞穴中的阴影，抬头直视理念世界的永恒太阳。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#3a4678] drop-shadow-[0_2px_18px_rgba(255,252,238,0.96)]',
+      }}
+    />
   );
 };

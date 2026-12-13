@@ -1,14 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CharacterCard3D } from '../../components/CharacterCard3D';
-import { TactilePack3D } from '../../components/TactilePack3D';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import { RevealParticleEngine } from '../particleEngine';
-import { useRevealPresentation } from '../revealPresentationContext';
 import type { RevealStageProps } from '../types';
-import { UrSkipButton, syncHighDpiCanvas, clamp01, smoothstep } from './shared/UrCinematicShell';
+import {
+  UrRevealStageFrame,
+  syncHighDpiCanvas,
+  clamp01,
+  smoothstep,
+} from './shared/UrCinematicShell';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type NewtonBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const NEWTON_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 72% 62% at 50% 46%, #121420 0%, #090a10 48%, #040508 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(255, 246, 218, 0) ${(r * 48).toFixed(1)}%, rgba(16, 17, 26, 0.88) ${(r * 74 + 18).toFixed(1)}%, #040508 100%)`,
+};
 
 // Seamless single-shot narrative timeline (wall-clock seconds, total ~8.15s with unhurried Act 4 arrival)
 const T_BREACH = 0.78;
@@ -477,90 +484,29 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<NewtonBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'darkness' | 'light'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0); // 0..1 radial sunlit dawn expanding outward from center
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2ManuscriptAlpha, setAct2ManuscriptAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(true);
-
-  const presentation = useRevealPresentation();
-  const inSequence = Boolean(presentation?.inSequence);
-  const isExiting = inSequence && presentation?.phase === 'exiting';
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
   const [engine] = useState(() => new RevealParticleEngine());
 
-  useEffect(() => {
-    if (!inSequence || !presentation) return;
-    presentation.registerFlipBridge({
-      flipped: heroFlipped,
-      toggle: () => {
-        soundEngine.playCardFlip();
-        setHeroFlipped((f) => !f);
-      },
-    });
-    return () => presentation.registerFlipBridge(null);
-  }, [heroFlipped, inSequence, presentation]);
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
+  const handleSkip = useCallback(() => {
     engine.reset();
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2ManuscriptAlpha(0);
-    setEpigraphMode('light');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline, engine]);
+    ctrl.jumpToQuietTriumph();
+  }, [ctrl, engine]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setEpigraphMode('darkness');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playNewtonAct1Silence();
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2ManuscriptAlpha(0.85);
-        soundEngine.playNewtonAct2Order();
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2ManuscriptAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('light');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playNewtonAct4Light();
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: NEWTON_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.85,
+      onAct1Sound: () => soundEngine.playNewtonAct1Silence(),
+      onAct2Sound: () => soundEngine.playNewtonAct2Order(),
+      onAct4Sound: () => soundEngine.playNewtonAct4Light(),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous wall-clock-synced timeline + deltaTime physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -570,20 +516,8 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2ManuscriptAlpha(0);
-    setCinematicRafActive(true);
-
+    ctrl.resetForPlayback(NEWTON_BACKDROP.darkBg);
     engine.reset();
-    camera.reset();
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
     engine.seedSpotlightDust(initSize.w, initSize.h, 46);
@@ -591,11 +525,6 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
     engine.seedSpectralPhotons(64);
 
     const fired = createCueFlags();
-
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastManuscript = -1;
 
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
@@ -609,36 +538,36 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playNewtonUrBreach();
         camera.triggerImpulse(3.0);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('darkness');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playNewtonAct1Silence();
         camera.setTarget(1.065, 0, 10);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playNewtonAct2Order();
         camera.triggerImpulse(2.0);
         camera.setTarget(1.01, 0, 0);
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playNewtonAct3Prism();
         camera.setTarget(1.04, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('light');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playNewtonAct4Light();
         camera.triggerImpulse(3.2);
         camera.setTarget(1.03, 0, 0);
@@ -646,18 +575,18 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.72) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -666,38 +595,17 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
 
       // ===== 3. CONTINUOUS BACKDROP DARKNESS, RADIAL DAWN & BACK-STAGE CLIMAX BLOOM =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
-      // Unhurried, poetic 1.15s dawn transition back into sunlit museum paper (never an abrupt pop!)
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.22, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.45) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.45, elapsed);
-        nextBloom = Number((rise * fall * 0.88).toFixed(2));
+        nextBloom = rise * fall * 0.88;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const msIn = smoothstep(T_ACT2 + 0.22, T_ACT2 + 0.72, elapsed);
       const msOut = 1 - smoothstep(T_ACT3 - 0.25, T_ACT3 + 0.22, elapsed);
-      const nextMs = Number((msIn * msOut).toFixed(2));
-      if (Math.abs(nextMs - lastManuscript) >= 0.02) {
-        lastManuscript = nextMs;
-        setAct2ManuscriptAlpha(nextMs);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, msIn * msOut, NEWTON_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -847,355 +755,113 @@ export const NewtonRevealStage: React.FC<RevealStageProps> = ({
 
       // Once Triumph is reached and motes finish fading (or by 9.2s safety cap), STOP rAF completely!
       return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  // True full-viewport cinema overlay during dark Acts 1–3 and Act 4 dawn transition (no header flash!)
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, engine, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="newton-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
+    <UrRevealStageFrame
+      testId="newton-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={NEWTON_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 460px at 50% 48%, rgba(255, 244, 212, 0.72) 0%, rgba(235, 198, 118, 0.16) 44%, transparent 78%)"
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 250, 232, 0.96) 0%, rgba(246, 212, 126, 0.54) 42%, rgba(244, 238, 224, 0.24) 74%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={handleSkip}
+      extraction={{
+        accentHex: '#f5d47a',
+        glowRgba: 'rgba(242, 198, 92, 0.75)',
+        label: '✦ 检测到至高群星共鸣 · UR 档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          <svg
+            viewBox="0 0 220 140"
+            className="hidden sm:block absolute top-8 left-8 w-[190px] h-[120px] opacity-80"
+            fill="none"
+          >
+            <ellipse
+              cx="104"
+              cy="68"
+              rx="78"
+              ry="42"
+              transform="rotate(-14 104 68)"
+              stroke="#e8c673"
+              strokeWidth="1"
+              strokeOpacity="0.68"
+            />
+            <line x1="66" y1="78" x2="154" y2="34" stroke="#fff2c8" strokeWidth="1" strokeOpacity="0.72" />
+            <line x1="154" y1="34" x2="196" y2="58" stroke="#e8c673" strokeWidth="0.9" strokeDasharray="3 3" strokeOpacity="0.58" />
+            <line x1="66" y1="78" x2="142" y2="104" stroke="#e8c673" strokeWidth="0.85" strokeDasharray="2 3" strokeOpacity="0.48" />
+            <circle cx="66" cy="78" r="3" fill="#ffe9a6" />
+            <circle cx="154" cy="34" r="2.5" fill="#a8e8ff" />
+            <text x="54" y="88" fill="#ffe7a3" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontStyle="italic">S</text>
+            <text x="159" y="28" fill="#ffe7a3" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontStyle="italic">P</text>
+            <text x="104" y="130" fill="#d9b76a" fontSize="8.5" fontFamily="JetBrains Mono, monospace" textAnchor="middle" letterSpacing="1.6">
+              PRINCIPIA · LIB. I · PROP. XI
+            </text>
+          </svg>
+
+          <div className="absolute top-12 right-8 sm:right-12 text-right">
+            <div className="font-mono-archival text-sm sm:text-lg tracking-[0.18em] text-[#ffefc2]/92">
+              F = G · m₁m₂ / r²
+            </div>
+            <div className="font-editorial italic text-xs sm:text-sm tracking-[0.12em] text-[#d9bc7a]/78 mt-1">
+              Methodus Fluxionum · ẋ, ÿ, ∫ y dx
+            </div>
+          </div>
+
+          <div className="hidden sm:block absolute bottom-20 left-12">
+            <div className="font-mono-archival text-xs tracking-[0.22em] text-[#e8cb84]/78">
+              F = dp / dt · LEX II
+            </div>
+          </div>
+
+          <div className="hidden sm:block absolute bottom-20 right-12 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e8cb84]/75">
+              PHILOSOPHIÆ NATURALIS PRINCIPIA MATHEMATICA
+            </div>
+          </div>
+        </div>
       }
-    >
-      {/* ================= CONTINUOUS VELVET DARKNESS -> RADIAL SUNLIT DAWN LAYER ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(255, 246, 218, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(16, 17, 26, 0.88) ${(dawnRadius * 74 + 18).toFixed(1)}%, #040508 100%)`
-              : 'radial-gradient(ellipse 72% 62% at 50% 46%, #121420 0%, #090a10 48%, #040508 100%)',
-        }}
-      />
-
-      {/* Quiet Warm Gallery Illumination Halo behind settled card (Triumph appreciation state) */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.58 : 0.85) : 0,
-          background:
-            'radial-gradient(circle 460px at 50% 48%, rgba(255, 244, 212, 0.72) 0%, rgba(235, 198, 118, 0.16) 44%, transparent 78%)',
-        }}
-      />
-
-      {/* BACK-STAGE WARM-GOLD CLIMAX BLOOM (sits BEHIND card so portrait & gold bezel stay razor-crisp!) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 250, 232, 0.96) 0%, rgba(246, 212, 126, 0.54) 42%, rgba(244, 238, 224, 0.24) 74%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        {/* High-DPI Continuous Canvas (Spotlight Apple -> Keplerian Orbits -> Optical Glass Prism -> Settling Motes) */}
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* ===== PHASE 0: SEAMLESS PHYSICAL EXTRACTION & SURPRISE UR BREACH ===== */}
-        {showExtractionCard && !reducedMotion && (
-          <div className="relative z-20 flex flex-col items-center justify-center w-full max-w-2xl mx-auto px-4">
-            <div
-              className={`mb-7 px-4 py-1.5 rounded-full text-xs font-semibold border transition-all duration-500 ${
-                inSequence && !isBreached ? 'opacity-0 translate-y-1 pointer-events-none' : 'opacity-100 translate-y-0'
-              } ${
-                isBreached
-                  ? 'bg-[#1a1409]/90 text-[#ffe6a3] border-[#e6be5c] shadow-[0_0_24px_rgba(232,188,88,0.45)]'
-                  : 'bg-[#fbf7ec] text-[#7c5c22] border-[#dfd0ae]'
-              }`}
-            >
-              {isBreached
-                ? '✦ 检测到至高群星共鸣 · UR 档案苏醒'
-                : `正在从「${pack.name}」中抽出 ${totalCards} 位历史人物……`}
-            </div>
-
-            <div className="relative flex items-center justify-center min-h-[430px] w-full">
-              {isBreached && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-30">
-                  <div
-                    className="ur-surprise-ring w-[196px] h-[196px] rounded-full border-2 border-[#f7dc8c]"
-                    style={{ boxShadow: '0 0 34px rgba(247, 220, 140, 0.65)' }}
-                  />
-                </div>
-              )}
-
-              <div
-                key={`n-slide-${runId}`}
-                className={`${inSequence ? 'seq-card-draw-rise' : 'ur-card-slide-out'} absolute z-20 w-[230px] h-[330px] sm:w-[258px] sm:h-[370px] rounded-[18px] p-[5px] transition-all duration-500 ${
-                  isBreached ? 'scale-[1.03]' : ''
-                }`}
-                style={{
-                  background: isBreached
-                    ? 'linear-gradient(135deg, #fff6d2 0%, #e6b84c 48%, #a6721a 100%)'
-                    : 'linear-gradient(135deg, #f7f1e3 0%, #d4c4a2 50%, #a89675 100%)',
-                  boxShadow: isBreached
-                    ? '0 0 54px rgba(242, 198, 92, 0.75), 0 22px 48px rgba(0,0,0,0.65)'
-                    : '0 18px 40px rgba(42,32,18,0.32)',
-                }}
-              >
-                <div
-                  className="relative w-full h-full rounded-[13px] overflow-hidden flex flex-col items-center justify-center p-5 transition-colors duration-500"
-                  style={{
-                    background: isBreached
-                      ? 'radial-gradient(circle at 50% 42%, #291e0c 0%, #141118 62%, #08090f 100%)'
-                      : 'linear-gradient(160deg, #faf5ea 0%, #ebe1cd 100%)',
-                  }}
-                >
-                  <div
-                    className="absolute inset-3 rounded-[9px] border transition-colors duration-500"
-                    style={{
-                      borderColor: isBreached
-                        ? 'rgba(246, 212, 122, 0.75)'
-                        : 'rgba(156, 130, 86, 0.38)',
-                    }}
-                  />
-                  <svg viewBox="0 0 128 128" className="w-22 h-22 relative z-10">
-                    <circle
-                      cx="64"
-                      cy="64"
-                      r="44"
-                      fill="none"
-                      stroke={isBreached ? '#f5d47a' : '#a88c58'}
-                      strokeWidth="1.5"
-                      strokeDasharray="4 4"
-                    />
-                    <polygon
-                      points="64,16 72,54 112,64 72,74 64,112 56,74 16,64 56,54"
-                      fill={isBreached ? 'rgba(245, 212, 122, 0.28)' : 'rgba(168,140,88,0.16)'}
-                      stroke={isBreached ? '#fff5d4' : '#8c6e38'}
-                      strokeWidth="1.6"
-                    />
-                  </svg>
-                  <div
-                    className="relative z-10 mt-4 font-display text-sm sm:text-base tracking-[0.26em] font-bold"
-                    style={{ color: isBreached ? '#ffefc0' : '#5e4b2c' }}
-                  >
-                    {isBreached ? '✦ ULTRA RARE' : 'HUMANITY'}
-                  </div>
-                </div>
-              </div>
-
-              {!inSequence && (
-                <div className="relative z-30 ur-pack-recede pointer-events-none">
-                  <TactilePack3D pack={pack} size="md" displayOnly hidePeekingEdge />
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ===== ACT 2 PRINCIPIA MANUSCRIPT & GEOMETRIC PROOF OVERLAY (SUBTLE INK-GOLD) ===== */}
-        {act2ManuscriptAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2ManuscriptAlpha }}
-            aria-hidden="true"
-          >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              <svg
-                viewBox="0 0 220 140"
-                className="hidden sm:block absolute top-8 left-8 w-[190px] h-[120px] opacity-80"
-                fill="none"
-              >
-                <ellipse
-                  cx="104"
-                  cy="68"
-                  rx="78"
-                  ry="42"
-                  transform="rotate(-14 104 68)"
-                  stroke="#e8c673"
-                  strokeWidth="1"
-                  strokeOpacity="0.68"
-                />
-                <line x1="66" y1="78" x2="154" y2="34" stroke="#fff2c8" strokeWidth="1" strokeOpacity="0.72" />
-                <line x1="154" y1="34" x2="196" y2="58" stroke="#e8c673" strokeWidth="0.9" strokeDasharray="3 3" strokeOpacity="0.58" />
-                <line x1="66" y1="78" x2="142" y2="104" stroke="#e8c673" strokeWidth="0.85" strokeDasharray="2 3" strokeOpacity="0.48" />
-                <circle cx="66" cy="78" r="3" fill="#ffe9a6" />
-                <circle cx="154" cy="34" r="2.5" fill="#a8e8ff" />
-                <text x="54" y="88" fill="#ffe7a3" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontStyle="italic">S</text>
-                <text x="159" y="28" fill="#ffe7a3" fontSize="10" fontFamily="Cormorant Garamond, Georgia, serif" fontStyle="italic">P</text>
-                <text x="104" y="130" fill="#d9b76a" fontSize="8.5" fontFamily="JetBrains Mono, monospace" textAnchor="middle" letterSpacing="1.6">
-                  PRINCIPIA · LIB. I · PROP. XI
-                </text>
-              </svg>
-
-              <div className="absolute top-12 right-8 sm:right-12 text-right">
-                <div className="font-mono-archival text-sm sm:text-lg tracking-[0.18em] text-[#ffefc2]/92">
-                  F = G · m₁m₂ / r²
-                </div>
-                <div className="font-editorial italic text-xs sm:text-sm tracking-[0.12em] text-[#d9bc7a]/78 mt-1">
-                  Methodus Fluxionum · ẋ, ÿ, ∫ y dx
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-20 left-12">
-                <div className="font-mono-archival text-xs tracking-[0.22em] text-[#e8cb84]/78">
-                  F = dp / dt · LEX II
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-20 right-12 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e8cb84]/75">
-                  PHILOSOPHIÆ NATURALIS PRINCIPIA MATHEMATICA
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO NEWTON UR CARD ===== */}
-        {cardVisible && (
-          <div
-            className={`relative z-30 flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-4 ${
-              inSequence ? 'pt-11 pb-24 sm:pt-8 sm:pb-24' : 'py-5 sm:py-6'
-            } ${isExiting && !reducedMotion ? 'tier-exit-ur pointer-events-none' : ''}`}
-          >
-            {/* Poised Museum Header — waits until sunlit dawn illuminates before gliding in smoothly */}
-            <div
-              className={`relative z-10 text-center mb-3 sm:mb-4 transition-all duration-700 ${
-                headerVisible
-                  ? 'opacity-100 translate-y-0'
-                  : 'opacity-0 -translate-y-2 pointer-events-none'
-              }`}
-            >
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#fbf7eb]/95 border border-[#cfb069] shadow-xs">
-                <span className="font-mono-archival text-[10.5px] font-extrabold tracking-[0.22em] text-[#855708]">
-                  ✦ UR · 至高群星
-                </span>
-                {isNew && (
-                  <>
-                    <span className="text-[#cfb069]">|</span>
-                    <span className="text-[10.5px] font-bold text-[#a34614]">NEW 首次收录</span>
-                  </>
-                )}
-              </div>
-
-              <h2 className="mt-1.5 sm:mt-2 text-2xl sm:text-[30px] font-bold tracking-[0.06em] text-[#1c1711]">
-                {character.name}
-                <span className="font-editorial italic text-lg sm:text-xl font-normal ml-2 text-[#876220]">
-                  {character.englishName}
-                </span>
-                <span className="hidden sm:inline-block font-editorial italic text-base ml-3 pl-3 border-l text-[#a37b2e]/85 border-[#d4c39e]">
-                  {character.signature}
-                </span>
-              </h2>
-
-              <p className="mt-1 font-editorial italic text-xs sm:text-[14px] tracking-[0.12em] text-[#755b2c]">
-                “上帝说：让牛顿去吧！于是一切遂成光明。”
-              </p>
-            </div>
-
-            {/* Unhurried 1.85s Weighted Film Entrance Wrapper -> Live Interactive 3D Newton UR Card */}
-            <div
-              key={`newton-hero-${runId}`}
-              data-testid={inSequence ? 'current-reveal-card' : undefined}
-              data-character-id={inSequence ? character.id : undefined}
-              data-character-rarity={inSequence ? character.rarity : undefined}
-              className={reducedMotion ? 'relative z-10' : 'newton-weighted-arrive relative z-10'}
-            >
-              <CharacterCard3D
-                character={character}
-                flipped={heroFlipped}
-                onFlipChange={setHeroFlipped}
-                size="lg"
-                reducedMotion={reducedMotion}
-                entryGlint={!reducedMotion}
-              />
-            </div>
-
-            {/* Quiet Appreciation Guidance & Actions (standalone theater mode only) */}
-            {!inSequence && (
-              <div
-                className={`relative z-10 mt-5 flex flex-col items-center gap-3 transition-all duration-700 ${
-                  controlsReady
-                    ? 'opacity-100 translate-y-0'
-                    : 'opacity-0 translate-y-3 pointer-events-none'
-                }`}
-              >
-                <p className="text-[11px] text-[#7b6e5c] tracking-[0.04em] text-center">
-                  拖动倾斜细赏 24K 鎏金倒角与倾角显现的《原理》隐藏烫金 · 点击或横滑翻看背面档案
-                </p>
-
-                <div className="flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    data-testid="btn-flip-hero-card"
-                    onClick={() => {
-                      soundEngine.playCardFlip();
-                      setHeroFlipped((f) => !f);
-                    }}
-                    className="px-5 py-2.5 rounded-full bg-[#1f1a14] hover:bg-[#352b1f] text-[#faf5ea] text-xs sm:text-[13px] font-semibold cursor-pointer shadow-sm transition-colors"
-                  >
-                    {heroFlipped ? '翻回正面 · 鎏金闪卡' : '翻看背面 · 五维与天赋'}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="btn-view-all-pack-results"
-                    onClick={onViewAllResults}
-                    className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#f8e7b8] to-[#ebd088] hover:from-[#faeec8] hover:to-[#efd898] border border-[#c99b3c] text-[#3d2906] text-xs sm:text-[13px] font-bold cursor-pointer shadow-xs transition-colors"
-                  >
-                    查看本包全部 {totalCards} 张卡牌 →
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="btn-draw-again-hero"
-                    onClick={onDrawAgain}
-                    className="px-5 py-2.5 rounded-full bg-[#fbf9f4] hover:bg-[#f0e9da] border border-[#d6cab2] text-[#42382b] text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors"
-                  >
-                    再拆一包
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* ================= EDITORIAL SUBTITLE LAYER (ACTS 1–2 DARKNESS & ACT 4 DAWN LEAD-IN) ================= */}
-      {epigraphMode === 'darkness' && !cardVisible && (
-        <div
-          data-testid="newton-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f5e6c0]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] transition-opacity duration-700">
-            “自然与自然律隐没在黑暗之中……”
-          </p>
-        </div>
-      )}
-
-      {epigraphMode === 'light' && !headerVisible && (
-        <div
-          data-testid="newton-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#7a5b1d] drop-shadow-[0_2px_18px_rgba(255,248,224,0.95)]">
-            “上帝说：让牛顿去吧！于是一切遂成光明。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      triumph={{
+        epigraph: '“上帝说：让牛顿去吧！于是一切遂成光明。”',
+        inspectionHint:
+          '拖动倾斜细赏 24K 鎏金倒角与倾角显现的《原理》隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#876220',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'newton-act-subtitle',
+        text: '“自然与自然律隐没在黑暗之中……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f5e6c0]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'newton-dawn-epigraph',
+        text: '“上帝说：让牛顿去吧！于是一切遂成光明。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#7a5b1d] drop-shadow-[0_2px_18px_rgba(255,248,224,0.95)]',
+      }}
+    />
   );
 };

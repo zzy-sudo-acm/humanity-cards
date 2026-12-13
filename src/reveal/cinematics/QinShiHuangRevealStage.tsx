@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -11,12 +11,16 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { compactInPlace } from './shared/urCanvasPrimitives';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type QinBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const QIN_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 46%, #1c1211 0%, #0e0a0b 48%, #090708 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(252, 238, 210, 0) ${(r * 48).toFixed(1)}%, rgba(36, 16, 14, 0.9) ${(r * 74 + 18).toFixed(1)}%, #090708 100%)`,
+};
 
 // Seamless single-shot wall-clock timeline (~8.25s, Imperial Xuan-Black -> Bronze-Vermilion Dawn)
 const T_BREACH = 0.78;
@@ -1053,72 +1057,23 @@ export const QinShiHuangRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<QinBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'warring' | 'unified'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(true);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('unified');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setEpigraphMode('warring');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('qinshihuang', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2MarginaliaAlpha(0.88);
-        soundEngine.playUrThemeCue('qinshihuang', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2MarginaliaAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('unified');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('qinshihuang', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: QIN_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.88,
+      onAct1Sound: () => soundEngine.playUrThemeCue('qinshihuang', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('qinshihuang', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('qinshihuang', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full wall-clock-synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1128,19 +1083,7 @@ export const QinShiHuangRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(QIN_BACKDROP.darkBg);
     let activeMotes: QinMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
@@ -1182,11 +1125,6 @@ export const QinShiHuangRevealStage: React.FC<RevealStageProps> = ({
 
     const fired = createCueFlags();
 
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastMarginalia = -1;
-
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.46;
@@ -1199,36 +1137,36 @@ export const QinShiHuangRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('qinshihuang', 'breach');
         camera.triggerImpulse(3.2);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('warring');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('qinshihuang', 'act1');
         camera.setTarget(1.055, 0, 8);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('qinshihuang', 'act2');
         camera.triggerImpulse(3.4);
         camera.setTarget(1.01, 0, -4);
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('qinshihuang', 'act3');
         camera.setTarget(1.04, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('unified');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('qinshihuang', 'act4');
         camera.triggerImpulse(3.2);
         camera.setTarget(1.03, 0, 0);
@@ -1236,18 +1174,18 @@ export const QinShiHuangRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.72) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1257,36 +1195,16 @@ export const QinShiHuangRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. BACKDROP DARKNESS, RADIAL DAWN, CLIMAX BLOOM & MARGINALIA =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.22, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.18, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.45) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.45, elapsed);
-        nextBloom = Number((rise * fall * 0.88).toFixed(2));
+        nextBloom = rise * fall * 0.88;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const msIn = smoothstep(T_ACT2 + 0.28, T_ACT2 + 0.78, elapsed);
       const msOut = 1 - smoothstep(T_ACT3 - 0.22, T_ACT3 + 0.2, elapsed);
-      const nextMs = Number((msIn * msOut).toFixed(2));
-      if (Math.abs(nextMs - lastMarginalia) >= 0.02) {
-        lastMarginalia = nextMs;
-        setAct2MarginaliaAlpha(nextMs);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, msIn * msOut, QIN_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1402,11 +1320,10 @@ export const QinShiHuangRevealStage: React.FC<RevealStageProps> = ({
       // --- ACT 4 -> TRIUMPH: RESTRAINED BRONZE-LEAF & EMBER MOTES SETTLING ---
       let motesStillAlive = false;
       if (elapsed >= T_ACT4 && activeMotes.length > 0) {
-        const alive: QinMote[] = [];
         const drag = Math.exp(-dt * 2.55);
-        for (const m of activeMotes) {
+        motesStillAlive = compactInPlace(activeMotes, (m) => {
           m.age += dt;
-          if (m.age >= m.maxAge) continue;
+          if (m.age >= m.maxAge) return false;
           m.vx *= drag;
           m.vy = m.vy * drag + (m.shape === 'ember' ? -18 : 38) * dt;
           m.x += m.vx * dt;
@@ -1436,177 +1353,102 @@ export const QinShiHuangRevealStage: React.FC<RevealStageProps> = ({
           } else {
             drawFourPointStar(ctx, m.x, m.y, m.size, m.rot, m.color, alpha);
           }
-          alive.push(m);
-        }
-        activeMotes = alive;
-        motesStillAlive = alive.length > 0;
+          return true;
+        });
       }
 
       // Stop rAF completely after Triumph settles (zero background CPU usage!)
       return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="qinshihuang-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= IMPERIAL QIN XUAN-BLACK VOID -> BRONZE-VERMILION DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(252, 238, 210, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(36, 16, 14, 0.9) ${(dawnRadius * 74 + 18).toFixed(1)}%, #090708 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 46%, #1c1211 0%, #0e0a0b 48%, #090708 100%)',
-        }}
-      />
-
-      {/* Quiet Warm Imperial Bronze & Vermilion Gallery Halo behind settled card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.58 : 0.85) : 0,
-          background:
-            'radial-gradient(circle 460px at 50% 48%, rgba(255, 240, 206, 0.78) 0%, rgba(224, 156, 78, 0.22) 42%, rgba(186, 68, 46, 0.12) 66%, transparent 80%)',
-        }}
-      />
-
-      {/* Back-Stage Antique Bronze-Vermilion Climax Sunrise Bloom (behind card) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 248, 224, 0.96) 0%, rgba(242, 184, 92, 0.56) 40%, rgba(212, 84, 52, 0.28) 70%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* PHASE 0: PHYSICAL CARD EXTRACTION & IMPERIAL BRONZE-CINNABAR UR BREACH */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#f5d482"
-            breachGlowRgba="rgba(218, 76, 48, 0.62)"
-            breachLabel="✦ 检测到金石大一统共鸣 · UR 帝国档案苏醒"
-          />
-        )}
-
-        {/* ACT 2 IMPERIAL MARGINALIA OVERLAY (SUBTLE ANTIQUE BRONZE-GOLD & VERMILION INK) */}
-        {act2MarginaliaAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2MarginaliaAlpha }}
-            aria-hidden="true"
-          >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              <div className="hidden sm:block absolute top-10 left-6 sm:left-10">
-                <div className="font-serif text-sm sm:text-base font-semibold tracking-[0.22em] text-[#fae2a4]/92">
-                  公元前221年 · 咸阳
-                </div>
-                <div className="font-mono-archival text-[10px] sm:text-xs tracking-[0.18em] text-[#e87b5a]/80 mt-1">
-                  XIANYANG · IMPERIAL UNIFICATION
-                </div>
-              </div>
-
-              <div className="absolute top-10 right-6 sm:right-10 text-right">
-                <div className="font-serif text-sm sm:text-base font-semibold tracking-[0.2em] text-[#fff2cc]/92">
-                  书同文 · 车同轨 · 统一度量衡
-                </div>
-                <div className="font-mono-archival text-[10px] sm:text-xs tracking-[0.16em] text-[#e8c67a]/78 mt-1">
-                  SMALL SEAL · BANLIANG · STANDARD GAUGE
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-16 left-10">
-                <div className="font-serif text-xs tracking-[0.24em] text-[#f2cf84]/78">
-                  六合之内 · 皇帝之土
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-16 right-10 text-right">
-                <div className="font-serif text-xs tracking-[0.22em] text-[#e6926c]/78">
-                  万里长城 · 咸阳兵马俑阵
-                </div>
-              </div>
+    <UrRevealStageFrame
+      testId="qinshihuang-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={QIN_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 460px at 50% 48%, rgba(255, 240, 206, 0.78) 0%, rgba(224, 156, 78, 0.22) 42%, rgba(186, 68, 46, 0.12) 66%, transparent 80%)"
+      galleryHaloOpacity={{ active: 0.85, triumph: 0.58 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 248, 224, 0.96) 0%, rgba(242, 184, 92, 0.56) 40%, rgba(212, 84, 52, 0.28) 70%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#f5d482',
+        glowRgba: 'rgba(218, 76, 48, 0.62)',
+        label: '✦ 检测到金石大一统共鸣 · UR 帝国档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          <div className="hidden sm:block absolute top-10 left-6 sm:left-10">
+            <div className="font-serif text-sm sm:text-base font-semibold tracking-[0.22em] text-[#fae2a4]/92">
+              公元前221年 · 咸阳
+            </div>
+            <div className="font-mono-archival text-[10px] sm:text-xs tracking-[0.18em] text-[#e87b5a]/80 mt-1">
+              XIANYANG · IMPERIAL UNIFICATION
             </div>
           </div>
-        )}
 
-        {/* ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED 3D QIN SHI HUANG UR CARD */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“六合之内，书同文字，车同轨辙，万世一统。”"
-            inspectionHint="拖动倾斜细赏玄黑青铜鎏金倒角与倾角显现的小篆玉玺、车同轨及长城隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#8e281e"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          <div className="absolute top-10 right-6 sm:right-10 text-right">
+            <div className="font-serif text-sm sm:text-base font-semibold tracking-[0.2em] text-[#fff2cc]/92">
+              书同文 · 车同轨 · 统一度量衡
+            </div>
+            <div className="font-mono-archival text-[10px] sm:text-xs tracking-[0.16em] text-[#e8c67a]/78 mt-1">
+              SMALL SEAL · BANLIANG · STANDARD GAUGE
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER ================= */}
-      {epigraphMode === 'warring' && !cardVisible && (
-        <div
-          data-testid="qinshihuang-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f7e2ae]/92 drop-shadow-[0_2px_16px_rgba(9,7,8,0.9)] transition-opacity duration-700">
-            “六国烽烟四起，金石未一，天下裂于战火……”
-          </p>
+          <div className="hidden sm:block absolute bottom-16 left-10">
+            <div className="font-serif text-xs tracking-[0.24em] text-[#f2cf84]/78">
+              六合之内 · 皇帝之土
+            </div>
+          </div>
+
+          <div className="hidden sm:block absolute bottom-16 right-10 text-right">
+            <div className="font-serif text-xs tracking-[0.22em] text-[#e6926c]/78">
+              万里长城 · 咸阳兵马俑阵
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'unified' && !headerVisible && (
-        <div
-          data-testid="qinshihuang-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#84281d] drop-shadow-[0_2px_18px_rgba(255,244,216,0.96)]">
-            “六合之内，书同文字，车同轨辙，万世一统。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“六合之内，书同文字，车同轨辙，万世一统。”',
+        inspectionHint:
+          '拖动倾斜细赏玄黑青铜鎏金倒角与倾角显现的小篆玉玺、车同轨及长城隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#8e281e',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'qinshihuang-act-subtitle',
+        text: '“六国烽烟四起，金石未一，天下裂于战火……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f7e2ae]/92 drop-shadow-[0_2px_16px_rgba(9,7,8,0.9)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'qinshihuang-dawn-epigraph',
+        text: '“六合之内，书同文字，车同轨辙，万世一统。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#84281d] drop-shadow-[0_2px_18px_rgba(255,244,216,0.96)]',
+      }}
+    />
   );
 };

@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -11,12 +11,16 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { compactInPlace } from './shared/urCanvasPrimitives';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type EinsteinBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const EINSTEIN_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 46%, #101930 0%, #060913 52%, #03050b 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(255, 245, 218, 0) ${(r * 48).toFixed(1)}%, rgba(11, 18, 38, 0.9) ${(r * 74 + 18).toFixed(1)}%, #040710 100%)`,
+};
 
 // Seamless single-shot wall-clock timeline (~8.10s)
 const T_BREACH = 0.78;
@@ -480,72 +484,23 @@ export const EinsteinRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<EinsteinBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'space' | 'curved'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2ChalkAlpha, setAct2ChalkAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(true);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2ChalkAlpha(0);
-    setEpigraphMode('curved');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setEpigraphMode('space');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('einstein', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2ChalkAlpha(0.86);
-        soundEngine.playUrThemeCue('einstein', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2ChalkAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('curved');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('einstein', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: EINSTEIN_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.86,
+      onAct1Sound: () => soundEngine.playUrThemeCue('einstein', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('einstein', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('einstein', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous 4-Act wall-clock timeline + clamped dt physics engine
   useEffect(() => {
@@ -554,19 +509,7 @@ export const EinsteinRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2ChalkAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(EINSTEIN_BACKDROP.darkBg);
     let activeMotes: EinsteinMote[] = [];
 
     syncHighDpiCanvas(canvas, ctx);
@@ -626,11 +569,6 @@ export const EinsteinRevealStage: React.FC<RevealStageProps> = ({
     // Integrated proper-time watch hand angle (physically decelerates under Act 2 gravity!)
     let watchSecondAngle = 0;
 
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastChalk = -1;
-
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.48;
@@ -644,37 +582,37 @@ export const EinsteinRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('einstein', 'breach');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('space');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('einstein', 'act1');
         camera.setTarget(1.055, 0, 8);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('einstein', 'act2');
         camera.triggerImpulse(2.4);
         camera.setTarget(1.015, 0, 0);
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('einstein', 'act3');
         camera.triggerImpulse(2.0);
         camera.setTarget(1.042, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('curved');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('einstein', 'act4');
         camera.triggerImpulse(3.0);
         camera.setTarget(1.026, 0, 0);
@@ -682,18 +620,18 @@ export const EinsteinRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.72) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -703,36 +641,16 @@ export const EinsteinRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. CONTINUOUS RELATIVISTIC DARKNESS -> COSMIC AMBER-COBALT DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.18, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.16, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.16, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.42) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.42, elapsed);
-        nextBloom = Number((rise * fall * 0.88).toFixed(2));
+        nextBloom = rise * fall * 0.88;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const chIn = smoothstep(T_ACT2 + 0.22, T_ACT2 + 0.72, elapsed);
       const chOut = 1 - smoothstep(T_ACT3 - 0.24, T_ACT3 + 0.2, elapsed);
-      const nextChalk = Number((chIn * chOut).toFixed(2));
-      if (Math.abs(nextChalk - lastChalk) >= 0.02) {
-        lastChalk = nextChalk;
-        setAct2ChalkAlpha(nextChalk);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, chIn * chOut, EINSTEIN_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -975,11 +893,10 @@ export const EinsteinRevealStage: React.FC<RevealStageProps> = ({
       // --- ACT 4 & TRIUMPH: QUIET STARLIGHT SETTLING MOTES ---
       let motesStillAlive = false;
       if (elapsed >= T_ACT4 && activeMotes.length > 0) {
-        const alive: EinsteinMote[] = [];
         const drag = Math.exp(-dt * 2.55);
-        for (const m of activeMotes) {
+        motesStillAlive = compactInPlace(activeMotes, (m) => {
           m.age += dt;
-          if (m.age >= m.maxAge) continue;
+          if (m.age >= m.maxAge) return false;
           m.vx *= drag;
           m.vy = m.vy * drag + 34 * dt;
           m.x += m.vx * dt;
@@ -999,174 +916,99 @@ export const EinsteinRevealStage: React.FC<RevealStageProps> = ({
           } else {
             drawFourPointStar(ctx, m.x, m.y, m.size, m.rot, m.color, alpha);
           }
-          alive.push(m);
-        }
-        activeMotes = alive;
-        motesStillAlive = alive.length > 0;
+          return true;
+        });
       }
 
       // Stop rAF completely after Triumph settles so museum inspection runs at 0% idle canvas CPU
       return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="einstein-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= DEEP RELATIVISTIC SPACE -> COSMIC AMBER-COBALT DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(255, 245, 218, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(11, 18, 38, 0.9) ${(dawnRadius * 74 + 18).toFixed(1)}%, #040710 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 46%, #101930 0%, #060913 52%, #03050b 100%)',
-        }}
-      />
-
-      {/* Quiet Cosmic Amber-Cobalt Museum Halo behind settled card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.56 : 0.85) : 0,
-          background:
-            'radial-gradient(circle 460px at 50% 48%, rgba(255, 244, 216, 0.76) 0%, rgba(146, 198, 246, 0.2) 42%, rgba(235, 196, 118, 0.14) 64%, transparent 80%)',
-        }}
-      />
-
-      {/* Back-Stage Starlight Amber-Cobalt Climax Bloom (behind card so portrait stays crisp) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 252, 238, 0.96) 0%, rgba(164, 214, 255, 0.46) 40%, rgba(246, 212, 134, 0.34) 70%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* PHASE 0: PHYSICAL CARD EXTRACTION & MERCURY-CYAN UR BREACH */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#a6ddff"
-            breachGlowRgba="rgba(120, 196, 255, 0.58)"
-            breachLabel="✦ 检测到相对论时空曲率共鸣 · UR 档案苏醒"
-          />
-        )}
-
-        {/* ACT 2 CHALKBOARD MARGINALIA OVERLAY (SUBTLE STARLIGHT-MERCURY INK) */}
-        {act2ChalkAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2ChalkAlpha }}
-            aria-hidden="true"
-          >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              <div className="hidden sm:block absolute top-10 left-6 sm:left-10">
-                <div className="font-mono-archival text-xs sm:text-base tracking-[0.16em] text-[#e2f2ff]/92">
-                  Gμν = 8πG/c⁴ · Tμν
-                </div>
-                <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.14em] text-[#b8dcfa]/78 mt-1">
-                  ds² = gμν dxμ dxν
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-16 left-10">
-                <div className="font-editorial italic text-base sm:text-lg tracking-[0.18em] text-[#ffe9b2]/90">
-                  E = mc²
-                </div>
-                <div className="font-mono-archival text-[10.5px] tracking-[0.18em] text-[#b4d6f5]/74 mt-0.5">
-                  ANNUS MIRABILIS · BERN 1905
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-16 right-10 text-right">
-                <div className="font-mono-archival text-xs tracking-[0.16em] text-[#d6ecff]/78">
-                  dτ = dt · √(1 − r_s / r)
-                </div>
-                <div className="font-editorial italic text-xs tracking-[0.16em] text-[#f2d692]/76 mt-0.5">
-                  PRUSSIAN ACADEMY · 1915
-                </div>
-              </div>
+    <UrRevealStageFrame
+      testId="einstein-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={EINSTEIN_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 460px at 50% 48%, rgba(255, 244, 216, 0.76) 0%, rgba(146, 198, 246, 0.2) 42%, rgba(235, 196, 118, 0.14) 64%, transparent 80%)"
+      galleryHaloOpacity={{ active: 0.85, triumph: 0.56 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 252, 238, 0.96) 0%, rgba(164, 214, 255, 0.46) 40%, rgba(246, 212, 134, 0.34) 70%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#a6ddff',
+        glowRgba: 'rgba(120, 196, 255, 0.58)',
+        label: '✦ 检测到相对论时空曲率共鸣 · UR 档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          <div className="hidden sm:block absolute top-10 left-6 sm:left-10">
+            <div className="font-mono-archival text-xs sm:text-base tracking-[0.16em] text-[#e2f2ff]/92">
+              Gμν = 8πG/c⁴ · Tμν
+            </div>
+            <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.14em] text-[#b8dcfa]/78 mt-1">
+              ds² = gμν dxμ dxν
             </div>
           </div>
-        )}
 
-        {/* ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED 3D EINSTEIN UR CARD */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“空间告诉物质如何运动，物质告诉空间如何弯曲。”"
-            inspectionHint="拖动倾斜细赏水银钛金倒角与倾角显现的闵可夫斯基光锥隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#2d4c7a"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          <div className="hidden sm:block absolute bottom-16 left-10">
+            <div className="font-editorial italic text-base sm:text-lg tracking-[0.18em] text-[#ffe9b2]/90">
+              E = mc²
+            </div>
+            <div className="font-mono-archival text-[10.5px] tracking-[0.18em] text-[#b4d6f5]/74 mt-0.5">
+              ANNUS MIRABILIS · BERN 1905
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER ================= */}
-      {epigraphMode === 'space' && !cardVisible && (
-        <div
-          data-testid="einstein-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#dceeff]/92 drop-shadow-[0_2px_16px_rgba(3,5,12,0.9)] transition-opacity duration-700">
-            “绝对时空并非静止的舞台，质量令星光与时间随之弯曲……”
-          </p>
+          <div className="hidden sm:block absolute bottom-16 right-10 text-right">
+            <div className="font-mono-archival text-xs tracking-[0.16em] text-[#d6ecff]/78">
+              dτ = dt · √(1 − r_s / r)
+            </div>
+            <div className="font-editorial italic text-xs tracking-[0.16em] text-[#f2d692]/76 mt-0.5">
+              PRUSSIAN ACADEMY · 1915
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'curved' && !headerVisible && (
-        <div
-          data-testid="einstein-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#284570] drop-shadow-[0_2px_18px_rgba(255,248,228,0.96)]">
-            “空间告诉物质如何运动，物质告诉空间如何弯曲。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“空间告诉物质如何运动，物质告诉空间如何弯曲。”',
+        inspectionHint:
+          '拖动倾斜细赏水银钛金倒角与倾角显现的闵可夫斯基光锥隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#2d4c7a',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'einstein-act-subtitle',
+        text: '“绝对时空并非静止的舞台，质量令星光与时间随之弯曲……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#dceeff]/92 drop-shadow-[0_2px_16px_rgba(3,5,12,0.9)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'einstein-dawn-epigraph',
+        text: '“空间告诉物质如何运动，物质告诉空间如何弯曲。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#284570] drop-shadow-[0_2px_18px_rgba(255,248,228,0.96)]',
+      }}
+    />
   );
 };

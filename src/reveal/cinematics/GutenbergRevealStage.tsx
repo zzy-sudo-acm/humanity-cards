@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import { drawFourPointStar } from '../particleEngine';
 import type { RevealStageProps } from '../types';
 import {
@@ -11,12 +11,16 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { compactInPlace } from './shared/urCanvasPrimitives';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type GutenbergBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const GUTENBERG_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 46%, #18161f 0%, #0b0a0e 52%, #050407 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(246, 242, 231, 0) ${(r * 48).toFixed(1)}%, rgba(22, 20, 26, 0.92) ${(r * 74 + 18).toFixed(1)}%, #0b0a0e 100%)`,
+};
 
 // Seamless single-shot wall-clock timeline (~8.00s), tightly synced to urSoundThemes.ts ('gutenberg')
 const T_BREACH = 0.76;
@@ -941,72 +945,23 @@ export const GutenbergRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<GutenbergBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'press' | 'dawn'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(true);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('dawn');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setEpigraphMode('press');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('gutenberg', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2MarginaliaAlpha(0.86);
-        soundEngine.playUrThemeCue('gutenberg', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2MarginaliaAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('dawn');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('gutenberg', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: GUTENBERG_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.86,
+      onAct1Sound: () => soundEngine.playUrThemeCue('gutenberg', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('gutenberg', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('gutenberg', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous 4-Act wall-clock synced timeline + clamped dt physics engine
   useEffect(() => {
@@ -1015,19 +970,7 @@ export const GutenbergRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(GUTENBERG_BACKDROP.darkBg);
     let activeMotes: InkSparkMote[] = [];
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
@@ -1098,11 +1041,6 @@ export const GutenbergRevealStage: React.FC<RevealStageProps> = ({
 
     const fired = { ...createCueFlags(), pressImpact: false };
 
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastMarginalia = -1;
-
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
       const cy = h * 0.48;
@@ -1116,21 +1054,21 @@ export const GutenbergRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('gutenberg', 'breach');
         camera.triggerImpulse(2.6);
         camera.setTarget(1.028, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('press');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('gutenberg', 'act1');
         camera.setTarget(1.055, 0, 8);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('gutenberg', 'act2');
         camera.setTarget(1.035, 0, 4);
       }
@@ -1142,15 +1080,15 @@ export const GutenbergRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('gutenberg', 'act3');
         camera.setTarget(1.04, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('dawn');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('gutenberg', 'act4');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.024, 0, 0);
@@ -1158,18 +1096,18 @@ export const GutenbergRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_CARD_EMERGE + 0.7) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1179,36 +1117,16 @@ export const GutenbergRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. IRON-GALL BLACK -> SUNLIT MAINZ PARCHMENT & RUBRIC GOLD DAWN =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.16, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.12, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.12, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.38) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.38, elapsed);
-        nextBloom = Number((rise * fall * 0.86).toFixed(2));
+        nextBloom = rise * fall * 0.86;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const mIn = smoothstep(T_ACT2 + 0.26, T_ACT2 + 0.72, elapsed);
       const mOut = 1 - smoothstep(T_ACT3 - 0.24, T_ACT3 + 0.2, elapsed);
-      const nextMarg = Number((mIn * mOut).toFixed(2));
-      if (Math.abs(nextMarg - lastMarginalia) >= 0.02) {
-        lastMarginalia = nextMarg;
-        setAct2MarginaliaAlpha(nextMarg);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, mIn * mOut, GUTENBERG_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI WORKSHOP & PRINTING CANVAS =====
       ctx.clearRect(0, 0, w, h);
@@ -1331,11 +1249,10 @@ export const GutenbergRevealStage: React.FC<RevealStageProps> = ({
       // --- ACT 4 & TRIUMPH: GOLDEN INK-SPARK & PARCHMENT LEAF MOTES SETTLING ---
       let motesStillAlive = false;
       if (elapsed >= T_ACT4 && activeMotes.length > 0) {
-        const alive: InkSparkMote[] = [];
         const drag = Math.exp(-dt * 2.55);
-        for (const m of activeMotes) {
+        motesStillAlive = compactInPlace(activeMotes, (m) => {
           m.age += dt;
-          if (m.age >= m.maxAge) continue;
+          if (m.age >= m.maxAge) return false;
           m.vx *= drag;
           m.vy = m.vy * drag + 36 * dt;
           m.x += m.vx * dt;
@@ -1356,177 +1273,102 @@ export const GutenbergRevealStage: React.FC<RevealStageProps> = ({
           } else {
             drawFourPointStar(ctx, m.x, m.y, m.size, m.rot, m.color, alpha);
           }
-          alive.push(m);
-        }
-        activeMotes = alive;
-        motesStillAlive = alive.length > 0;
+          return true;
+        });
       }
 
       // Stop rAF completely once Triumph settles for 0% idle canvas CPU
       return !fired.triumph || (motesStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="gutenberg-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= IRON-GALL BLACK -> SUNLIT MAINZ PARCHMENT & RUBRIC GOLD DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(246, 242, 231, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(22, 20, 26, 0.92) ${(dawnRadius * 74 + 18).toFixed(1)}%, #0b0a0e 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 46%, #18161f 0%, #0b0a0e 52%, #050407 100%)',
-        }}
-      />
-
-      {/* Quiet Sunlit Mainz Cotton-Rag Parchment & Rubric Gold Halo behind settled card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.56 : 0.85) : 0,
-          background:
-            'radial-gradient(circle 460px at 50% 48%, rgba(252, 248, 236, 0.78) 0%, rgba(224, 198, 134, 0.2) 42%, rgba(182, 58, 42, 0.08) 66%, transparent 80%)',
-        }}
-      />
-
-      {/* Back-Stage Mainz Rag-Paper & Rubric Gold Climax Bloom (behind card so portrait stays crisp) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 252, 242, 0.96) 0%, rgba(240, 214, 146, 0.52) 42%, rgba(196, 62, 44, 0.16) 72%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* PHASE 0: PHYSICAL CARD EXTRACTION & CAST-PEWTER RUBRIC UR BREACH */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#f0e2c0"
-            breachGlowRgba="rgba(196, 62, 44, 0.58)"
-            breachLabel="✦ 检测到铅锡活字共鸣 · UR 档案苏醒"
-          />
-        )}
-
-        {/* ACT 2 ARCHIVAL MARGINALIA OVERLAY (SUBTLE PEWTER-GOLD & RUBRIC INK) */}
-        {act2MarginaliaAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2MarginaliaAlpha }}
-            aria-hidden="true"
-          >
-            <div className="relative w-full max-w-4xl h-[440px] px-6">
-              <div className="hidden sm:block absolute top-10 left-6 sm:left-12">
-                <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.22em] text-[#f2e4c4]/88">
-                  MAINZ · 1455
-                </div>
-                <div className="font-mono-archival text-[10.5px] sm:text-xs tracking-[0.18em] text-[#e87c68]/86 mt-1">
-                  42-LINE MOVABLE TYPE
-                </div>
-              </div>
-
-              <div className="absolute top-10 right-6 sm:right-12 text-right">
-                <div className="font-editorial italic text-sm sm:text-lg tracking-[0.16em] text-[#fff4d6]/94">
-                  LUX LITERARUM
-                </div>
-                <div className="font-mono-archival text-[10.5px] sm:text-xs tracking-[0.16em] text-[#cfd5e2]/80 mt-1">
-                  PB · SN · SB ALLOY PRESS
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-16 left-12">
-                <div className="font-mono-archival text-xs tracking-[0.2em] text-[#dfe3ed]/76">
-                  BIBLIA LATINA · XLII LINEAE · MCCCCLV
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-16 right-12 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#f2d699]/78">
-                  ARS ARTIFICIALITER SCRIBENDI
-                </div>
-              </div>
+    <UrRevealStageFrame
+      testId="gutenberg-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={GUTENBERG_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 460px at 50% 48%, rgba(252, 248, 236, 0.78) 0%, rgba(224, 198, 134, 0.2) 42%, rgba(182, 58, 42, 0.08) 66%, transparent 80%)"
+      galleryHaloOpacity={{ active: 0.85, triumph: 0.56 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 252, 242, 0.96) 0%, rgba(240, 214, 146, 0.52) 42%, rgba(196, 62, 44, 0.16) 72%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#f0e2c0',
+        glowRgba: 'rgba(196, 62, 44, 0.58)',
+        label: '✦ 检测到铅锡活字共鸣 · UR 档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-6">
+          <div className="hidden sm:block absolute top-10 left-6 sm:left-12">
+            <div className="font-mono-archival text-[11px] sm:text-xs tracking-[0.22em] text-[#f2e4c4]/88">
+              MAINZ · 1455
+            </div>
+            <div className="font-mono-archival text-[10.5px] sm:text-xs tracking-[0.18em] text-[#e87c68]/86 mt-1">
+              42-LINE MOVABLE TYPE
             </div>
           </div>
-        )}
 
-        {/* ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED 3D GUTENBERG UR CARD */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“铅与墨铸成火种，让沉睡千年的知识飞向人间万户。”"
-            inspectionHint="拖动倾斜细赏铅锡活字金属倒角与倾角显现的镜像活字矩阵及橡木螺旋印刷机隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#9c2f22"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          <div className="absolute top-10 right-6 sm:right-12 text-right">
+            <div className="font-editorial italic text-sm sm:text-lg tracking-[0.16em] text-[#fff4d6]/94">
+              LUX LITERARUM
+            </div>
+            <div className="font-mono-archival text-[10.5px] sm:text-xs tracking-[0.16em] text-[#cfd5e2]/80 mt-1">
+              PB · SN · SB ALLOY PRESS
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER ================= */}
-      {epigraphMode === 'press' && !cardVisible && (
-        <div
-          data-testid="gutenberg-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f5ebd4]/92 drop-shadow-[0_2px_16px_rgba(11,10,14,0.92)] transition-opacity duration-700">
-            “美因茨的灯火之下，铅字列阵，静待撼动人类文明的一印……”
-          </p>
+          <div className="hidden sm:block absolute bottom-16 left-12">
+            <div className="font-mono-archival text-xs tracking-[0.2em] text-[#dfe3ed]/76">
+              BIBLIA LATINA · XLII LINEAE · MCCCCLV
+            </div>
+          </div>
+
+          <div className="hidden sm:block absolute bottom-16 right-12 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#f2d699]/78">
+              ARS ARTIFICIALITER SCRIBENDI
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'dawn' && !headerVisible && (
-        <div
-          data-testid="gutenberg-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#8c2b1f] drop-shadow-[0_2px_18px_rgba(255,250,238,0.96)]">
-            “铅与墨铸成火种，让沉睡千年的知识飞向人间万户。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“铅与墨铸成火种，让沉睡千年的知识飞向人间万户。”',
+        inspectionHint:
+          '拖动倾斜细赏铅锡活字金属倒角与倾角显现的镜像活字矩阵及橡木螺旋印刷机隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#9c2f22',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'gutenberg-act-subtitle',
+        text: '“美因茨的灯火之下，铅字列阵，静待撼动人类文明的一印……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f5ebd4]/92 drop-shadow-[0_2px_16px_rgba(11,10,14,0.92)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'gutenberg-dawn-epigraph',
+        text: '“铅与墨铸成火种，让沉睡千年的知识飞向人间万户。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.2em] text-[#8c2b1f] drop-shadow-[0_2px_18px_rgba(255,250,238,0.96)]',
+      }}
+    />
   );
 };

@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import type { RevealStageProps } from '../types';
 import {
   clamp01,
@@ -9,12 +9,15 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type ConfuciusBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const CONFUCIUS_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 46%, #16201c 0%, #0e1311 48%, #0b0e0d 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(247, 240, 220, 0) ${(r * 48).toFixed(1)}%, rgba(164, 68, 48, 0.24) ${(r * 58 + 8).toFixed(1)}%, rgba(18, 26, 22, 0.9) ${(r * 76 + 18).toFixed(1)}%, #0b0e0d 100%)`,
+};
 
 // Seamless 4-Act wall-clock timeline (~7.95s total, synchronized with urSoundThemes['confucius'])
 const T_BREACH = 0.76;
@@ -1004,77 +1007,23 @@ export const ConfuciusRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<ConfuciusBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'darkness' | 'light'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2CalligraphyAlpha, setAct2CalligraphyAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(!reducedMotion);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    if (cameraContainerRef.current) {
-      cameraContainerRef.current.style.transform = '';
-    }
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2CalligraphyAlpha(0);
-    setEpigraphMode('light');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.94);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2CalligraphyAlpha(0);
-    setEpigraphMode('darkness');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('confucius', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2CalligraphyAlpha(0.86);
-        soundEngine.playUrThemeCue('confucius', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2CalligraphyAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('light');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('confucius', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: CONFUCIUS_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.86,
+      onAct1Sound: () => soundEngine.playUrThemeCue('confucius', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('confucius', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('confucius', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous wall-clock-synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1084,19 +1033,7 @@ export const ConfuciusRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2CalligraphyAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(CONFUCIUS_BACKDROP.darkBg);
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
     const inkPlumes = seedInkPlumes();
@@ -1105,11 +1042,6 @@ export const ConfuciusRevealStage: React.FC<RevealStageProps> = ({
     let triumphPetals: ApricotPetal[] = [];
 
     const fired = createCueFlags();
-
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastCalligraphy = -1;
 
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
@@ -1123,36 +1055,36 @@ export const ConfuciusRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('confucius', 'breach');
         camera.triggerImpulse(2.4);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('darkness');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('confucius', 'act1');
         camera.setTarget(1.06, 0, 8);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('confucius', 'act2');
         camera.triggerImpulse(2.2);
         camera.setTarget(1.01, 0, -4);
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('confucius', 'act3');
         camera.setTarget(1.045, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('light');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('confucius', 'act4');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.025, 0, 0);
@@ -1160,18 +1092,18 @@ export const ConfuciusRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_HEADER_REVEAL) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1181,36 +1113,16 @@ export const ConfuciusRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. BACKDROP DARKNESS, XUAN-SILK DAWN & BACK-STAGE CLIMAX BLOOM =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.18, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.16, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.16, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.45) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.45, elapsed);
-        nextBloom = Number((rise * fall * 0.86).toFixed(2));
+        nextBloom = rise * fall * 0.86;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const calIn = smoothstep(T_ACT2 + 0.2, T_ACT2 + 0.68, elapsed);
       const calOut = 1 - smoothstep(T_ACT3 - 0.24, T_ACT3 + 0.22, elapsed);
-      const nextCal = Number((calIn * calOut).toFixed(2));
-      if (Math.abs(nextCal - lastCalligraphy) >= 0.02) {
-        lastCalligraphy = nextCal;
-        setAct2CalligraphyAlpha(nextCal);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, calIn * calOut, CONFUCIUS_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1321,171 +1233,98 @@ export const ConfuciusRevealStage: React.FC<RevealStageProps> = ({
 
       // Once Triumph is reached and apricot petals settle (or safety cap), STOP rAF completely!
       return !fired.triumph || (petalsStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="confucius-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= SONG-INK CHARCOAL (#0b0e0d) -> WARM XUAN SILK & CINNABAR DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(247, 240, 220, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(164, 68, 48, 0.24) ${(dawnRadius * 58 + 8).toFixed(1)}%, rgba(18, 26, 22, 0.9) ${(dawnRadius * 76 + 18).toFixed(1)}%, #0b0e0d 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 46%, #16201c 0%, #0e1311 48%, #0b0e0d 100%)',
-        }}
-      />
-
-      {/* Quiet Warm Xuan-Silk & Celadon Gallery Illumination behind settled card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.56 : 0.86) : 0,
-          background:
-            'radial-gradient(circle 470px at 50% 48%, rgba(252, 244, 220, 0.78) 0%, rgba(196, 214, 192, 0.18) 42%, rgba(214, 136, 108, 0.08) 64%, transparent 80%)',
-        }}
-      />
-
-      {/* BACK-STAGE ANTIQUE SILK & VERMILION CLIMAX BLOOM (strictly behind card!) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 249, 232, 0.96) 0%, rgba(240, 212, 142, 0.48) 38%, rgba(218, 108, 82, 0.22) 66%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* ===== PHASE 0: SEAMLESS PHYSICAL EXTRACTION & CELADON-GOLD UR BREACH ===== */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#ebd392"
-            breachGlowRgba="rgba(146, 188, 158, 0.58)"
-            breachLabel="✦ 礼乐雅声共鸣 · 至圣档案苏醒"
-          />
-        )}
-
-        {/* ===== ACT 2 FLANK VERTICAL BAMBOO-SLIP CALLIGRAPHY OVERLAY ===== */}
-        {act2CalligraphyAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2CalligraphyAlpha }}
-            aria-hidden="true"
-          >
-            <div className="relative w-full max-w-5xl h-[440px] px-4 sm:px-8">
-              {/* Left Flank Vertical Bamboo-Slip Calligraphy */}
-              <div className="absolute top-8 sm:top-10 left-4 sm:left-10 flex items-start gap-3 sm:gap-5">
-                <div
-                  className="px-2 py-3 rounded-sm border border-[#e6cf92]/35 bg-[#121a16]/55 text-[#f6e6b8]/92 text-xs sm:text-sm tracking-[0.34em] leading-relaxed"
-                  style={{ writingMode: 'vertical-rl' }}
-                >
-                  仁 · 义 · 礼 · 智 · 信
-                </div>
-                <div
-                  className="hidden sm:block px-2 py-3 rounded-sm border border-[#b9d4be]/28 bg-[#121a16]/42 text-[#d7e8da]/80 text-xs tracking-[0.36em]"
-                  style={{ writingMode: 'vertical-rl' }}
-                >
-                  有教无类
-                </div>
-              </div>
-
-              {/* Right Flank Vertical Bamboo-Slip Calligraphy */}
-              <div className="absolute top-8 sm:top-10 right-4 sm:right-10 flex items-start gap-3 sm:gap-5">
-                <div
-                  className="hidden sm:block px-2 py-3 rounded-sm border border-[#b9d4be]/28 bg-[#121a16]/42 text-[#d7e8da]/80 text-xs tracking-[0.32em]"
-                  style={{ writingMode: 'vertical-rl' }}
-                >
-                  论语 · 学而第一
-                </div>
-                <div
-                  className="px-2 py-3 rounded-sm border border-[#e6cf92]/35 bg-[#121a16]/55 text-[#f6e6b8]/92 text-xs sm:text-sm tracking-[0.28em] leading-relaxed"
-                  style={{ writingMode: 'vertical-rl' }}
-                >
-                  兴于诗 · 立于礼 · 成于乐
-                </div>
-              </div>
+    <UrRevealStageFrame
+      testId="confucius-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={CONFUCIUS_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 470px at 50% 48%, rgba(252, 244, 220, 0.78) 0%, rgba(196, 214, 192, 0.18) 42%, rgba(214, 136, 108, 0.08) 64%, transparent 80%)"
+      galleryHaloOpacity={{ active: 0.86, triumph: 0.56 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 249, 232, 0.96) 0%, rgba(240, 212, 142, 0.48) 38%, rgba(218, 108, 82, 0.22) 66%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#ebd392',
+        glowRgba: 'rgba(146, 188, 158, 0.58)',
+        label: '✦ 礼乐雅声共鸣 · 至圣档案苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-5xl h-[440px] px-4 sm:px-8">
+          {/* Left Flank Vertical Bamboo-Slip Calligraphy */}
+          <div className="absolute top-8 sm:top-10 left-4 sm:left-10 flex items-start gap-3 sm:gap-5">
+            <div
+              className="px-2 py-3 rounded-sm border border-[#e6cf92]/35 bg-[#121a16]/55 text-[#f6e6b8]/92 text-xs sm:text-sm tracking-[0.34em] leading-relaxed"
+              style={{ writingMode: 'vertical-rl' }}
+            >
+              仁 · 义 · 礼 · 智 · 信
+            </div>
+            <div
+              className="hidden sm:block px-2 py-3 rounded-sm border border-[#b9d4be]/28 bg-[#121a16]/42 text-[#d7e8da]/80 text-xs tracking-[0.36em]"
+              style={{ writingMode: 'vertical-rl' }}
+            >
+              有教无类
             </div>
           </div>
-        )}
 
-        {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO CONFUCIUS UR CARD ===== */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“天不生仲尼，万古如长夜；礼乐千秋，斯文在兹。”"
-            inspectionHint="拖动倾斜细赏青玉青铜倒角与倾角显现的竹简《论语》隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#4c6b56"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
-
-      {/* ================= EDITORIAL SUBTITLE LAYER ================= */}
-      {epigraphMode === 'darkness' && !cardVisible && (
-        <div
-          data-testid="confucius-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f3e5be]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] transition-opacity duration-700">
-            “韦编三绝，删诗书、定礼乐，以启万世斯文……”
-          </p>
+          {/* Right Flank Vertical Bamboo-Slip Calligraphy */}
+          <div className="absolute top-8 sm:top-10 right-4 sm:right-10 flex items-start gap-3 sm:gap-5">
+            <div
+              className="hidden sm:block px-2 py-3 rounded-sm border border-[#b9d4be]/28 bg-[#121a16]/42 text-[#d7e8da]/80 text-xs tracking-[0.32em]"
+              style={{ writingMode: 'vertical-rl' }}
+            >
+              论语 · 学而第一
+            </div>
+            <div
+              className="px-2 py-3 rounded-sm border border-[#e6cf92]/35 bg-[#121a16]/55 text-[#f6e6b8]/92 text-xs sm:text-sm tracking-[0.28em] leading-relaxed"
+              style={{ writingMode: 'vertical-rl' }}
+            >
+              兴于诗 · 立于礼 · 成于乐
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'light' && !headerVisible && (
-        <div
-          data-testid="confucius-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#4d5d4e] drop-shadow-[0_2px_18px_rgba(255,248,228,0.96)]">
-            “天不生仲尼，万古如长夜；礼乐千秋，斯文在兹。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“天不生仲尼，万古如长夜；礼乐千秋，斯文在兹。”',
+        inspectionHint:
+          '拖动倾斜细赏青玉青铜倒角与倾角显现的竹简《论语》隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#4c6b56',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'confucius-act-subtitle',
+        text: '“韦编三绝，删诗书、定礼乐，以启万世斯文……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f3e5be]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'confucius-dawn-epigraph',
+        text: '“天不生仲尼，万古如长夜；礼乐千秋，斯文在兹。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#4d5d4e] drop-shadow-[0_2px_18px_rgba(255,248,228,0.96)]',
+      }}
+    />
   );
 };

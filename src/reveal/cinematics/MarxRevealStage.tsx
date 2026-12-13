@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { soundEngine } from '../../engine/soundEngine';
-import { createCueFlags, useUrTimeline } from './shared/useUrTimeline';
+import { createCueFlags } from './shared/useUrTimeline';
 import type { RevealStageProps } from '../types';
 import {
   clamp01,
@@ -10,12 +10,15 @@ import {
   lerp,
   smoothstep,
   syncHighDpiCanvas,
-  UrExtractionOverlay,
-  UrSkipButton,
-  UrTriumphView,
+  UrRevealStageFrame,
 } from './shared/UrCinematicShell';
+import { useUrStageController, type UrBackdropConfig } from './shared/useUrStageController';
 
-type MarxBeat = 'extract' | 'breach' | 'act1' | 'act2' | 'act3' | 'act4' | 'triumph';
+const MARX_BACKDROP: UrBackdropConfig = {
+  darkBg: 'radial-gradient(ellipse 74% 64% at 50% 46%, #181a24 0%, #101118 48%, #0c0d12 100%)',
+  buildDawnBg: (r) =>
+    `radial-gradient(circle at 50% 48%, rgba(245, 241, 232, 0) ${(r * 48).toFixed(1)}%, rgba(176, 54, 44, 0.26) ${(r * 58 + 8).toFixed(1)}%, rgba(22, 24, 34, 0.92) ${(r * 76 + 18).toFixed(1)}%, #0c0d12 100%)`,
+};
 
 // Seamless 4-Act wall-clock timeline (~7.95s total, synchronized with urSoundThemes['marx'])
 const T_BREACH = 0.76;
@@ -991,77 +994,23 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
   onViewAllResults,
   onDrawAgain,
 }) => {
-  const [beat, setBeat] = useState<MarxBeat>(reducedMotion ? 'act1' : 'extract');
-  const [heroFlipped, setHeroFlipped] = useState(false);
-  const [cardVisible, setCardVisible] = useState(false);
-  const [headerVisible, setHeaderVisible] = useState(false);
-  const [controlsReady, setControlsReady] = useState(false);
-  const [epigraphMode, setEpigraphMode] = useState<'none' | 'darkness' | 'light'>('none');
-  const [darknessLevel, setDarknessLevel] = useState(0);
-  const [dawnRadius, setDawnRadius] = useState(0);
-  const [climaxBloom, setClimaxBloom] = useState(0);
-  const [act2MarginaliaAlpha, setAct2MarginaliaAlpha] = useState(0);
-  const [cinematicRafActive, setCinematicRafActive] = useState(!reducedMotion);
-
-  const timeline = useUrTimeline(onReachedTriumph);
+  const ctrl = useUrStageController(onReachedTriumph);
+  const { timeline } = ctrl;
   const { canvasRef, cameraContainerRef, camera } = timeline;
-
-  const jumpToQuietTriumph = useCallback(() => {
-    timeline.skip();
-    if (cameraContainerRef.current) {
-      cameraContainerRef.current.style.transform = '';
-    }
-    setBeat('triumph');
-    setDarknessLevel(0);
-    setDawnRadius(1);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('light');
-    setCardVisible(true);
-    setHeaderVisible(true);
-    setControlsReady(true);
-    setCinematicRafActive(false);
-    timeline.notify();
-  }, [timeline]);
 
   // Reduced-motion poetic cross-dissolve mode (~2.2s, zero fast motion or flashing)
   useEffect(() => {
     if (!reducedMotion) return;
-    setHeroFlipped(false);
-    setCinematicRafActive(false);
-    setBeat('act1');
-    setDarknessLevel(0.95);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setEpigraphMode('darkness');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    soundEngine.playUrThemeCue('marx', 'act1');
-
-    return timeline.reduced(
-      [750, () => {
-        setBeat('act2');
-        setAct2MarginaliaAlpha(0.86);
-        soundEngine.playUrThemeCue('marx', 'act2');
-      }],
-      [1550, () => {
-        setBeat('act4');
-        setAct2MarginaliaAlpha(0);
-        setDarknessLevel(0);
-        setDawnRadius(1);
-        setEpigraphMode('light');
-        setCardVisible(true);
-        setHeaderVisible(true);
-        soundEngine.playUrThemeCue('marx', 'act4');
-      }],
-      () => {
-        setBeat('triumph');
-        setControlsReady(true);
-      }
-    );
-  }, [reducedMotion, runId, timeline]);
+    return ctrl.startReducedMotion({
+      backdrop: MARX_BACKDROP,
+      act2Ms: 750,
+      act4Ms: 1550,
+      act2MarginaliaAlpha: 0.86,
+      onAct1Sound: () => soundEngine.playUrThemeCue('marx', 'act1'),
+      onAct2Sound: () => soundEngine.playUrThemeCue('marx', 'act2'),
+      onAct4Sound: () => soundEngine.playUrThemeCue('marx', 'act4'),
+    });
+  }, [reducedMotion, runId, ctrl.startReducedMotion]);
 
   // Full continuous wall-clock-synced timeline + clamped dt physics 4-Act Cinematic Engine
   useEffect(() => {
@@ -1071,30 +1020,13 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
 
-    setHeroFlipped(false);
-    setBeat('extract');
-    setCardVisible(false);
-    setHeaderVisible(false);
-    setControlsReady(false);
-    setEpigraphMode('none');
-    setDarknessLevel(0);
-    setDawnRadius(0);
-    setClimaxBloom(0);
-    setAct2MarginaliaAlpha(0);
-    setCinematicRafActive(true);
-
-    camera.reset();
+    ctrl.resetForPlayback(MARX_BACKDROP.darkBg);
 
     const initSize = syncHighDpiCanvas(canvas, ctx);
     const forgeEmbers = seedForgeEmbers(initSize.w, initSize.h, 46);
     let coolingSparks: CoolingSpark[] = [];
 
     const fired = createCueFlags();
-
-    let lastDarkness = -1;
-    let lastDawn = -1;
-    let lastBloom = -1;
-    let lastMarginalia = -1;
 
     return timeline.play(ctx, (elapsed, dt, w, h) => {
       const cx = w * 0.5;
@@ -1108,36 +1040,36 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.breach && elapsed >= T_BREACH) {
         fired.breach = true;
-        setBeat('breach');
+        ctrl.setBeat('breach');
         soundEngine.playUrThemeCue('marx', 'breach');
         camera.triggerImpulse(2.8);
         camera.setTarget(1.03, 0, 0);
       }
       if (!fired.act1 && elapsed >= T_ACT1) {
         fired.act1 = true;
-        setBeat('act1');
-        setEpigraphMode('darkness');
+        ctrl.setBeat('act1');
+        ctrl.setEpigraphPhase('dark');
         soundEngine.playUrThemeCue('marx', 'act1');
         camera.setTarget(1.06, -4, 6);
       }
       if (!fired.act2 && elapsed >= T_ACT2) {
         fired.act2 = true;
-        setBeat('act2');
+        ctrl.setBeat('act2');
         soundEngine.playUrThemeCue('marx', 'act2');
         camera.triggerImpulse(2.6);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.act3 && elapsed >= T_ACT3) {
         fired.act3 = true;
-        setBeat('act3');
-        setEpigraphMode('none');
+        ctrl.setBeat('act3');
+        ctrl.setEpigraphPhase('none');
         soundEngine.playUrThemeCue('marx', 'act3');
         camera.setTarget(1.048, 0, 0);
       }
       if (!fired.act4 && elapsed >= T_ACT4) {
         fired.act4 = true;
-        setBeat('act4');
-        setEpigraphMode('light');
+        ctrl.setBeat('act4');
+        ctrl.setEpigraphPhase('dawn');
         soundEngine.playUrThemeCue('marx', 'act4');
         camera.triggerImpulse(3.0);
         camera.setTarget(1.025, 0, 0);
@@ -1145,18 +1077,18 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
       }
       if (!fired.cardEmerge && elapsed >= T_CARD_EMERGE) {
         fired.cardEmerge = true;
-        setCardVisible(true);
+        ctrl.setCardVisible(true);
         camera.setTarget(1.0, 0, 0);
       }
       if (!fired.headerReveal && elapsed >= T_HEADER_REVEAL) {
         fired.headerReveal = true;
-        setHeaderVisible(true);
+        ctrl.setHeaderVisible(true);
       }
       if (!fired.triumph && elapsed >= T_TRIUMPH) {
         fired.triumph = true;
-        setBeat('triumph');
-        setHeaderVisible(true);
-        setControlsReady(true);
+        ctrl.setBeat('triumph');
+        ctrl.setHeaderVisible(true);
+        ctrl.setControlsReady(true);
         timeline.notify();
       }
 
@@ -1166,36 +1098,16 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
       // ===== 3. BACKDROP DARKNESS, STEEL-CRIMSON-IVORY DAWN & BACK-STAGE CLIMAX BLOOM =====
       const darkIn = smoothstep(T_BREACH + 0.08, T_ACT1 + 0.14, elapsed);
       const darkOut = 1 - smoothstep(T_ACT4 + 0.08, T_ACT4 + 1.18, elapsed);
-      const nextDark = Number((darkIn * darkOut).toFixed(2));
-      if (Math.abs(nextDark - lastDarkness) >= 0.02) {
-        lastDarkness = nextDark;
-        setDarknessLevel(nextDark);
-      }
-
-      const nextDawn = Number(smoothstep(T_ACT4, T_ACT4 + 1.16, elapsed).toFixed(2));
-      if (Math.abs(nextDawn - lastDawn) >= 0.02) {
-        lastDawn = nextDawn;
-        setDawnRadius(nextDawn);
-      }
-
+      const nextDawn = smoothstep(T_ACT4, T_ACT4 + 1.16, elapsed);
       let nextBloom = 0;
       if (elapsed >= T_ACT4 - 0.12 && elapsed <= T_ACT4 + 1.45) {
         const rise = smoothstep(T_ACT4 - 0.12, T_ACT4 + 0.22, elapsed);
         const fall = 1 - smoothstep(T_ACT4 + 0.34, T_ACT4 + 1.45, elapsed);
-        nextBloom = Number((rise * fall * 0.86).toFixed(2));
+        nextBloom = rise * fall * 0.86;
       }
-      if (Math.abs(nextBloom - lastBloom) >= 0.02) {
-        lastBloom = nextBloom;
-        setClimaxBloom(nextBloom);
-      }
-
       const margIn = smoothstep(T_ACT2 + 0.2, T_ACT2 + 0.68, elapsed);
       const margOut = 1 - smoothstep(T_ACT3 - 0.24, T_ACT3 + 0.22, elapsed);
-      const nextMarg = Number((margIn * margOut).toFixed(2));
-      if (Math.abs(nextMarg - lastMarginalia) >= 0.02) {
-        lastMarginalia = nextMarg;
-        setAct2MarginaliaAlpha(nextMarg);
-      }
+      ctrl.applyOverlays(darkIn * darkOut, nextDawn, nextBloom, margIn * margOut, MARX_BACKDROP);
 
       // ===== 4. CONTINUOUS HIGH-DPI CANVAS COMPOSITION =====
       ctx.clearRect(0, 0, w, h);
@@ -1311,169 +1223,96 @@ export const MarxRevealStage: React.FC<RevealStageProps> = ({
 
       // Once Triumph is reached and forge sparks cool & settle (or safety cap), STOP rAF completely!
       return !fired.triumph || (sparksStillAlive && elapsed < T_TRIUMPH + 1.8);
-    }, () => setCinematicRafActive(false));
-  }, [reducedMotion, runId, timeline]);
-
-  const showSkip = beat !== 'triumph';
-  const isBreached = beat !== 'extract';
-  const showExtractionCard = beat === 'extract' || beat === 'breach';
-  const isFullCinemaDark = (darknessLevel > 0.06 || beat === 'act4') && beat !== 'triumph';
+    }, () => ctrl.setCinematicRafActive(false));
+  }, [reducedMotion, runId, timeline, ctrl.applyOverlays, ctrl.resetForPlayback]);
 
   return (
-    <div
-      data-testid="marx-reveal-stage"
-      data-reveal-beat={beat}
-      data-cinematic-raf={cinematicRafActive ? 'true' : 'false'}
-      className={
-        isFullCinemaDark
-          ? 'fixed inset-0 z-50 pt-16 light-museum-table overflow-hidden flex flex-col items-center justify-center'
-          : 'relative flex-1 w-full min-h-[calc(100vh-4rem)] overflow-hidden flex flex-col items-center justify-center'
-      }
-    >
-      {/* ================= FORGED IRON SLATE (#0c0d12) -> CRISP STEEL-CRIMSON-IVORY DAWN ================= */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          opacity: darknessLevel,
-          background:
-            dawnRadius > 0.01
-              ? `radial-gradient(circle at 50% 48%, rgba(245, 241, 232, 0) ${(dawnRadius * 48).toFixed(1)}%, rgba(176, 54, 44, 0.26) ${(dawnRadius * 58 + 8).toFixed(1)}%, rgba(22, 24, 34, 0.92) ${(dawnRadius * 76 + 18).toFixed(1)}%, #0c0d12 100%)`
-              : 'radial-gradient(ellipse 74% 64% at 50% 46%, #181a24 0%, #101118 48%, #0c0d12 100%)',
-        }}
-      />
-
-      {/* Quiet Revolutionary Morning Steel-Ivory Gallery Illumination behind settled card */}
-      <div
-        className="absolute inset-0 pointer-events-none transition-opacity duration-700"
-        style={{
-          opacity: cardVisible ? (beat === 'triumph' ? 0.56 : 0.86) : 0,
-          background:
-            'radial-gradient(circle 470px at 50% 48%, rgba(250, 246, 236, 0.82) 0%, rgba(196, 204, 218, 0.2) 42%, rgba(204, 86, 68, 0.09) 66%, transparent 80%)',
-        }}
-      />
-
-      {/* BACK-STAGE STEEL-COPPER-IVORY CLIMAX BLOOM (strictly behind card!) */}
-      {climaxBloom > 0.01 && (
-        <div
-          className="absolute inset-0 pointer-events-none z-10"
-          style={{
-            opacity: climaxBloom,
-            background:
-              'radial-gradient(circle 540px at 50% 48%, rgba(255, 251, 240, 0.96) 0%, rgba(238, 184, 134, 0.46) 38%, rgba(196, 64, 52, 0.22) 66%, transparent 100%)',
-          }}
-        />
-      )}
-
-      {/* ================= CAMERA-CONTROLLED CINEMATIC STAGE ================= */}
-      <div
-        ref={cameraContainerRef}
-        className="relative z-20 flex-1 w-full flex flex-col items-center justify-center will-change-transform"
-      >
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none z-10"
-        />
-
-        {/* ===== PHASE 0: SEAMLESS PHYSICAL EXTRACTION & MOLTEN COPPER-CRIMSON UR BREACH ===== */}
-        {showExtractionCard && !reducedMotion && (
-          <UrExtractionOverlay
-            pack={pack}
-            totalCards={totalCards}
-            runId={runId}
-            isBreached={isBreached}
-            breachAccentHex="#f0b47c"
-            breachGlowRgba="rgba(204, 62, 50, 0.58)"
-            breachLabel="✦ 历史洪流共鸣 · 时代巨匠苏醒"
-          />
-        )}
-
-        {/* ===== ACT 2 ARCHIVAL MARGINALIA OVERLAY (DAS KAPITAL & DIALECTICAL VECTOR NOTES) ===== */}
-        {act2MarginaliaAlpha > 0.01 && (
-          <div
-            className="absolute inset-0 pointer-events-none z-20 flex items-center justify-center"
-            style={{ opacity: act2MarginaliaAlpha }}
-            aria-hidden="true"
-          >
-            <div className="relative w-full max-w-4xl h-[440px] px-5 sm:px-8">
-              <div className="hidden sm:block absolute top-10 left-5 sm:left-10">
-                <div className="font-mono-archival text-xs sm:text-sm tracking-[0.22em] text-[#f5dec2]/90">
-                  DAS KAPITAL · 1867
-                </div>
-                <div className="hidden sm:block font-editorial italic text-xs tracking-[0.14em] text-[#d4dce8]/74 mt-1">
-                  Kritik der politischen Ökonomie
-                </div>
-              </div>
-
-              <div className="absolute top-10 right-5 sm:right-10 text-right">
-                <div className="font-mono-archival text-sm sm:text-lg tracking-[0.2em] text-[#ffd4a6]/92">
-                  M — C — M′
-                </div>
-                <div className="font-mono-archival text-[10px] sm:text-xs tracking-[0.18em] text-[#eb7c6a]/84 mt-1">
-                  C — M — C · +ΔM
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-20 left-10">
-                <div className="font-mono-archival text-xs tracking-[0.22em] text-[#d8e0ee]/80">
-                  THESIS · ANTITHESIS · SYNTHESIS
-                </div>
-              </div>
-
-              <div className="hidden sm:block absolute bottom-20 right-10 text-right">
-                <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e6c498]/76">
-                  BRITISH MUSEUM READING ROOM · LONDON
-                </div>
-              </div>
+    <UrRevealStageFrame
+      testId="marx-reveal-stage"
+      beat={ctrl.beat}
+      cinematicRafActive={ctrl.cinematicRafActive}
+      darkStage={ctrl.darkStage}
+      skipDark={ctrl.skipDark}
+      reducedMotion={reducedMotion}
+      darknessRef={ctrl.darknessRef}
+      climaxBloomRef={ctrl.climaxBloomRef}
+      marginaliaRef={ctrl.marginaliaRef}
+      initialDarkBg={MARX_BACKDROP.darkBg}
+      galleryHaloBg="radial-gradient(circle 470px at 50% 48%, rgba(250, 246, 236, 0.82) 0%, rgba(196, 204, 218, 0.2) 42%, rgba(204, 86, 68, 0.09) 66%, transparent 80%)"
+      galleryHaloOpacity={{ active: 0.86, triumph: 0.56 }}
+      climaxBloomBg="radial-gradient(circle 540px at 50% 48%, rgba(255, 251, 240, 0.96) 0%, rgba(238, 184, 134, 0.46) 38%, rgba(196, 64, 52, 0.22) 66%, transparent 100%)"
+      cameraContainerRef={cameraContainerRef}
+      canvasRef={canvasRef}
+      character={character}
+      isNew={isNew}
+      pack={pack}
+      totalCards={totalCards}
+      runId={runId}
+      cardVisible={ctrl.cardVisible}
+      headerVisible={ctrl.headerVisible}
+      controlsReady={ctrl.controlsReady}
+      heroFlipped={ctrl.heroFlipped}
+      onFlipChange={ctrl.setHeroFlipped}
+      onViewAllResults={onViewAllResults}
+      onDrawAgain={onDrawAgain}
+      onSkip={ctrl.jumpToQuietTriumph}
+      extraction={{
+        accentHex: '#f0b47c',
+        glowRgba: 'rgba(204, 62, 50, 0.58)',
+        label: '✦ 历史洪流共鸣 · 时代巨匠苏醒',
+      }}
+      marginalia={
+        <div className="relative w-full max-w-4xl h-[440px] px-5 sm:px-8">
+          <div className="hidden sm:block absolute top-10 left-5 sm:left-10">
+            <div className="font-mono-archival text-xs sm:text-sm tracking-[0.22em] text-[#f5dec2]/90">
+              DAS KAPITAL · 1867
+            </div>
+            <div className="hidden sm:block font-editorial italic text-xs tracking-[0.14em] text-[#d4dce8]/74 mt-1">
+              Kritik der politischen Ökonomie
             </div>
           </div>
-        )}
 
-        {/* ===== ACT 4 & QUIET MUSEUM APPRECIATION: WEIGHTED HERO MARX UR CARD ===== */}
-        {cardVisible && (
-          <UrTriumphView
-            character={character}
-            isNew={isNew}
-            totalCards={totalCards}
-            runId={runId}
-            reducedMotion={reducedMotion}
-            headerVisible={headerVisible}
-            controlsReady={controlsReady}
-            heroFlipped={heroFlipped}
-            onFlipChange={setHeroFlipped}
-            epigraph="“哲学家们只是用不同的方式解释世界，而问题在于改变世界。”"
-            inspectionHint="拖动倾斜细赏铸铁绯铜倒角与倾角显现的辩证螺旋隐藏烫金 · 点击或横滑翻看背面档案"
-            themeAccentColor="#8f322a"
-            onViewAllResults={onViewAllResults}
-            onDrawAgain={onDrawAgain}
-          />
-        )}
-      </div>
+          <div className="absolute top-10 right-5 sm:right-10 text-right">
+            <div className="font-mono-archival text-sm sm:text-lg tracking-[0.2em] text-[#ffd4a6]/92">
+              M — C — M′
+            </div>
+            <div className="font-mono-archival text-[10px] sm:text-xs tracking-[0.18em] text-[#eb7c6a]/84 mt-1">
+              C — M — C · +ΔM
+            </div>
+          </div>
 
-      {/* ================= EDITORIAL SUBTITLE LAYER ================= */}
-      {epigraphMode === 'darkness' && !cardVisible && (
-        <div
-          data-testid="marx-act-subtitle"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f0e1cb]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.88)] transition-opacity duration-700">
-            “蒸汽轰鸣的时代之下，隐藏着推动历史前行的深层法则……”
-          </p>
+          <div className="hidden sm:block absolute bottom-20 left-10">
+            <div className="font-mono-archival text-xs tracking-[0.22em] text-[#d8e0ee]/80">
+              THESIS · ANTITHESIS · SYNTHESIS
+            </div>
+          </div>
+
+          <div className="hidden sm:block absolute bottom-20 right-10 text-right">
+            <div className="font-editorial italic text-xs tracking-[0.18em] text-[#e6c498]/76">
+              BRITISH MUSEUM READING ROOM · LONDON
+            </div>
+          </div>
         </div>
-      )}
-
-      {epigraphMode === 'light' && !headerVisible && (
-        <div
-          data-testid="marx-dawn-epigraph"
-          className="absolute bottom-12 sm:bottom-16 inset-x-4 z-30 flex flex-col items-center text-center pointer-events-none"
-        >
-          <p className="ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#6e2b24] drop-shadow-[0_2px_18px_rgba(255,250,242,0.96)]">
-            “哲学家们只是用不同的方式解释世界，而问题在于改变世界。”
-          </p>
-        </div>
-      )}
-
-      {/* ================= SKIP CINEMATIC BUTTON ================= */}
-      {showSkip && <UrSkipButton darknessLevel={darknessLevel} onSkip={jumpToQuietTriumph} />}
-    </div>
+      }
+      triumph={{
+        epigraph: '“哲学家们只是用不同的方式解释世界，而问题在于改变世界。”',
+        inspectionHint:
+          '拖动倾斜细赏铸铁绯铜倒角与倾角显现的辩证螺旋隐藏烫金 · 点击或横滑翻看背面档案',
+        themeAccentColor: '#8f322a',
+      }}
+      epigraphPhase={ctrl.epigraphPhase}
+      darkSubtitle={{
+        testId: 'marx-act-subtitle',
+        text: '“蒸汽轰鸣的时代之下，隐藏着推动历史前行的深层法则……”',
+        textClassName:
+          'font-editorial italic text-base sm:text-xl tracking-[0.22em] text-[#f0e1cb]/92 drop-shadow-[0_2px_16px_rgba(0,0,0,0.88)] transition-opacity duration-700',
+      }}
+      dawnSubtitle={{
+        testId: 'marx-dawn-epigraph',
+        text: '“哲学家们只是用不同的方式解释世界，而问题在于改变世界。”',
+        textClassName:
+          'ur-banner-reveal font-editorial italic text-base sm:text-xl tracking-[0.18em] text-[#6e2b24] drop-shadow-[0_2px_18px_rgba(255,250,242,0.96)]',
+      }}
+    />
   );
 };

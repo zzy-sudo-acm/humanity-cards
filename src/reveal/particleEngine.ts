@@ -25,10 +25,14 @@ export interface CelestialBody {
   tiltAngle: number;
   orbitAngle: number;
   angularSpeed: number;
-  /** Current rendered position & short trail */
+  /** Current rendered position & zero-allocation fixed ring-buffer trail */
   x: number;
   y: number;
-  trail: { x: number; y: number }[];
+  trailX: Float32Array;
+  trailY: Float32Array;
+  trailCap: number;
+  trailHead: number;
+  trailCount: number;
   size: number;
   color: string;
   isPlanet: boolean;
@@ -163,6 +167,7 @@ export class RevealParticleEngine {
       const startY = h * (0.1 + Math.random() * 0.8);
       const angle = Math.atan2(startY - h * 0.48, startX - w * 0.5);
 
+      const trailCap = isPlanet ? 14 : 6;
       this.bodies.push({
         cx: startX,
         cy: startY,
@@ -175,7 +180,11 @@ export class RevealParticleEngine {
         angularSpeed,
         x: startX,
         y: startY,
-        trail: [],
+        trailX: new Float32Array(trailCap),
+        trailY: new Float32Array(trailCap),
+        trailCap,
+        trailHead: 0,
+        trailCount: 0,
         size: isPlanet ? 3.2 + (i % 3) * 1.1 : 1.2 + Math.random() * 1.8,
         color: isPlanet
           ? i % 2 === 0
@@ -304,16 +313,19 @@ export class RevealParticleEngine {
       b.x = b.cx + (ox - b.cx) * smoothOrder;
       b.y = b.cy + (oy - b.cy) * smoothOrder;
 
-      b.trail.push({ x: b.x, y: b.y });
-      const maxTrail = b.isPlanet ? 14 : 6;
-      if (b.trail.length > maxTrail) b.trail.shift();
+      b.trailX[b.trailHead] = b.x;
+      b.trailY[b.trailHead] = b.y;
+      b.trailHead = (b.trailHead + 1) % b.trailCap;
+      if (b.trailCount < b.trailCap) b.trailCount += 1;
 
       // Draw graceful orbital motion trail
-      if (b.trail.length > 2) {
+      if (b.trailCount > 2) {
+        const startIdx = (b.trailHead - b.trailCount + b.trailCap) % b.trailCap;
         ctx.beginPath();
-        ctx.moveTo(b.trail[0].x, b.trail[0].y);
-        for (let i = 1; i < b.trail.length; i++) {
-          ctx.lineTo(b.trail[i].x, b.trail[i].y);
+        ctx.moveTo(b.trailX[startIdx], b.trailY[startIdx]);
+        for (let i = 1; i < b.trailCount; i++) {
+          const idx = (startIdx + i) % b.trailCap;
+          ctx.lineTo(b.trailX[idx], b.trailY[idx]);
         }
         ctx.strokeStyle = b.color;
         ctx.globalAlpha = b.alpha * (0.14 + smoothOrder * 0.34) * globalAlpha;
@@ -399,13 +411,14 @@ export class RevealParticleEngine {
     ctx.restore();
   }
 
-  /** Update & draw settling gold-leaf motes; returns true while motes remain active */
+  /** Update & draw settling gold-leaf motes in-place; returns true while motes remain active */
   public updateAndDrawMotes(ctx: CanvasRenderingContext2D, dt: number): boolean {
     if (this.motes.length === 0) return false;
-    const alive: SettlingMote[] = [];
     const drag = Math.exp(-dt * 2.6);
+    let write = 0;
 
-    for (const m of this.motes) {
+    for (let i = 0; i < this.motes.length; i++) {
+      const m = this.motes[i];
       m.age += dt;
       if (m.age >= m.maxAge) continue;
       m.vx *= drag;
@@ -429,10 +442,10 @@ export class RevealParticleEngine {
       } else {
         drawFourPointStar(ctx, m.x, m.y, m.size, m.rot, m.color, alpha);
       }
-      alive.push(m);
+      this.motes[write++] = m;
     }
 
-    this.motes = alive;
-    return alive.length > 0;
+    this.motes.length = write;
+    return write > 0;
   }
 }
